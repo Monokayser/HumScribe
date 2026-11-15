@@ -188,17 +188,19 @@ void HumScribeEditor::resized()
         auto t = toolbarArea;
         playButton.setBounds (t.removeFromLeft (32).withSizeKeepingCentre (32, 32));
         t.removeFromLeft (8);
-        timeArea = t.removeFromLeft (150);
-        t.removeFromLeft (8);
+        timeArea = t.removeFromLeft (128);
+        t.removeFromLeft (4);
         undoButton.setBounds (t.removeFromLeft (32).withSizeKeepingCentre (32, 32));
         redoButton.setBounds (t.removeFromLeft (32).withSizeKeepingCentre (32, 32));
-        t.removeFromLeft (12);
+        t.removeFromLeft (8);
         fitButton.setBounds (t.removeFromLeft (32).withSizeKeepingCentre (32, 32));
         followButton.setBounds (t.removeFromLeft (32).withSizeKeepingCentre (32, 32));
         t.removeFromLeft (12);
 
-        meter.setBounds (t.removeFromRight (130).withSizeKeepingCentre (130, 16));
-        meterLabelArea = t.removeFromRight (44);
+        // The meter always stays; it shrinks first, then the info text gives way.
+        const int meterW = t.getWidth() >= 330 ? 130 : 84;
+        meter.setBounds (t.removeFromRight (meterW).withSizeKeepingCentre (meterW, 16));
+        meterLabelArea = t.removeFromRight (40);
         t.removeFromRight (12);
         infoArea = t;
     }
@@ -219,7 +221,7 @@ void HumScribeEditor::paint (juce::Graphics& g)
     g.setColour (Colours::surface);
     g.fillRect (headerArea);
     g.setColour (Colours::border);
-    g.fillRect (headerArea.removeFromBottom (1));
+    g.fillRect (headerArea.withTop (headerArea.getBottom() - 1));   // (copy: never mutate layout in paint)
 
     {
         auto logo = headerArea.reduced (gutter, 0).removeFromLeft (150);
@@ -273,7 +275,8 @@ void HumScribeEditor::paintStatus (juce::Graphics& g)
         g.fillRoundedRectangle (r.toFloat(), Metrics::radiusSm);
     }
 
-    r.removeFromLeft (6);
+    const bool banner = status.kind == StatusKind::Warning || status.kind == StatusKind::Error;
+    r.removeFromLeft (banner ? 8 : 0);   // align the icon with the content edge unless it sits in a banner
     drawIcon (g, icon, r.removeFromLeft (20).toFloat().withSizeKeepingCentre (18.0f, 18.0f), colour);
     r.removeFromLeft (10);
     if (status.dismissible)
@@ -331,7 +334,27 @@ void HumScribeEditor::paintToolbar (juce::Graphics& g)
             info.removeFromRight (12);
         }
     }
-    g.drawFittedText (infoText, info, juce::Justification::centredRight, 1, 0.9f);
+    // Drop the least important parts (take, then tempo) rather than truncating mid-word.
+    const juce::String separator (juce::CharPointer_UTF8 ("  \xc2\xb7  "));
+    juce::StringArray parts;
+    for (auto rest = infoText; rest.isNotEmpty();)
+    {
+        parts.add (rest.upToFirstOccurrenceOf (separator, false, false));
+        rest = rest.fromFirstOccurrenceOf (separator, false, false);
+    }
+    const auto f = font (13.0f);
+    g.setColour (Colours::textDim);
+    g.setFont (f);
+    while (! parts.isEmpty())
+    {
+        const auto line = parts.joinIntoString (separator);
+        if (textWidth (f, line) <= (float) info.getWidth())
+        {
+            g.drawText (line, info, juce::Justification::centredRight, false);
+            break;
+        }
+        parts.remove (0);
+    }
 
     g.setColour (Colours::textFaint);
     g.setFont (font (12.0f));
@@ -501,13 +524,16 @@ void HumScribeEditor::updateToolbar()
 
     const int q = juce::roundToInt (processor.apvts.getRawParameterValue (ParamID::quantize)->load());
     const double bpm = source.getEffectiveTempo();
+    const juce::String separator (juce::CharPointer_UTF8 ("  \xc2\xb7  "));   // middle dot
     juce::String newInfo;
     if (source.hasAudio())
     {
         const auto name = source.getAudioSourceName();
-        newInfo << (name.isNotEmpty() ? name : juce::String ("Take")) << " " << formatClock (length) << "   ";
+        // Recordings say "Take", imports show the file name.
+        const bool recorded = name.isEmpty() || name == "Recording";
+        newInfo << (recorded ? juce::String ("Take") : name) << " " << formatClock (length) << separator;
     }
-    newInfo << juce::String (bpm, bpm == std::round (bpm) ? 0 : 1) << " BPM   Grid " << gridName (q);
+    newInfo << juce::String (bpm, bpm == std::round (bpm) ? 0 : 1) << " BPM" << separator << "Grid " << gridName (q);
 
     const auto newLegend = doc.getKind() == hs::Mode::Drums && ! doc.isEmpty() ? juce::String ("Unsure hit: please check")
                                                                                  : juce::String();
@@ -527,7 +553,8 @@ void HumScribeEditor::updateEmptyState()
     const auto mode = processor.getInputMode();
 
     if (state == SessionState::Recording)
-        pianoRoll.setEmptyState (Icon::Record, "Recording...", "Your take appears in the waveform above. Press Stop when you're done.");
+        pianoRoll.setEmptyState (Icon::Record, "Recording...", "Your take appears in the waveform above. Press Stop when you're done.",
+                                 Colours::record);
     else if (state == SessionState::Analyzing)
         pianoRoll.setEmptyState (Icon::Analyze, "Finding notes...", "This usually takes a few seconds. You can keep this window open or cancel.");
     else if (state == SessionState::HasAudio)

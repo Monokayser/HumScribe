@@ -21,7 +21,8 @@ public:
     void updateLive();
 
     /** Card shown in the grid while there are no notes. An empty title hides it. */
-    void setEmptyState (Icon icon, const juce::String& title, const juce::String& body);
+    void setEmptyState (Icon icon, const juce::String& title, const juce::String& body,
+                        std::optional<juce::Colour> iconColour = {});
 
     void zoomToFit();
     void setFollowPlayhead (bool shouldFollow) { followPlayhead = shouldFollow; }
@@ -124,6 +125,7 @@ private:
 
     Icon emptyIcon = Icon::Mic;
     juce::String emptyTitle, emptyBody;
+    std::optional<juce::Colour> emptyColour;
 
     // Geometry helpers
     bool isDrums() const noexcept { return rows.isDrums(); }

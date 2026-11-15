@@ -311,10 +311,12 @@ void PianoRoll::updateLive()
         repaint();
 }
 
-void PianoRoll::setEmptyState (Icon icon, const juce::String& title, const juce::String& body)
+void PianoRoll::setEmptyState (Icon icon, const juce::String& title, const juce::String& body,
+                               std::optional<juce::Colour> iconColour)
 {
-    if (icon == emptyIcon && title == emptyTitle && body == emptyBody)
+    if (icon == emptyIcon && title == emptyTitle && body == emptyBody && iconColour == emptyColour)
         return;
+    emptyColour = iconColour;
     emptyIcon = icon;
     emptyTitle = title;
     emptyBody = body;
@@ -1561,9 +1563,10 @@ void PianoRoll::paintEmptyState (juce::Graphics& g)
 
     auto c = card.reduced (24.0f, 24.0f);
     auto iconArea = c.removeFromTop (44.0f).withSizeKeepingCentre (44.0f, 44.0f);
-    g.setColour (Colours::accent.withAlpha (0.12f));
+    const auto iconColour = emptyColour.value_or (Colours::accent);
+    g.setColour (iconColour.withAlpha (0.12f));
     g.fillEllipse (iconArea);
-    drawIcon (g, emptyIcon, iconArea.reduced (11.0f), Colours::accent);
+    drawIcon (g, emptyIcon, iconArea.reduced (11.0f), iconColour);
     c.removeFromTop (14.0f);
 
     g.setColour (Colours::text);

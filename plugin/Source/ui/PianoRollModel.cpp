@@ -116,6 +116,12 @@ juce::Rectangle<float> noteBounds (const hs::Note& n, const TimeAxis& t, const R
     const float x0 = t.toX (n.start);
     const float x1 = juce::jmax (t.toX (n.end), x0 + minimumNoteWidth (drums));
     const float y = ra.rowTop (row);
+    if (drums)
+    {
+        // Hits are compact blocks centred in their lane, so neighbouring lanes stay distinct.
+        const float h = juce::jmax (4.0f, juce::jmin (ra.rowHeight - 4.0f, ra.rowHeight * 0.62f));
+        return { x0, y + (ra.rowHeight - h) * 0.5f, x1 - x0, h };
+    }
     return { x0, y + 1.0f, x1 - x0, juce::jmax (1.0f, ra.rowHeight - 2.0f) };
 }
 

@@ -47,7 +47,7 @@ void StepButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     const bool hot = enabled && highlighted;
 
     if (! enabled)
-        g.beginTransparencyLayer (0.42f);
+        g.beginTransparencyLayer (0.55f);
 
     Colour fill, outline, titleColour, subColour, badgeFill, iconColour;
 
@@ -98,7 +98,8 @@ void StepButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
         auto bar = r.reduced (1.0f).withWidth ((r.getWidth() - 2.0f) * jlimit (0.0f, 1.0f, progress));
         g.saveState();
         g.reduceClipRegion (bar.toNearestInt());
-        g.setColour (Colours::accent.withAlpha (emphasised ? 0.0f : 0.22f));
+        // On the accent fill a darker band reads as progress; on a neutral button a tinted one.
+        g.setColour (emphasised ? Colours::onAccent.withAlpha (0.16f) : Colours::accent.withAlpha (0.22f));
         g.fillRoundedRectangle (r.reduced (1.0f), Metrics::radius - 1.0f);
         g.restoreState();
     }
@@ -202,15 +203,10 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
     if (on || (enabled && (highlighted || down)))
     {
-        g.setColour (on ? Colours::accent.withAlpha (down ? 0.28f : 0.18f)
+        // A toggled-on tool is shown by its accent icon and a faint wash, not a heavy box.
+        g.setColour (on ? Colours::accent.withAlpha (down ? 0.18f : (highlighted ? 0.14f : 0.08f))
                         : (down ? Colours::border : Colours::raisedHover));
         g.fillRoundedRectangle (r, Metrics::radiusSm);
-    }
-
-    if (on)
-    {
-        g.setColour (Colours::accent.withAlpha (0.55f));
-        g.drawRoundedRectangle (r, Metrics::radiusSm, 1.0f);
     }
 
     auto base = on ? Colours::accent : iconColour.value_or (Colours::text);
