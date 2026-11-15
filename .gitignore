@@ -12,3 +12,4 @@ CMakeUserPresets.json
 __pycache__/
 *.pyc
 /tests/output/
+/qa_data/

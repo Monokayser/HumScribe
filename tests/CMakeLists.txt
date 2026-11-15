@@ -29,3 +29,4 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/output")
 hs_add_test_suite(core)
 hs_add_test_suite(dsp)
 hs_add_test_suite(ai)
+hs_add_test_suite(qa)   # independent QA: real-recording evaluation, regression tests for found bugs
