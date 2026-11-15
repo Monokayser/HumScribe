@@ -1,0 +1,24 @@
+[ RUN  ] qa_workflow_import_analyse_redetect_quantize_scale_export
+    analysed: 8 notes, F1 1.000
+    sensitivity 0 / 0.5 / 1: 8 / 8 / 8 notes
+    undo steps available after the knob session: 6
+[  OK  ] qa_workflow_import_analyse_redetect_quantize_scale_export (3155 ms)
+
+1 test(s) run, 0 failed
+[ RUN  ] qa_playback_dense_notes_never_leave_stuck_notes
+    MIDI events emitted: 1024, keys left held: 4
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\plugin\qa_workflow.cpp:166  stuck == 0  -- 4 note(s) left sounding on the MIDI output
+[ FAIL ] qa_playback_dense_notes_never_leave_stuck_notes (172 ms)
+
+1 test(s) run, 1 failed
+[ RUN  ] qa_state_hostile_huge_times_are_clamped
+    restored 2 notes, timeline 1e+12 s
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\plugin\qa_workflow.cpp:189  p.getTimelineLengthSeconds() < 24.0 * 3600.0  -- timeline length 1000000000100.000000 s
+    exported note pitch 60 at 0.5 s
+[ FAIL ] qa_state_hostile_huge_times_are_clamped (122 ms)
+
+1 test(s) run, 1 failed
+[ RUN  ] qa_oversized_host_blocks_capture_and_playback
+[  OK  ] qa_oversized_host_blocks_capture_and_playback (146 ms)
+
+1 test(s) run, 0 failed

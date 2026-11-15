@@ -504,3 +504,46 @@ HS_TEST (qa_real_piano_maestro)
 
     runDataset ("piano_maestro", hs::Mode::Instrument, files, rows);
 }
+
+//==============================================================================
+// Regression test for QA-001: on real acoustic kits the closed hi-hat is almost always
+// classified as snare. Gate: hi-hat recall (GM 42 or 46 within +-50 ms of an annotated hat)
+// of at least 50 %, and hat-merged mean F1 of at least 0.6, on the 14 IDMT RealDrum loops.
+HS_TEST (qa_drums_real_hihat_classification)
+{
+    const auto dir = qaDataDir() / "idmt_smt_drums";
+    if (! haveData (dir))
+        return;
+
+    hs::Engine engine;
+    int hats = 0, hatsFound = 0, files = 0;
+    double f1Sum = 0.0;
+    for (const auto& entry : fs::directory_iterator (dir / "audio"))
+    {
+        const auto stem = entry.path().stem().string();
+        if (stem.rfind ("RealDrum", 0) != 0)
+            continue;
+        const auto ref = readIdmtXml (dir / "annotation_xml" / (stem + ".xml"));
+        hs::WavData wav;
+        HS_REQUIRE (hs::readWavFile (entry.path().string(), wav));
+        const auto a = engine.analyze ({ wav.mono.data(), wav.mono.size(), wav.sampleRate }, hs::Mode::Drums);
+        HS_REQUIRE (a.ok);
+        const auto est = mergeHats (hs::Engine::decode (a, {}));
+        for (const auto& r : ref)
+        {
+            if (r.pitch != 42)
+                continue;
+            ++hats;
+            for (const auto& e : est)
+                if (e.pitch == 42 && std::abs (e.start - r.start) <= 0.05) { ++hatsFound; break; }
+        }
+        f1Sum += hs_test::matchNotes (ref, est).f1();
+        ++files;
+    }
+    HS_REQUIRE (files > 0);
+    const double recall = hats > 0 ? (double) hatsFound / hats : 0.0;
+    HS_METRIC ("qa_idmt_real_hihat_recall", recall);
+    HS_METRIC ("qa_idmt_real_hatmerged_mean_f1", f1Sum / files);
+    HS_CHECK_MSG (recall >= 0.5, "hi-hat recall " + std::to_string (recall));
+    HS_CHECK_MSG (f1Sum / files >= 0.6, "hat-merged mean F1 " + std::to_string (f1Sum / files));
+}
