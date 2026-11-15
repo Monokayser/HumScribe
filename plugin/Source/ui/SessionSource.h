@@ -7,6 +7,7 @@
 #pragma once
 
 #include "../PluginProcessor.h"
+#include "StandaloneAccess.h"
 
 namespace humscribe::ui
 {
@@ -38,6 +39,8 @@ public:
     virtual AiStatus getAiStatus() const                { return processor.getAiStatus(); }
     virtual bool isFirstRun() const                     { return processor.isFirstRun(); }
     virtual bool isStandalone() const                   { return processor.isStandalone(); }
+    /** Standalone only: the sound card input in use (empty if none). */
+    virtual juce::String getInputDeviceName() const     { return standalone::getInputDeviceName(); }
 
     virtual void getWaveformPeaks (double startSeconds, double endSeconds, int numBins,
                                    std::vector<float>& mins, std::vector<float>& maxs) const

@@ -420,8 +420,17 @@ void PianoRoll::clearSelection()
     setSelection ({});
 }
 
+void PianoRoll::settleDocument()
+{
+    // The processor opens a document gesture while a detection knob moves (instant re-detect).
+    // Commit it as its own undo step before a discrete edit, so undo stays one action per step.
+    if (document.isInGesture() && drag.mode == DragMode::None)
+        document.endGesture ("Detect notes");
+}
+
 void PianoRoll::applyEdit (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx, const juce::String& action)
 {
+    settleDocument();
     selectedValues.clear();
     for (int i : selectedIdx)
         selectedValues.push_back (notes[(size_t) i] = sanitisedNote (notes[(size_t) i]));
@@ -453,6 +462,7 @@ void PianoRoll::deleteSelected()
             kept.push_back (notes[i]);
 
     const auto count = selection.size();
+    settleDocument();
     selection.clear();
     selectedValues.clear();
     document.setNotes (std::move (kept), count == 1 ? "Delete note" : "Delete notes");
@@ -542,6 +552,7 @@ void PianoRoll::beginVelocityEdit()
 {
     if (selection.empty())
         return;
+    settleDocument();
     drag = {};
     drag.mode = DragMode::VelocitySlider;
     drag.original = document.getNotes();
@@ -600,28 +611,28 @@ void PianoRoll::seekTo (float x)
 
 void PianoRoll::updateCursor (juce::Point<float> p)
 {
-    auto cursor = juce::MouseCursor::NormalCursor;
+    auto newCursor = juce::MouseCursor::NormalCursor;
 
     if (gridArea.toFloat().contains (p))
     {
-        const auto hit = hitTest (document.getNotes(), maxNoteLength, timeAxis, rows, rowAxis, p);
+        const auto hit = ui::hitTest (document.getNotes(), maxNoteLength, timeAxis, rows, rowAxis, p);
         if (hit.zone == HitZone::LeftEdge || hit.zone == HitZone::RightEdge)
-            cursor = juce::MouseCursor::LeftRightResizeMouseCursor;
+            newCursor = juce::MouseCursor::LeftRightResizeCursor;
         else if (hit.zone == HitZone::Body)
-            cursor = juce::MouseCursor::DraggingHandCursor;
+            newCursor = juce::MouseCursor::DraggingHandCursor;
         else
-            cursor = juce::MouseCursor::CrosshairCursor;
+            newCursor = juce::MouseCursor::CrosshairCursor;
     }
     else if (rulerArea.toFloat().contains (p) || waveArea.toFloat().contains (p))
     {
-        cursor = juce::MouseCursor::IBeamCursor;
+        newCursor = juce::MouseCursor::IBeamCursor;
     }
     else if (keyboardArea.toFloat().contains (p))
     {
-        cursor = juce::MouseCursor::PointingHandCursor;
+        newCursor = juce::MouseCursor::PointingHandCursor;
     }
 
-    setMouseCursor (cursor);
+    setMouseCursor (newCursor);
 }
 
 void PianoRoll::mouseMove (const juce::MouseEvent& e)
@@ -672,7 +683,7 @@ void PianoRoll::mouseDown (const juce::MouseEvent& e)
     if (! gridArea.toFloat().contains (e.position))
         return;
 
-    const auto hit = hitTest (document.getNotes(), maxNoteLength, timeAxis, rows, rowAxis, e.position);
+    const auto hit = ui::hitTest (document.getNotes(), maxNoteLength, timeAxis, rows, rowAxis, e.position);
 
     if (e.mods.isPopupMenu())
     {
@@ -714,6 +725,15 @@ void PianoRoll::startNoteDrag (const juce::MouseEvent& e, Hit hit)
     else if (! isSelected)
     {
         setSelection ({ hit.index });
+    }
+
+    if (document.isInGesture())
+    {
+        // Notes are being re-detected right now; starting a drag would merge both into one undo step.
+        if (onHint)
+            onHint ("Updating notes from the new setting - try again in a moment.");
+        drag.mode = DragMode::None;
+        return;
     }
 
     drag.clickedSelected = isSelected && ! e.mods.isShiftDown();
@@ -784,7 +804,7 @@ void PianoRoll::updateNoteDrag (const juce::MouseEvent& e)
                     }
                     else
                     {
-                        n.pitch = juce::jlimit (minPitch - minPitch, 127, n.pitch - juce::jlimit (-(127 - maxPitch), minPitch, dRow));
+                        n.pitch -= dRow;   // dRow is already clamped so the group stays inside 0..127
                     }
                 }
             }
@@ -926,7 +946,7 @@ void PianoRoll::mouseDoubleClick (const juce::MouseEvent& e)
     if (! gridArea.toFloat().contains (e.position) || e.mods.isPopupMenu())
         return;
 
-    const auto hit = hitTest (document.getNotes(), maxNoteLength, timeAxis, rows, rowAxis, e.position);
+    const auto hit = ui::hitTest (document.getNotes(), maxNoteLength, timeAxis, rows, rowAxis, e.position);
     if (hit.index < 0)
         addNoteAt (e.position);
 }
@@ -951,6 +971,7 @@ void PianoRoll::addNoteAt (juce::Point<float> p)
     n.confidence = 1.0f;
     n = sanitisedNote (n);
 
+    settleDocument();
     auto notes = document.getNotes();
     notes.push_back (n);
     selectedValues = { n };

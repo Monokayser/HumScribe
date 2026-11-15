@@ -141,6 +141,7 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void documentChanged();
     void commitSelectionValues();
+    void settleDocument();
     void selectionChanged();
     void applyEdit (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx, const juce::String& action);
     void applyLive (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx);

@@ -123,9 +123,9 @@ void StepButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     const auto titleFont = font (16.0f, true);
     const auto subFont = font (13.0f);
     const float blockH = 20.0f + 17.0f;
-    auto text = content.withSizeKeepingCentre (content.getWidth(), blockH);
+    auto textArea = content.withSizeKeepingCentre (content.getWidth(), blockH);
 
-    auto titleRow = text.removeFromTop (20.0f);
+    auto titleRow = textArea.removeFromTop (20.0f);
     const String numberText = String (number);
     g.setFont (font (12.0f, true));
     const float numW = textWidth (g.getCurrentFont(), numberText) + 10.0f;
@@ -142,7 +142,7 @@ void StepButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
     g.setColour (subColour);
     g.setFont (subFont);
-    g.drawFittedText (subtitle, text.toNearestInt(), Justification::centredLeft, 1, 0.85f);
+    g.drawFittedText (subtitle, textArea.toNearestInt(), Justification::centredLeft, 1, 0.85f);
 
     if (! enabled)
         g.endTransparencyLayer();
@@ -258,9 +258,9 @@ public:
     void paintButton (juce::Graphics& g, bool highlighted, bool down) override
     {
         auto r = getLocalBounds().toFloat().reduced (3.0f);
-        const bool selected = getToggleState();
+        const bool segOn = getToggleState();
 
-        if (selected)
+        if (segOn)
         {
             g.setColour (juce::Colour (0xff2e3440));
             g.fillRoundedRectangle (r, Metrics::radiusSm - 1.0f);
@@ -273,7 +273,7 @@ public:
             g.fillRoundedRectangle (r, Metrics::radiusSm - 1.0f);
         }
 
-        const auto f = font (owner.fontHeight, selected);
+        const auto f = font (owner.fontHeight, segOn);
         const float tw = textWidth (f, getName());
         const float iconSize = icon ? 18.0f : 0.0f;
         const float gapW = icon ? 8.0f : 0.0f;
@@ -283,11 +283,11 @@ public:
         if (icon)
         {
             drawIcon (g, *icon, content.removeFromLeft (iconSize).withSizeKeepingCentre (iconSize, iconSize),
-                      selected ? Colours::accent : Colours::textDim);
+                      segOn ? Colours::accent : Colours::textDim);
             content.removeFromLeft (gapW);
         }
 
-        g.setColour (selected ? Colours::text : (isEnabled() ? Colours::textDim : Colours::textFaint));
+        g.setColour (segOn ? Colours::text : (isEnabled() ? Colours::textDim : Colours::textFaint));
         g.setFont (f);
         g.drawFittedText (getName(), content.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 
