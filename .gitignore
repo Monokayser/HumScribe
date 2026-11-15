@@ -1,0 +1,12 @@
+/build/
+/third_party/
+/tools/pluginval/
+/dist/
+/.claude/worktrees/
+*.user
+*.suo
+.vs/
+CMakeUserPresets.json
+__pycache__/
+*.pyc
+/tests/output/

@@ -1,0 +1,239 @@
+#include "hs/NoteOps.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+
+namespace hs
+{
+namespace
+{
+    // 12-bit masks, bit i set = pitch class i semitones above the root belongs to the scale.
+    constexpr std::array<uint16_t, (size_t) Scale::Count> kScaleMasks = {
+        (uint16_t) 0b111111111111,  // Chromatic
+        (uint16_t) 0b101010110101,  // Major            0 2 4 5 7 9 11
+        (uint16_t) 0b010110101101,  // Minor            0 2 3 5 7 8 10
+        (uint16_t) 0b001010010101,  // Major pentatonic 0 2 4 7 9
+        (uint16_t) 0b010010101001,  // Minor pentatonic 0 3 5 7 10
+        (uint16_t) 0b011010101101,  // Dorian           0 2 3 5 7 9 10
+        (uint16_t) 0b011010110101,  // Mixolydian       0 2 4 5 7 9 10
+        (uint16_t) 0b100110101101,  // Harmonic minor   0 2 3 5 7 8 11
+        (uint16_t) 0b010011101001   // Blues            0 3 5 6 7 10
+    };
+
+    bool inScale (int pitch, int root, Scale scale)
+    {
+        const int pc = ((pitch - root) % 12 + 12) % 12;
+        return (kScaleMasks[(size_t) scale] >> pc) & 1u;
+    }
+}
+
+const char* scaleName (Scale s)
+{
+    switch (s)
+    {
+        case Scale::Chromatic:       return "Off";
+        case Scale::Major:           return "Major";
+        case Scale::Minor:           return "Minor";
+        case Scale::MajorPentatonic: return "Major Pentatonic";
+        case Scale::MinorPentatonic: return "Minor Pentatonic";
+        case Scale::Dorian:          return "Dorian";
+        case Scale::Mixolydian:      return "Mixolydian";
+        case Scale::HarmonicMinor:   return "Harmonic Minor";
+        case Scale::Blues:           return "Blues";
+        case Scale::Count:           break;
+    }
+    return "Off";
+}
+
+double gridSeconds (const QuantizeOptions& o)
+{
+    const double bpm = o.bpm > 0.0 ? o.bpm : 120.0;
+    const int division = o.division > 0 ? o.division : 16;
+    double step = (60.0 / bpm) * 4.0 / division;  // a whole note is four beats
+    if (o.triplet)
+        step *= 2.0 / 3.0;
+    return step;
+}
+
+void sortNotes (std::vector<Note>& notes)
+{
+    std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b)
+    {
+        return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
+    });
+}
+
+void quantize (std::vector<Note>& notes, const QuantizeOptions& options)
+{
+    const double step = gridSeconds (options);
+    if (step <= 0.0)
+        return;
+
+    const double strength = std::clamp ((double) options.strength, 0.0, 1.0);
+
+    for (auto& n : notes)
+    {
+        const double length = n.end - n.start;
+        const double snappedStart = std::round (n.start / step) * step;
+        const double newStart = std::max (0.0, n.start + (snappedStart - n.start) * strength);
+
+        if (options.quantizeEnds)
+        {
+            const double snappedLength = std::max (step, std::round (length / step) * step);
+            const double newLength = length + (snappedLength - length) * strength;
+            n.end = newStart + std::max (newLength, 1e-3);
+        }
+        else
+        {
+            n.end = newStart + length;
+        }
+        n.start = newStart;
+    }
+
+    sortNotes (notes);
+    removeOverlaps (notes);
+}
+
+void snapToScale (std::vector<Note>& notes, int rootPitchClass, Scale scale)
+{
+    if (scale == Scale::Chromatic || scale == Scale::Count)
+        return;
+
+    for (auto& n : notes)
+    {
+        if (inScale (n.pitch, rootPitchClass, scale))
+            continue;
+
+        for (int d = 1; d < 12; ++d)
+        {
+            if (n.pitch - d >= 0 && inScale (n.pitch - d, rootPitchClass, scale)) { n.pitch -= d; break; }
+            if (n.pitch + d <= 127 && inScale (n.pitch + d, rootPitchClass, scale)) { n.pitch += d; break; }
+        }
+    }
+
+    sortNotes (notes);
+    removeOverlaps (notes);
+}
+
+void transpose (std::vector<Note>& notes, int semitones)
+{
+    for (auto& n : notes)
+        n.pitch = std::clamp (n.pitch + semitones, 0, 127);
+}
+
+void mergeAdjacent (std::vector<Note>& notes, double maxGapSeconds)
+{
+    sortNotes (notes);
+    std::vector<Note> merged;
+    merged.reserve (notes.size());
+
+    for (const auto& n : notes)
+    {
+        Note* previous = nullptr;
+        for (auto it = merged.rbegin(); it != merged.rend(); ++it)
+            if (it->pitch == n.pitch) { previous = &*it; break; }
+
+        if (previous != nullptr && n.start - previous->end <= maxGapSeconds)
+        {
+            previous->end = std::max (previous->end, n.end);
+            previous->velocity = std::max (previous->velocity, n.velocity);
+            previous->confidence = std::max (previous->confidence, n.confidence);
+        }
+        else
+        {
+            merged.push_back (n);
+        }
+    }
+
+    notes.swap (merged);
+}
+
+void removeOverlaps (std::vector<Note>& notes)
+{
+    sortNotes (notes);
+    std::array<int, 128> lastIndex;
+    lastIndex.fill (-1);
+    std::vector<bool> drop (notes.size(), false);
+
+    for (size_t i = 0; i < notes.size(); ++i)
+    {
+        auto& n = notes[i];
+        const int pitch = std::clamp (n.pitch, 0, 127);
+        const int prev = lastIndex[(size_t) pitch];
+
+        if (prev >= 0)
+        {
+            auto& p = notes[(size_t) prev];
+            if (p.end > n.start)
+            {
+                if (n.start - p.start < 1e-4)
+                {
+                    // Same start: keep the longer one.
+                    if (n.end > p.end) { p.end = n.end; p.velocity = std::max (p.velocity, n.velocity); }
+                    drop[i] = true;
+                    continue;
+                }
+                p.end = n.start;
+            }
+        }
+        lastIndex[(size_t) pitch] = (int) i;
+    }
+
+    size_t w = 0;
+    for (size_t i = 0; i < notes.size(); ++i)
+        if (! drop[i] && notes[i].end - notes[i].start > 1e-4)
+            notes[w++] = notes[i];
+    notes.resize (w);
+}
+
+void removeShort (std::vector<Note>& notes, double minSeconds)
+{
+    notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                 [minSeconds] (const Note& n) { return n.end - n.start < minSeconds; }),
+                 notes.end());
+}
+
+double estimateTempoFromNotes (const std::vector<Note>& notes)
+{
+    if (notes.size() < 6)
+        return 0.0;
+
+    const double pi2 = 6.283185307179586;
+    double bestBpm = 0.0, bestScore = 0.0;
+
+    for (double bpm = 60.0; bpm <= 200.0; bpm += 0.25)
+    {
+        // How well do the starts line up with a grid of sixteenths, eighths and quarters?
+        double score = 0.0;
+        const double beat = 60.0 / bpm;
+        const double weights[3] = { 0.5, 0.3, 0.2 };
+        const double periods[3] = { beat / 4.0, beat / 2.0, beat };
+
+        for (int k = 0; k < 3; ++k)
+        {
+            std::complex<double> sum (0.0, 0.0);
+            double total = 0.0;
+            for (const auto& n : notes)
+            {
+                const double w = 0.25 + n.velocity;
+                sum += w * std::exp (std::complex<double> (0.0, pi2 * n.start / periods[k]));
+                total += w;
+            }
+            score += weights[k] * std::abs (sum) / total;
+        }
+
+        // Eighths at 90 BPM and quarters at 180 BPM are the same onsets, so the grid fit alone
+        // cannot choose between them. A log-normal preference centred on common tempi does;
+        // genuinely fast material may therefore be reported at half time.
+        const double prior = std::exp (-0.5 * std::pow (std::log2 (bpm / 115.0) / 0.6, 2.0));
+        score *= prior;
+
+        if (score > bestScore) { bestScore = score; bestBpm = bpm; }
+    }
+
+    return bestScore > 0.45 ? bestBpm : 0.0;
+}
+
+} // namespace hs
