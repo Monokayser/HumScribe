@@ -20,6 +20,47 @@
 // JUCE_MODAL_LOOPS_PERMITTED is 0 in this build; this internal JUCE function dispatches one message.
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
 
+#if JUCE_DEBUG && JUCE_WINDOWS
+ #include <windows.h>
+ #include <atomic>
+ #include <string>
+
+// In Debug builds JUCE reports jassert failures and leaked objects through OutputDebugString,
+// which is invisible without a debugger. OutputDebugString raises a special exception first, so a
+// vectored handler can echo every debug message to stderr and count assertion failures.
+static std::atomic<int> debugAssertions { 0 };
+static std::atomic<bool> debugCaptureWorks { false };
+
+static LONG CALLBACK echoDebugOutput (EXCEPTION_POINTERS* info)
+{
+    static thread_local std::string last;
+    const auto code = info->ExceptionRecord->ExceptionCode;
+    std::string text;
+
+    if (code == 0x4001000A /* DBG_PRINTEXCEPTION_WIDE_C */ && info->ExceptionRecord->NumberParameters >= 2)
+        text = juce::String (reinterpret_cast<const wchar_t*> (info->ExceptionRecord->ExceptionInformation[1])).toStdString();
+    else if (code == 0x40010006 /* DBG_PRINTEXCEPTION_C */ && info->ExceptionRecord->NumberParameters >= 2)
+        text = reinterpret_cast<const char*> (info->ExceptionRecord->ExceptionInformation[1]);
+    else
+        return EXCEPTION_CONTINUE_SEARCH;
+
+    if (text.find ("hs-capture-selftest") != std::string::npos)
+    {
+        debugCaptureWorks = true;
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    if (text != last)   // the wide and narrow variants of one message arrive back to back
+    {
+        last = text;
+        std::fprintf (stderr, "[debug output] %s", text.c_str());
+        if (text.find ("JUCE Assertion failure") != std::string::npos || text.find ("Leaked objects") != std::string::npos)
+            ++debugAssertions;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
 using namespace humscribe;
 using namespace humscribe::ui;
 
@@ -349,6 +390,11 @@ bool writeSyntheticWav (const juce::File& file)
 //==============================================================================
 int main (int argc, char** argv)
 {
+   #if JUCE_DEBUG && JUCE_WINDOWS
+    AddVectoredExceptionHandler (1, echoDebugOutput);
+    juce::Logger::outputDebugString ("hs-capture-selftest");
+    check (debugCaptureWorks.load(), "Debug output capture works (so a clean run really means no assertions)");
+   #endif
     juce::ScopedJuceInitialiser_GUI gui;
 
     const juce::File outDir = argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[1]))
@@ -526,6 +572,10 @@ int main (int argc, char** argv)
     fake.level = 0.0f;
     render (*editor, *processor, outDir, { "17_setup_guide_problems" });
     editor->setSetupGuideVisible (false);
+    editor->setSetupGuideVisible (true);   // restart: the input test is waiting for sound again
+    render (*editor, *processor, outDir, { "17b_setup_guide_min_size", 820, 540 });
+    editor->setSetupGuideVisible (false);
+    editor->setSize (980, 640);
     fake.ai = { true, true, {} };
 
     // 2,000 notes over 10 minutes + paint timing
@@ -534,7 +584,7 @@ int main (int argc, char** argv)
     settle (*editor, *processor);
     roll.zoomToFit();
     render (*editor, *processor, outDir, { "18_dense_2000_fit" });
-    roll.setView (120.0, 60.0, 12.0f, roll.getRowAxis().scrollY);
+    roll.setView (120.0, 60.0, 12.0f, roll.getRowAxis().scrollY * 12.0f / roll.getRowAxis().rowHeight);
     render (*editor, *processor, outDir, { "19_dense_2000_zoomed" });
 
     auto timePaint = [&] (const char* label)
@@ -558,9 +608,13 @@ int main (int argc, char** argv)
     std::printf ("Paint timing\n");
     roll.zoomToFit();
     const double fitMs = timePaint ("all 10 minutes visible");
-    roll.setView (120.0, 60.0, 12.0f, roll.getRowAxis().scrollY);
+    roll.setView (120.0, 60.0, 12.0f, roll.getRowAxis().scrollY * 12.0f / roll.getRowAxis().rowHeight);
     timePaint ("zoomed in");
+   #if ! JUCE_DEBUG   // the budget is for optimised builds; Debug is ~6x slower
     check (fitMs < 50.0, "full-editor paint with 2,000 notes under 50 ms");
+   #else
+    juce::ignoreUnused (fitMs);
+   #endif
 
     // Real processor end to end: import a synthetic WAV, analyse it with the AI engine.
     std::printf ("Real processor (synthetic piano WAV, Audio Import mode)\n");
@@ -605,6 +659,11 @@ int main (int argc, char** argv)
     editor.reset();
     processor.reset();
     pump (20);
+
+   #if JUCE_DEBUG && JUCE_WINDOWS
+    std::printf ("Debug build: %d JUCE assertion / leak messages during the run\n", debugAssertions.load());
+    check (debugAssertions.load() == 0, "no JUCE assertions in a Debug build");
+   #endif
 
     std::printf ("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

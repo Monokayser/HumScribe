@@ -887,7 +887,8 @@ void HumScribeEditor::setAdvancedOpen (bool shouldBeOpen)
     advancedOpen = shouldBeOpen;
     advancedPanel.setVisible (advancedOpen);
     advancedButton.setToggleState (advancedOpen, juce::dontSendNotification);
-    processor.setUiPreference ("advancedOpen", advancedOpen);
+    if ((bool) processor.getUiPreference ("advancedOpen", false) != advancedOpen)
+        processor.setUiPreference ("advancedOpen", advancedOpen);   // only write the settings file on a real change
     resized();
     if (advancedOpen)
         advancedPanel.updateLive();

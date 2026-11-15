@@ -447,6 +447,7 @@ void PianoRoll::applyEdit (std::vector<hs::Note> notes, const std::vector<int>& 
     for (int i : selectedIdx)
         selectedValues.push_back (notes[(size_t) i] = sanitisedNote (notes[(size_t) i]));
     document.setNotes (std::move (notes), action);
+    documentChanged();   // re-map the selection now rather than when the async change message arrives
 }
 
 void PianoRoll::applyLive (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx)
@@ -455,6 +456,7 @@ void PianoRoll::applyLive (std::vector<hs::Note> notes, const std::vector<int>& 
     for (int i : selectedIdx)
         selectedValues.push_back (notes[(size_t) i] = sanitisedNote (notes[(size_t) i]));
     document.setNotesLive (std::move (notes));
+    documentChanged();
 }
 
 void PianoRoll::deleteSelected()
