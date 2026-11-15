@@ -369,8 +369,9 @@ HS_TEST (qa_real_voice_csd_instrument_mode)
             SettingRow r;
             r.settings.instrument.sensitivity = sens;
             r.settings.instrument.monophonic = mono;
-            r.label = "sens " + fmt (sens, 2) + (mono ? " mono" : " poly");
-            r.isDefault = sens == 0.5f && mono;
+            r.settings.instrument.minNoteMs = 90.0f;   // the plugin's shared "Shortest note" default
+            r.label = "sens " + fmt (sens, 2) + (mono ? " mono" : " poly") + " min 90";
+            r.isDefault = sens == 0.5f && ! mono;      // plugin defaults: monophonic off
             rows.push_back (r);
         }
 
@@ -489,13 +490,15 @@ HS_TEST (qa_real_piano_maestro)
 
     std::vector<SettingRow> rows;
     for (float sens : { 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f })
-        for (float minMs : { 50.0f, 110.0f })
+        for (float minMs : { 50.0f, 90.0f, 110.0f })
         {
             SettingRow r;
             r.settings.instrument.sensitivity = sens;
             r.settings.instrument.minNoteMs = minMs;
             r.label = "sens " + fmt (sens, 2) + " min " + fmt (minMs, 0);
-            r.isDefault = sens == 0.5f && minMs == 110.0f;
+            // Plugin default: the shared "Shortest note" parameter defaults to 90 ms (Parameters.cpp),
+            // which overrides InstrumentSettings::minNoteMs (110 ms, the engine/CLI default).
+            r.isDefault = sens == 0.5f && minMs == 90.0f;
             rows.push_back (r);
         }
 

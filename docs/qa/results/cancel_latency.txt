@@ -1,0 +1,46 @@
+﻿[ RUN  ] qa_cancel_latency_600s_48k
+    voice @ 48000 Hz, 600 s clip: full analysis 17096 ms (35.1x real time)
+      cancel after   50 ms -> returned in   122.1 ms (ok=0, error="cancelled")
+      cancel after  300 ms -> returned in    15.8 ms (ok=0, error="cancelled")
+      cancel after 1500 ms -> returned in    15.8 ms (ok=0, error="cancelled")
+      cancel after 4000 ms -> returned in    15.6 ms (ok=0, error="cancelled")
+    [metric] cancel_latency_worst_ms_voice_48000Hz = 122.091
+    drums @ 48000 Hz, 600 s clip: full analysis 19528 ms (30.7x real time)
+      cancel after   50 ms -> returned in    79.2 ms (ok=0, error="cancelled")
+      cancel after  300 ms -> returned in    18.3 ms (ok=0, error="cancelled")
+      cancel after 1500 ms -> returned in    16.0 ms (ok=0, error="cancelled")
+      cancel after 4000 ms -> returned in    15.5 ms (ok=0, error="cancelled")
+    [metric] cancel_latency_worst_ms_drums_48000Hz = 79.2394
+    instrument @ 48000 Hz, 600 s clip: full analysis 21670 ms (27.7x real time)
+      cancel after   50 ms -> returned in  4572.6 ms (ok=0, error="cancelled")
+      cancel after  300 ms -> returned in  3944.8 ms (ok=0, error="cancelled")
+      cancel after 1500 ms -> returned in  2441.4 ms (ok=0, error="cancelled")
+      cancel after 4000 ms -> returned in    29.4 ms (ok=0, error="cancelled")
+    [metric] cancel_latency_worst_ms_instrument_48000Hz = 4572.58
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\qa\qa_engine_robustness.cpp:126  worst <= 250.0  -- cancel_latency_worst_ms_instrument_48000Hz = 4572.582000 ms (limit 250 ms)
+[ FAIL ] qa_cancel_latency_600s_48k (88839 ms)
+[ RUN  ] qa_cancel_latency_600s_192k
+    voice @ 192000 Hz, 600 s clip: full analysis 30635 ms (19.6x real time)
+      cancel after   50 ms -> returned in   399.4 ms (ok=0, error="cancelled")
+      cancel after  300 ms -> returned in   150.1 ms (ok=0, error="cancelled")
+      cancel after 1500 ms -> returned in    33.0 ms (ok=0, error="cancelled")
+      cancel after 4000 ms -> returned in    32.4 ms (ok=0, error="cancelled")
+    [metric] cancel_latency_worst_ms_voice_192000Hz = 399.431
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\qa\qa_engine_robustness.cpp:126  worst <= 250.0  -- cancel_latency_worst_ms_voice_192000Hz = 399.430600 ms (limit 250 ms)
+    drums @ 192000 Hz, 600 s clip: full analysis 42702 ms (14.1x real time)
+      cancel after   50 ms -> returned in   424.9 ms (ok=0, error="cancelled")
+      cancel after  300 ms -> returned in   206.9 ms (ok=0, error="cancelled")
+      cancel after 1500 ms -> returned in    48.9 ms (ok=0, error="cancelled")
+      cancel after 4000 ms -> returned in    46.6 ms (ok=0, error="cancelled")
+    [metric] cancel_latency_worst_ms_drums_192000Hz = 424.894
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\qa\qa_engine_robustness.cpp:126  worst <= 250.0  -- cancel_latency_worst_ms_drums_192000Hz = 424.894400 ms (limit 250 ms)
+    instrument @ 192000 Hz, 600 s clip: full analysis 40967 ms (14.6x real time)
+      cancel after   50 ms -> returned in 14239.7 ms (ok=0, error="cancelled")
+      cancel after  300 ms -> returned in 14235.4 ms (ok=0, error="cancelled")
+      cancel after 1500 ms -> returned in 12984.6 ms (ok=0, error="cancelled")
+      cancel after 4000 ms -> returned in 10135.5 ms (ok=0, error="cancelled")
+    [metric] cancel_latency_worst_ms_instrument_192000Hz = 14239.7
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\qa\qa_engine_robustness.cpp:126  worst <= 250.0  -- cancel_latency_worst_ms_instrument_192000Hz = 14239.657200 ms (limit 250 ms)
+[ FAIL ] qa_cancel_latency_600s_192k (190550 ms)
+
+2 test(s) run, 2 failed
