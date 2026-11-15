@@ -260,28 +260,28 @@ struct HumScribeProcessor::Impl : private juce::Timer,
           aiThread ("HumScribe AI check", [this] { return runAiCheck(); }),
           drainer ("HumScribe capture", [this] { return drainLoop(); })
     {
-        auto& apvts = owner.apvts;
-        pMode          = apvts.getRawParameterValue (ParamID::mode);
-        pImportContent = apvts.getRawParameterValue (ParamID::importContent);
-        pSensitivity   = apvts.getRawParameterValue (ParamID::sensitivity);
-        pMinNoteMs     = apvts.getRawParameterValue (ParamID::minNoteMs);
-        pSmoothing     = apvts.getRawParameterValue (ParamID::smoothing);
-        pSplitRepeated = apvts.getRawParameterValue (ParamID::splitRepeated);
-        pMonophonic    = apvts.getRawParameterValue (ParamID::monophonic);
-        pQuantize      = apvts.getRawParameterValue (ParamID::quantize);
-        pQuantStrength = apvts.getRawParameterValue (ParamID::quantizeStrength);
-        pScaleKey      = apvts.getRawParameterValue (ParamID::scaleKey);
-        pScaleType     = apvts.getRawParameterValue (ParamID::scaleType);
-        pOctave        = apvts.getRawParameterValue (ParamID::octave);
-        pTempoMode     = apvts.getRawParameterValue (ParamID::tempoMode);
-        pTempo         = apvts.getRawParameterValue (ParamID::tempo);
-        pMonitor       = apvts.getRawParameterValue (ParamID::monitor);
-        pPlayAudio     = apvts.getRawParameterValue (ParamID::playAudio);
-        pPlayNotes     = apvts.getRawParameterValue (ParamID::playNotes);
-        pPreviewLevel  = apvts.getRawParameterValue (ParamID::previewLevel);
+        auto& vts = owner.apvts;
+        pMode          = vts.getRawParameterValue (ParamID::mode);
+        pImportContent = vts.getRawParameterValue (ParamID::importContent);
+        pSensitivity   = vts.getRawParameterValue (ParamID::sensitivity);
+        pMinNoteMs     = vts.getRawParameterValue (ParamID::minNoteMs);
+        pSmoothing     = vts.getRawParameterValue (ParamID::smoothing);
+        pSplitRepeated = vts.getRawParameterValue (ParamID::splitRepeated);
+        pMonophonic    = vts.getRawParameterValue (ParamID::monophonic);
+        pQuantize      = vts.getRawParameterValue (ParamID::quantize);
+        pQuantStrength = vts.getRawParameterValue (ParamID::quantizeStrength);
+        pScaleKey      = vts.getRawParameterValue (ParamID::scaleKey);
+        pScaleType     = vts.getRawParameterValue (ParamID::scaleType);
+        pOctave        = vts.getRawParameterValue (ParamID::octave);
+        pTempoMode     = vts.getRawParameterValue (ParamID::tempoMode);
+        pTempo         = vts.getRawParameterValue (ParamID::tempo);
+        pMonitor       = vts.getRawParameterValue (ParamID::monitor);
+        pPlayAudio     = vts.getRawParameterValue (ParamID::playAudio);
+        pPlayNotes     = vts.getRawParameterValue (ParamID::playNotes);
+        pPreviewLevel  = vts.getRawParameterValue (ParamID::previewLevel);
 
         for (auto* id : kRedetectParams)
-            apvts.addParameterListener (id, this);
+            vts.addParameterListener (id, this);
 
         owner.addListener (this);
         owner.document.addChangeListener (this);
@@ -1128,9 +1128,9 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
     void readHostTempo() noexcept
     {
-        if (auto* playHead = owner.getPlayHead())
+        if (auto* hostPlayHead = owner.getPlayHead())
         {
-            if (const auto position = playHead->getPosition())
+            if (const auto position = hostPlayHead->getPosition())
             {
                 if (const auto bpm = position->getBpm())
                 {
