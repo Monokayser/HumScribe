@@ -1,0 +1,11 @@
+[ RUN  ] processblock_cost_metrics
+    [metric] processBlock_us_per_512_idle_mean = 8.3472
+    [metric] processBlock_us_per_512_idle_max = 1036.3
+    [metric] processBlock_us_per_512_recording_mean = 7.37903
+    [metric] processBlock_us_per_512_recording_max = 277.9
+    [metric] processBlock_us_per_512_playing16_mean = 280.611
+    [metric] processBlock_us_per_512_playing16_max = 2477.2
+    [metric] block_budget_us_at_48k = 10666.7
+[  OK  ] processblock_cost_metrics (1040 ms)
+
+1 test(s) run, 0 failed

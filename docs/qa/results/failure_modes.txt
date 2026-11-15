@@ -1,0 +1,18 @@
+== CSD singing, Voice mode, plugin defaults
+CSD_ER_alto_1.wav        ref  114 est  133 tp   85  FP {'fragment': 9, 'timing': 16, 'semitone': 12, 'octave': 0, 'other': 11}  FN {'hit_other_pitch': 15, 'no_onset': 14}
+CSD_ER_bass_1.wav        ref  104 est  127 tp   54  FP {'fragment': 23, 'timing': 20, 'semitone': 26, 'octave': 0, 'other': 4}  FN {'hit_other_pitch': 11, 'no_onset': 39}
+CSD_ER_soprano_1.wav     ref  128 est  172 tp   93  FP {'fragment': 31, 'timing': 30, 'semitone': 11, 'octave': 0, 'other': 7}  FN {'hit_other_pitch': 8, 'no_onset': 27}
+CSD_ER_tenor_1.wav       ref  120 est  179 tp   89  FP {'fragment': 43, 'timing': 16, 'semitone': 19, 'octave': 0, 'other': 12}  FN {'hit_other_pitch': 11, 'no_onset': 20}
+CSD_ND_alto_1.wav        ref  164 est  185 tp  104  FP {'fragment': 12, 'timing': 42, 'semitone': 23, 'octave': 0, 'other': 4}  FN {'hit_other_pitch': 16, 'no_onset': 44}
+CSD_ND_bass_1.wav        ref  158 est  145 tp   39  FP {'fragment': 28, 'timing': 43, 'semitone': 34, 'octave': 0, 'other': 1}  FN {'hit_other_pitch': 11, 'no_onset': 108}
+CSD_ND_soprano_1.wav     ref  166 est  212 tp  126  FP {'fragment': 20, 'timing': 44, 'semitone': 13, 'octave': 0, 'other': 9}  FN {'hit_other_pitch': 11, 'no_onset': 29}
+CSD_ND_tenor_1.wav       ref  166 est  189 tp  106  FP {'fragment': 24, 'timing': 19, 'semitone': 39, 'octave': 0, 'other': 1}  FN {'hit_other_pitch': 20, 'no_onset': 40}
+TOTAL ref 1120 est 1342 tp 696  FP {'fragment': 190, 'timing': 230, 'semitone': 177, 'octave': 0, 'other': 49}  FN {'hit_other_pitch': 103, 'no_onset': 321}
+== MAESTRO piano, Instrument mode, plugin defaults (min note 90 ms)
+MIDI-Unprocessed_SMF_17_R1_2004_03-06_OR ref 1897 est 1294 tp  909  FP {'fragment': 17, 'timing': 147, 'semitone': 9, 'octave': 62, 'other': 150}  FN {'hit_other_pitch': 490, 'no_onset': 498}
+MIDI-Unprocessed_09_R3_2008_01-07_ORIG_M ref  882 est  773 tp  607  FP {'fragment': 16, 'timing': 46, 'semitone': 4, 'octave': 65, 'other': 35}  FN {'hit_other_pitch': 200, 'no_onset': 75}
+MIDI-Unprocessed_02_R1_2009_03-06_ORIG_M ref  783 est 1040 tp  639  FP {'fragment': 52, 'timing': 95, 'semitone': 10, 'octave': 95, 'other': 149}  FN {'hit_other_pitch': 100, 'no_onset': 44}
+MIDI-Unprocessed_24_R1_2011_MID--AUDIO_R ref 1256 est 1348 tp  934  FP {'fragment': 12, 'timing': 190, 'semitone': 6, 'octave': 102, 'other': 104}  FN {'hit_other_pitch': 194, 'no_onset': 128}
+MIDI-UNPROCESSED_01-03_R1_2014_MID--AUDI ref 1376 est 1483 tp 1191  FP {'fragment': 27, 'timing': 91, 'semitone': 3, 'octave': 107, 'other': 64}  FN {'hit_other_pitch': 115, 'no_onset': 70}
+MIDI-Unprocessed_R1_D1-9-12_mid--AUDIO-f ref 1400 est 1279 tp 1056  FP {'fragment': 15, 'timing': 85, 'semitone': 1, 'octave': 89, 'other': 33}  FN {'hit_other_pitch': 250, 'no_onset': 94}
+TOTAL ref 7594 est 7217 tp 5336  FP {'fragment': 139, 'timing': 654, 'semitone': 33, 'octave': 520, 'other': 535}  FN {'hit_other_pitch': 1349, 'no_onset': 909}

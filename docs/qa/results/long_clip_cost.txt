@@ -1,0 +1,9 @@
+hs_cli on 600 s synthetic clips (Ryzen 5 2400G, 32 GB). Peak working set sampled every 200 ms. CPU blank = not read.
+long_600s_48k.wav      voice      wall   12.4 s  cpu   12.3 s  peak WS    375 MB  | analysis 12158 ms (49.3x real time) | decode 6.59 ms
+long_600s_48k.wav      drums      wall   16.0 s  cpu        s  peak WS    346 MB  | analysis 15668 ms (38.3x real time) | decode 0.16 ms
+long_600s_48k.wav      instrument wall   20.7 s  cpu   38.1 s  peak WS    341 MB  | analysis 20382 ms (29.4x real time) | decode 100.94 ms
+long_600s_192k.wav     voice      wall   30.8 s  cpu   30.5 s  peak WS  1,035 MB  | analysis 30083 ms (19.9x real time) | decode 8.54 ms
+long_600s_192k.wav     drums      wall   33.4 s  cpu   33.1 s  peak WS  1,005 MB  | analysis 32602 ms (18.4x real time) | decode 0.15 ms
+long_600s_192k.wav     instrument wall   37.8 s  cpu        s  peak WS  1,000 MB  | analysis 36880 ms (16.3x real time) | decode 90.13 ms
+Note: hs_cli loads the whole file into a byte vector and then a float vector (WavIO.h), so part of the
+peak is CLI overhead; the plugin path (JUCE reader, chunked) was not profiled for peak memory.

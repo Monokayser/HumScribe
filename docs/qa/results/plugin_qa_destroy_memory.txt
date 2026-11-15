@@ -1,0 +1,14 @@
+[ RUN  ] qa_destroy_during_long_instrument_analysis_is_prompt
+    destroyed 100 ms into the analysis of a 600 s / 48 kHz file: destructor took 35 ms
+    destroyed 1000 ms into the analysis of a 600 s / 48 kHz file: destructor took 2819 ms
+    [metric] qa_destroy_mid_instrument_analysis_ms = 2818.73
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\plugin\qa_workflow.cpp:248  worstMs < 500.0  -- closing the plugin blocked the message thread for 2818.727700 ms
+[ FAIL ] qa_destroy_during_long_instrument_analysis_is_prompt (5337 ms)
+
+1 test(s) run, 1 failed
+[ RUN  ] qa_repeated_analyse_cycles_do_not_grow_memory
+    private bytes after 5 cycles: 29.1 MB, after 40 cycles (x3 modes): 22.9 MB
+    [metric] qa_private_mb_growth_35_cycles = -6.17969
+[  OK  ] qa_repeated_analyse_cycles_do_not_grow_memory (166109 ms)
+
+1 test(s) run, 0 failed

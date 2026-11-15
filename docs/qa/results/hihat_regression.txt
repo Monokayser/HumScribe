@@ -1,0 +1,8 @@
+[ RUN  ] qa_drums_real_hihat_classification
+    [metric] qa_idmt_real_hihat_recall = 0.0484765
+    [metric] qa_idmt_real_hatmerged_mean_f1 = 0.380952
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\qa\qa_real_recordings.cpp:547  recall >= 0.5  -- hi-hat recall 0.048476
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\qa\qa_real_recordings.cpp:548  f1Sum / files >= 0.6  -- hat-merged mean F1 0.380952
+[ FAIL ] qa_drums_real_hihat_classification (5547 ms)
+
+1 test(s) run, 1 failed

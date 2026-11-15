@@ -1,0 +1,36 @@
+﻿[ RUN  ] qa_import_ffmpeg_formats_and_alignment
+    source WAV (reference)     loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms
+    u8_22k_mono.wav            loaded=1 len=6.0000 s rate= 22050 F1=1.000 onset+5.4 ms 
+    s24_48k_5p1.wav            loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    s16_8k_mono.wav            loaded=1 len=6.0000 s rate=  8000 F1=1.000 onset+5.4 ms 
+    f32_192k_stereo.wav        loaded=1 len=6.0000 s rate=192000 F1=1.000 onset+5.4 ms 
+    s32_96k_mono.wav           loaded=1 len=6.0000 s rate= 96000 F1=1.000 onset+5.4 ms 
+    rf64_48k.wav               loaded=0 len=0.0000 s rate=     0 F1=-1.000 onset+0.0 ms "rf64_48k.wav" contains no audio.
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\plugin\qa_formats.cpp:183  o.loaded  -- rf64_48k.wav: "rf64_48k.wav" contains no audio.
+    s16be_44k.aiff             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+    flac24_48k_stereo.flac     loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    mp3_192k_44k.mp3           loaded=1 len=6.0343 s rate= 44100 F1=1.000 onset+30.1 ms lag 1105 smp (25.1 ms) 
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\plugin\qa_formats.cpp:194  std::abs (o.meanSignedOnsetMs - refOutcome.meanSignedOnsetMs) <= 10.0  -- mp3_192k_44k.mp3 onsets shifted by 24.671202 ms vs WAV
+    mp3_vbr_48k_stereo.mp3     loaded=1 len=6.0240 s rate= 48000 F1=1.000 onset+28.7 ms 
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\plugin\qa_formats.cpp:194  std::abs (o.meanSignedOnsetMs - refOutcome.meanSignedOnsetMs) <= 10.0  -- mp3_vbr_48k_stereo.mp3 onsets shifted by 23.219955 ms vs WAV
+    mp3_32k_mono_8k.mp3        loaded=0 len=0.0000 s rate=     0 F1=-1.000 onset+0.0 ms "mp3_32k_mono_8k.mp3" could not be read completely. The file may be damaged.
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\qa-pass1\tests\plugin\qa_formats.cpp:183  o.loaded  -- mp3_32k_mono_8k.mp3: "mp3_32k_mono_8k.mp3" could not be read completely. The file may be damaged.
+    vorbis_44k.ogg             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+[ FAIL ] qa_import_ffmpeg_formats_and_alignment (6306 ms)
+[ RUN  ] qa_import_corrupt_and_odd_files_fail_cleanly
+    WAV whose data chunk is cut at 40%                 -> rejected in 0 ms; len 6.000 s; "truncated_wav_40pct.wav" contains no audio.
+    0-byte .wav                                        -> rejected in 0 ms; len 6.000 s; The file "header_only.wav" could not be found.
+    MP3 cut at 50%                                     -> rejected in 4 ms; len 6.000 s; "truncated_mp3_50pct.mp3" could not be read completely. The file may be damaged.
+    FLAC cut at 50%                                    -> LOADED in 5 ms; len 6.000 s; Loaded "truncated_flac_50pct.flac" (6.0 s).
+    MP3 with every 3rd byte randomised after 2 kB      -> rejected in 1 ms; len 6.000 s; "garbled_mp3.mp3" could not be read completely. The file may be damaged.
+    FLAC with every 3rd byte randomised after 4 kB     -> LOADED in 12 ms; len 6.000 s; "garbled_flac.flac" is silent, so there are no notes to find.
+    WAV with a randomised fmt chunk                    -> rejected in 0 ms; len 6.000 s; "garbled_wav_header.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    0-byte .mp3                                        -> rejected in 0 ms; len 6.000 s; The file "zero_length.mp3" could not be found.
+    MP3 bytes in a file named .wav                     -> rejected in 8 ms; len 6.000 s; "mp3_named_as.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    Opus in an .ogg container (JUCE decodes Vorbis only) -> rejected in 0 ms; len 6.000 s; "opus_in_ogg.ogg" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    a folder named .wav                                -> rejected in 0 ms; len 6.000 s; The file "a_folder.wav" could not be found.
+    MP3 at a non-ASCII path                            -> LOADED in 19 ms; len 6.034 s; Loaded "歌 song.mp3" (6.0 s).
+    FLAC at a non-ASCII path                           -> LOADED in 15 ms; len 6.000 s; Loaded "歌 song.flac" (6.0 s).
+[  OK  ] qa_import_corrupt_and_odd_files_fail_cleanly (1309 ms)
+
+2 test(s) run, 1 failed
