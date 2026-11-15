@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HumScribe User Manual</title>
+<style>
+  :root { --bg:#14161b; --card:#1c1f26; --text:#e8eaef; --muted:#a3a9b6; --accent:#2fd6b5; --warn:#f0b44c; --line:#2c303a; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --card:#fff; --text:#1b1e24; --muted:#5a6170; --accent:#0e9f84; --warn:#a86a00; --line:#dde0e6; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; } h1 span { color: var(--accent); }
+  h2 { margin-top: 2.2em; padding-top: .6em; border-top: 1px solid var(--line); }
+  h3 { margin-top: 1.6em; }
+  p.lead { color: var(--muted); font-size: 1.1rem; margin-top: 0; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 20px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .step b { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: .95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  kbd { background: var(--card); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; font: .85rem Consolas, monospace; }
+  .note { background: var(--card); border-left: 4px solid var(--warn); border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+  .tip { background: var(--card); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+  nav ul { columns: 2; padding-left: 18px; }
+  @media (max-width: 560px) { nav ul { columns: 1; } table { font-size: .88rem; } }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+<h1>Hum<span>Scribe</span> User Manual</h1>
+<p class="lead">Turn humming, singing, beatboxing, drums and instrument recordings into MIDI notes you can edit and drop into your song.</p>
+
+<nav><ul>
+  <li><a href="#quick">Quick start (2 minutes)</a></li>
+  <li><a href="#modes">The four modes</a></li>
+  <li><a href="#fl">Using HumScribe in FL Studio</a></li>
+  <li><a href="#standalone">The standalone app</a></li>
+  <li><a href="#edit">Editing notes</a></li>
+  <li><a href="#advanced">Advanced settings</a></li>
+  <li><a href="#tips">Getting good results</a></li>
+  <li><a href="#shortcuts">Keyboard and mouse</a></li>
+  <li><a href="#limits">What it can and cannot do</a></li>
+  <li><a href="#trouble">Troubleshooting</a></li>
+</ul></nav>
+
+<h2 id="quick">Quick start</h2>
+<p>HumScribe always works in three steps. The step to do next is highlighted, and the line under the buttons tells you what to do.</p>
+<div class="steps">
+  <div class="step"><b>1 · Record</b><br>Press <b>Record</b>, hum or sing your idea, press <b>Stop</b>. (In <i>Audio Import</i> mode this button is <b>Open file…</b>. You can also drop an audio file anywhere on the window.)</div>
+  <div class="step"><b>2 · Analyze</b><br>Press <b>Analyze</b>. The notes appear in the piano roll after a few seconds. You can cancel at any time.</div>
+  <div class="step"><b>3 · Export MIDI</b><br><b>Drag</b> the Export button into your DAW, or <b>click</b> it to save a <code>.mid</code> file.</div>
+</div>
+<p>Before exporting you can press <kbd>Space</kbd> to listen to the notes and fix anything that is wrong (see <a href="#edit">Editing notes</a>).</p>
+
+<h2 id="modes">The four modes</h2>
+<table>
+  <tr><th>Mode</th><th>Use it for</th><th>Result</th></tr>
+  <tr><td><b>Voice &amp; Humming</b></td><td>One melody line: humming, singing "la la", whistling.</td><td>A single line of notes. Vibrato and sliding into notes are ignored; a slightly out-of-tune performance is corrected.</td></tr>
+  <tr><td><b>Drums</b></td><td>Beatboxing, tapping a table, a recorded drum loop or kit.</td><td>General MIDI drum notes (kick, snare, hi-hats, tom, cymbal, other) on channel 10. Hits the program is unsure about have a <span style="color:var(--warn)">dashed outline</span>.</td></tr>
+  <tr><td><b>Instrument</b></td><td>Piano, guitar, synths, samples, including chords.</td><td>Several notes at once, found by a built-in AI model (Spotify's Basic Pitch). Works offline.</td></tr>
+  <tr><td><b>Audio Import</b></td><td>Turning an existing audio file into MIDI.</td><td>Choose what the file contains under <i>Advanced → Import content</i>: chords &amp; melody (AI), single melody, or drums.</td></tr>
+</table>
+
+<h2 id="fl">Using HumScribe in FL Studio</h2>
+<ol>
+  <li>After installing, open <b>Options → Manage plugins</b> and click <b>Find installed plugins</b>.</li>
+  <li>Open the <b>Mixer</b> (<kbd>F9</kbd>), pick an empty mixer track and choose your microphone in the <b>Input</b> menu at the top right of the mixer.</li>
+  <li>Click an empty effect slot on that track and add <b>HumScribe</b>.</li>
+  <li>Press <b>Record</b> in HumScribe and perform. Watch the <b>Input</b> meter move. If it does not, the mixer track is not receiving your microphone.</li>
+  <li>Press <b>Stop</b>, then <b>Analyze</b>.</li>
+  <li>Drag the <b>Export MIDI</b> button onto a channel's piano roll, onto the playlist, or onto the Channel rack. FL Studio imports the notes. If dragging is awkward, click the button instead and save the file, then drag the file in from Windows Explorer.</li>
+</ol>
+<div class="tip">HumScribe passes the track's sound through while <i>Monitor input</i> is on (Advanced). If you hear yourself twice, turn monitoring off in HumScribe or in FL Studio.</div>
+<p>Tempo: when the DAW supplies a tempo, HumScribe uses it for the grid and for the exported file, so the notes line up with your project. Otherwise it uses the tempo it detects in your recording, or the value you set under <i>Advanced → Tempo</i>.</p>
+<p>Other DAWs (Ableton Live, Cubase, REAPER, Studio One, Bitwig) work the same way: put HumScribe on an audio track that receives your microphone or plays the audio you want to convert.</p>
+
+<h2 id="standalone">The standalone app</h2>
+<p>Start <b>HumScribe</b> from the Start menu to use it without a DAW. On first start the <b>setup guide</b> checks the AI engine, lets you pick your microphone (<b>Audio settings…</b>) and shows a live level meter so you can see your voice arriving. Reopen the guide any time with the <b>?</b> button.</p>
+<div class="note">If the meter stays flat, open <i>Windows Settings → Privacy &amp; security → Microphone</i> and turn on <i>Let desktop apps access your microphone</i>.</div>
+
+<h2 id="edit">Editing notes</h2>
+<table>
+  <tr><th>To…</th><th>Do this</th></tr>
+  <tr><td>Select</td><td>Click a note; <kbd>Shift</kbd>+click to add; drag on empty space for a box; <kbd>Ctrl</kbd>+<kbd>A</kbd> for all.</td></tr>
+  <tr><td>Move</td><td>Drag a note. It snaps to the grid; hold <kbd>Alt</kbd> to move freely. You hear the pitch while dragging up and down.</td></tr>
+  <tr><td>Change length</td><td>Drag the left or right edge of a note.</td></tr>
+  <tr><td>Add</td><td>Double-click empty space.</td></tr>
+  <tr><td>Delete</td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd>, or right-click → Delete.</td></tr>
+  <tr><td>Change loudness (velocity)</td><td><kbd>Ctrl</kbd>+drag up/down on a note, or use <i>Advanced → Velocity</i>. Brighter notes are louder.</td></tr>
+  <tr><td>Fix a drum hit</td><td>Drag it to the correct lane (for example from Tom to Kick). Check the dashed "unsure" hits first.</td></tr>
+  <tr><td>Undo / redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>, or the arrow buttons.</td></tr>
+</table>
+<p>Changing a detection setting (for example <i>Sensitivity</i>) re-detects the notes from the recording immediately. That replaces your manual edits, but it is one undo step, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings your edits back.</p>
+
+<h2 id="advanced">Advanced settings</h2>
+<p>Click <b>Advanced</b> (top right). Only the settings that apply to the current mode are shown.</p>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td><b>Sensitivity</b></td><td>The most useful control. Raise it if notes are missing (quiet or breathy parts, soft drum hits); lower it if there are extra notes.</td></tr>
+  <tr><td>Shortest note</td><td>Notes shorter than this are removed or joined to their neighbour.</td></tr>
+  <tr><td>Pitch smoothing</td><td>(Voice) Higher ignores more wobble and vibrato; lower follows quick pitch changes.</td></tr>
+  <tr><td>Split repeated notes</td><td>(Voice) Splits a held pitch when you re-sing it ("da-da-da").</td></tr>
+  <tr><td>One note at a time</td><td>(Instrument) Keeps only the strongest note, for bass lines and solo melodies.</td></tr>
+  <tr><td>Import content</td><td>(Audio Import) What the file contains: chords &amp; melody (AI), single melody, or drums.</td></tr>
+  <tr><td>Quantize + strength, Quantize now</td><td>Pulls notes onto the beat grid. 100&nbsp;% is exactly on the grid; lower keeps some human feel.</td></tr>
+  <tr><td>Key and Scale</td><td>Moves every note into a key (for example C minor). "Off" keeps all notes as detected.</td></tr>
+  <tr><td>Octave shift</td><td>Moves all notes up or down by whole octaves, useful for turning a hummed line into a bass line.</td></tr>
+  <tr><td>Tempo</td><td><i>Auto</i> uses the DAW's tempo, or the detected tempo when there is no DAW. <i>Manual</i> sets it yourself.</td></tr>
+  <tr><td>Monitor input</td><td>Pass the incoming sound through to the output.</td></tr>
+  <tr><td>Play recording / Play notes / Note preview level</td><td>What you hear when you press Play.</td></tr>
+</table>
+<p>All settings and the notes are saved with your DAW project. The recording itself is not saved (export the MIDI, or keep the original audio file).</p>
+
+<h2 id="tips">Getting good results</h2>
+<ul>
+  <li>Record somewhere quiet, about a hand's width from the microphone, and keep the level out of the red (the clip light turns on when it is too loud).</li>
+  <li>Hum on clear syllables like "da", "doo" or "la" rather than a closed-mouth "mmm" when notes repeat. The gap or consonant is how HumScribe knows a new note started.</li>
+  <li>One idea per take works better than a long take with pauses and talking.</li>
+  <li>For drums, beatbox with distinct sounds: "b" or "boom" for kick, "k" or "psh" for snare, "ts" for hi-hat.</li>
+  <li>For instruments, a dry, solo recording works much better than a full mix.</li>
+</ul>
+
+<h2 id="shortcuts">Keyboard and mouse</h2>
+<table>
+  <tr><td><kbd>Space</kbd></td><td>Play / stop</td><td><kbd>F</kbd></td><td>Zoom to fit</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td><td><kbd>Ctrl</kbd>+<kbd>Y</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Redo</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Selected notes up/down a semitone (drums: lane)</td><td><kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td>Up/down an octave</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move one grid step</td><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Move 10 ms</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Clear selection</td><td><kbd>Delete</kbd></td><td>Delete selected notes</td></tr>
+  <tr><td>Mouse wheel</td><td>Scroll up/down</td><td><kbd>Shift</kbd>+wheel</td><td>Scroll left/right</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+wheel</td><td>Zoom time</td><td><kbd>Alt</kbd>+wheel</td><td>Zoom pitch</td></tr>
+</table>
+
+<h2 id="limits">What it can and cannot do</h2>
+<ul>
+  <li><b>Voice &amp; Humming</b> is the most reliable mode for a single melody. Strong reverb, background music or several people singing will confuse it. Very smooth legato on the same pitch may come out as one long note; re-sing with a consonant or split the note by hand.</li>
+  <li><b>Drums</b> works on beatboxing, single drums and isolated drum loops, not on drums inside a full song. Quiet hi-hats under a loud snare can be missed, and low toms can be mistaken for kicks. Unsure hits are marked so you can check them.</li>
+  <li><b>Instrument</b> handles chords, but no automatic transcription of dense music is perfect. Expect to fix some notes, especially in low registers and fast arpeggios, where lowering Sensitivity often helps.</li>
+  <li>Tempo detection can choose half or double the real tempo. Set it under Advanced if so.</li>
+  <li>Analysis happens after you stop recording, not live while you perform.</li>
+</ul>
+
+<h2 id="trouble">Troubleshooting</h2>
+<table>
+  <tr><th>Problem</th><th>Solution</th></tr>
+  <tr><td>"No sound is arriving"</td><td>In a DAW, route your microphone to the track HumScribe is on. In the standalone app choose the input in the setup guide. Check Windows microphone privacy settings.</td></tr>
+  <tr><td>No notes found</td><td>Raise <i>Sensitivity</i>. Check the waveform shows your recording. Record a little louder.</td></tr>
+  <tr><td>Too many small notes</td><td>Lower <i>Sensitivity</i>, raise <i>Shortest note</i> or (Voice) <i>Pitch smoothing</i>.</td></tr>
+  <tr><td>Notes are an octave off</td><td>Use <i>Octave shift</i>, or select the notes and press <kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>.</td></tr>
+  <tr><td>"The AI engine could not start"</td><td>Only Instrument mode and AI import need it. Reinstall HumScribe and check your antivirus did not quarantine <code>onnxruntime.dll</code>. Voice and Drums keep working.</td></tr>
+  <tr><td>Dragging into the DAW does nothing</td><td>Click Export MIDI to save the file and drag it in from Windows Explorer, or use the DAW's import command.</td></tr>
+</table>
+<p style="color:var(--muted); margin-top:40px">HumScribe works offline and sends no data anywhere. Third-party licences are in <code>THIRD-PARTY-NOTICES.txt</code> in the same folder as this manual.</p>
+</main>
+</body>
+</html>
