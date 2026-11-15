@@ -484,6 +484,27 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     if (segs.empty())
         return {};
 
+    // Legato pitch changes: the minimum-cost path switches near the middle of the glide
+    // (and a fast leap may leave a few unvoiced frames). The note really starts where
+    // the pitch begins to leave the old note, so move the boundary back to there.
+    const int maxLegatoGap = (int) std::lround (0.08 * fr);
+    const int maxBack = (int) std::lround (0.06 * fr);
+    for (size_t i = 1; i < segs.size(); ++i)
+    {
+        auto& prev = segs[i - 1];
+        auto& cur = segs[i];
+        const int gap = cur.s - prev.e - 1;
+        if (cur.pitch == prev.pitch || cur.articulated || gap > maxLegatoGap)
+            continue;
+        const float dir = cur.pitch > prev.pitch ? 1.0f : -1.0f;
+        int b = prev.e + 1;
+        const int limit = std::max (prev.s + 2, b - maxBack);
+        while (b - 1 >= limit && q[(size_t) b - 1] > 0.0f && (q[(size_t) b - 1] - (float) prev.pitch) * dir > 0.45f)
+            --b;
+        prev.e = b - 1;
+        cur.s = b;
+    }
+
     // Velocity relative to the loudest note; confidence from voicing probability.
     std::vector<float> noteLevel (segs.size());
     float loudest = -100.0f;

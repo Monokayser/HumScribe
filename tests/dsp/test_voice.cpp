@@ -256,6 +256,109 @@ HS_TEST (voice_split_repeated_and_merge_settings)
     HS_CHECK (merged.size() < split.size());
 }
 
+namespace
+{
+    /** One continuous voice: pitch glides between notes over glideMs with constant loudness,
+        except an optional level dip (dB) at the start of notes flagged as re-articulated.
+        Harder than synthHum's "legato", which always fades to silence between notes. */
+    std::vector<float> synthTrueLegato (const std::vector<RefNote>& notes, const std::vector<bool>& rearticulate,
+                                        double dipDb, double sr, double glideMs, double vibratoCents)
+    {
+        const double length = notes.back().end + 0.3;
+        std::vector<float> out ((size_t) (length * sr), 0.0f);
+        std::mt19937 rng (11);
+        std::normal_distribution<float> gauss (0.0f, 1.0f);
+        double phase = 0.0;
+        const double t0 = notes.front().start, t1 = notes.back().end;
+        for (size_t i = 0; i < out.size(); ++i)
+        {
+            const double t = (double) i / sr;
+            if (t < t0 || t > t1)
+            {
+                out[i] = 0.0003f * gauss (rng);
+                continue;
+            }
+            size_t k = 0;
+            while (k + 1 < notes.size() && t >= notes[k + 1].start)
+                ++k;
+            double pitch = notes[k].pitch;
+            const double sinceStart = t - notes[k].start;
+            if (k > 0 && sinceStart < glideMs * 0.001)
+                pitch = notes[k - 1].pitch + (notes[k].pitch - notes[k - 1].pitch) * sinceStart / (glideMs * 0.001);
+            pitch += vibratoCents / 100.0 * std::sin (2.0 * kPi * 5.5 * t);
+            double env = std::min (1.0, (t - t0) / 0.03) * std::min (1.0, (t1 - t) / 0.06);
+            if (k > 0 && rearticulate[k])
+            {
+                // Dip shaped over +-40 ms around the note start.
+                const double d = std::abs (sinceStart - 0.0) / 0.04;
+                if (d < 1.0)
+                    env *= std::pow (10.0, -dipDb * (1.0 - d) / 20.0);
+            }
+            if (k + 1 < notes.size() && rearticulate[k + 1])
+            {
+                const double d = (notes[k + 1].start - t) / 0.04;
+                if (d < 1.0)
+                    env *= std::pow (10.0, -dipDb * (1.0 - d) / 20.0);
+            }
+            const double f = midiToHz (pitch);
+            phase += 2.0 * kPi * f / sr;
+            double v = 0.0;
+            for (int h = 1; h <= 12 && f * h < 0.45 * sr; ++h)
+                v += std::sin (h * phase) / (h * h * 0.35 + 0.65);
+            out[i] = (float) (0.2 * env * v + 0.002 * gauss (rng));
+        }
+        return out;
+    }
+}
+
+namespace
+{
+    void printNotes (const std::vector<RefNote>& ref, const std::vector<hs::Note>& est)
+    {
+        std::printf ("      est:");
+        for (const auto& n : est)
+            std::printf (" %d@%.3f-%.3f", n.pitch, n.start, n.end);
+        std::printf ("\n      ref:");
+        for (const auto& n : ref)
+            std::printf (" %d@%.3f", n.pitch, n.start);
+        std::printf ("\n");
+    }
+}
+
+HS_TEST (voice_true_legato_and_partial_dip_rearticulation)
+{
+    const double sr = 44100.0;
+    // Stepwise and leaping legato line, 300 ms notes, 40 ms glides, no level change.
+    const auto ref = melody ({ {60,1},{62,1},{64,1},{65,1},{67,1},{72,1},{69,1},{65,1},{62,1},{60,1},{59,1},{60,2} }, 0.3, 0.0);
+    for (double vib : { 0.0, 40.0 })
+    {
+        const auto audio = synthTrueLegato (ref, std::vector<bool> (ref.size(), false), 0.0, sr, 40.0, vib);
+        const auto notes = hs::decodeVoice (hs::analyzeVoice ({ audio.data(), audio.size(), sr }), {});
+        const auto m = matchNotes (ref, notes);
+        std::printf ("    true legato, vibrato %2.0f c: est %zu  TP %d FP %d FN %d  F1 %.3f  onset err %.1f ms\n",
+                     vib, notes.size(), m.truePositives, m.falsePositives, m.falseNegatives, m.f1(), m.meanOnsetErrorMs);
+        if (m.f1() < 0.999) printNotes (ref, notes);
+        HS_METRIC (vib > 0.0 ? "voice_f1_true_legato_vibrato40" : "voice_f1_true_legato", m.f1());
+        HS_CHECK (m.f1() >= 0.90);
+    }
+
+    // Repeated pitch re-articulated with only a partial level dip, as in "da-da-da" sung legato.
+    const auto rep = melody ({ {64,1},{64,1},{64,1},{67,1},{67,1},{64,2} }, 0.35, 0.0);
+    const std::vector<bool> flags = { false, true, true, false, true, false };
+    for (double dip : { 12.0, 20.0 })
+    {
+        const auto audio = synthTrueLegato (rep, flags, dip, sr, 40.0, 25.0);
+        const auto a = hs::analyzeVoice ({ audio.data(), audio.size(), sr });
+        const auto notes = hs::decodeVoice (a, {});
+        const auto m = matchNotes (rep, notes);
+        std::printf ("    re-articulation dip %2.0f dB: est %zu  TP %d FP %d FN %d  F1 %.3f\n",
+                     dip, notes.size(), m.truePositives, m.falsePositives, m.falseNegatives, m.f1());
+        if (m.f1() < 0.999) printNotes (rep, notes);
+        HS_METRIC (dip > 15.0 ? "voice_f1_rearticulation_dip20" : "voice_f1_rearticulation_dip12", m.f1());
+        HS_CHECK (m.f1() >= 0.90);
+    }
+}
+
 HS_TEST (voice_decode_is_fast_and_deterministic)
 {
     std::vector<RefNote> ref;
