@@ -63,6 +63,13 @@ change precisely in your final report. Private helpers go in your own folders.
 * Synthetic test audio is not real-world proof; say so where relevant.
 * If something is not implemented or not verified, say exactly that.
 
+## Save your work early (sessions can be interrupted by usage limits)
+Commit to your branch **after every working milestone** (first compiling version, each
+feature that passes its tests) with a `WIP:` message. Uncommitted work may be lost if the
+session stops. Work economically: read only the files you need, do not re-read large JUCE
+sources repeatedly, and avoid rebuilding more than necessary. If you are resumed, run
+`git log --oneline -5` and `git status` first and continue from there.
+
 ## Finishing
 1. Build clean and run the tests that cover your work.
 2. `git add -A` and `git commit` on your branch with a descriptive message ending with:
