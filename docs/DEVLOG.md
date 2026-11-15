@@ -44,6 +44,31 @@ began with `#13#10` was parsed as a directive.
 system DLLs, but `onnxruntime.dll` imports MSVCP140, MSVCP140_1, VCRUNTIME140 and
 VCRUNTIME140_1. Packaging therefore places app-local copies of these four DLLs next to it.
 
+## 2026-11-16
+
+**Limit stop #3 (Opus 5-hour).** All four agents stopped again, this time with real code but
+mostly uncommitted. The lead committed each worktree before resuming. From here at most two
+heavy agents run at a time.
+
+**AI merged.** Basic Pitch on ONNX Runtime 1.32 loaded dynamically: posteriorgrams
+bit-exact with Python at batch 1, identical notes, 41× real time, load 36–119 ms, idle
++1.3 MB with the CPU arena off. Lead re-ran `hs_tests_ai`: 30/30. The sensitivity mapping
+was widened to onset 0.85→0.5→0.15 and frame 0.55→0.3→0.15 (documented in `Settings.h`).
+
+**Processor merged.** Lead re-ran `HumScribeProcessorTests`: 29/29. Instrument mode
+end-to-end gives F1 1.0 on synthetic piano. `processBlock` per 512 samples: idle about 6 µs,
+recording about 8 µs, playing 16 notes plus the clip about 0.2 ms mean and 0.6 ms max. The
+agent reported pluginval strictness 10 SUCCESS.
+
+Open items it raised, for the QA phase:
+- Host bypass uses JUCE's default, so note-offs are delayed if a host bypasses during
+  playback. Fix: add a bypass parameter, which is a lead-owned header change.
+- `MidiBuffer::addEvent` may allocate if the host's MIDI buffer is small.
+- The capture FIFO holds about 11 s at 48 kHz; if the drain thread stalls longer than
+  that, audio is dropped and the user gets a warning.
+- A re-detect gesture and an editor drag gesture can fold into one undo step. The UI agent
+  was told to guard against this.
+
 ## Task checklist
 
 - [x] Reference video analysis
