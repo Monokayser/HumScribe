@@ -1186,6 +1186,34 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         addToOutputs (buffer, startSample, out, n);
     }
 
+    /** Host bypass: input passes through untouched, nothing is captured, and anything still
+        sounding is released now (on the MIDI output and in the preview synth) instead of
+        hanging until processing resumes. */
+    void processBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept
+    {
+        midi.clear();
+        const int numSamples = buffer.getNumSamples();
+        for (int ch = owner.getTotalNumInputChannels(); ch < buffer.getNumChannels(); ++ch)
+            buffer.clear (ch, 0, numSamples);
+
+        if (! rt.playing && ! playRequested.load())
+            return;
+
+        rt.events.clear();
+        rt.player.allNotesOff (0, rt.events);
+        for (int e = 0; e < rt.events.size(); ++e)
+        {
+            const auto& ev = rt.events[e];
+            if (! ev.on)
+                midi.addEvent (juce::MidiMessage::noteOff (ev.channel, ev.pitch), 0);
+        }
+        rt.events.clear();
+        rt.synth.allNotesOff();
+        rt.playing = false;
+        rt.fadeRemaining = 0;
+        playRequested.store (false);
+    }
+
     void process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept
     {
         juce::ScopedNoDenormals noDenormals;
@@ -1826,6 +1854,11 @@ bool HumScribeProcessor::isBusesLayoutSupported (const BusesLayout& layouts) con
 void HumScribeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     impl->process (buffer, midi);
+}
+
+void HumScribeProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    impl->processBypassed (buffer, midi);
 }
 
 juce::AudioProcessorEditor* HumScribeProcessor::createEditor() { return createHumScribeEditor (*this); }
