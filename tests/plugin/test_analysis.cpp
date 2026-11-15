@@ -325,7 +325,7 @@ HS_TEST (stress_random_blocks_while_message_thread_toggles_everything)
     std::mt19937 rng (5);
     const auto notes = pt::makeNotes (30, 0.05, 0.3, 40);
     int operations = 0;
-    while (blocks.load() < 4000)
+    while (blocks.load() < 4000 || operations < 2000)
     {
         switch (rng() % 12)
         {

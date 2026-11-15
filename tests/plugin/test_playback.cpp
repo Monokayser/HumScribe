@@ -46,7 +46,7 @@ HS_TEST (playback_emits_sample_accurate_ordered_midi_and_synth_audio)
         std::vector<float> out;
         p.startPlayback();
         HS_CHECK (p.isPlaying());
-        rig.run ((juce::int64) (3.0 * 48000), nullptr, [&] { return sizes (rng); }, &out);
+        rig.run ((juce::int64) (4.0 * 48000), nullptr, [&] { return sizes (rng); }, &out);
         HS_CHECK (! p.isPlaying());   // reached the end by itself
         pt::pump (50);
 
@@ -94,7 +94,10 @@ HS_TEST (playback_emits_sample_accurate_ordered_midi_and_synth_audio)
         // note start (the first samples after a note-on are tiny).
         HS_CHECK (allFinite (out));
         HS_CHECK (rms (out, 4800, 4800 + 24000) > 0.005);
-        HS_CHECK (rms (out, (size_t) (2.95 * 48000), out.size()) < 1e-4);
+        // Pitched voices release (70 ms) after their note-off; synthesized cymbals ring for
+        // seconds by design, so the silence check is for pitched notes only.
+        if (kind != hs::Mode::Drums)
+            HS_CHECK (rms (out, (size_t) (3.8 * 48000), out.size()) < 1e-4);
         const auto firstOn = (size_t) onsList.front().pos;
         HS_CHECK (std::abs (out[firstOn]) < 0.01f);
         float peak = 0.0f;
