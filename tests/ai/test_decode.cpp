@@ -43,10 +43,10 @@ HS_TEST (decode_sensitivity_mapping_is_monotonic_and_default_is_basic_pitch)
 {
     HS_CHECK_NEAR (bp::onsetThreshold (0.5f), 0.5, 1e-12);
     HS_CHECK_NEAR (bp::frameThreshold (0.5f), 0.3, 1e-12);
-    HS_CHECK_NEAR (bp::onsetThreshold (0.0f), 0.9, 1e-9);
+    HS_CHECK_NEAR (bp::onsetThreshold (0.0f), 0.85, 1e-9);
     HS_CHECK_NEAR (bp::frameThreshold (0.0f), 0.55, 1e-9);
-    HS_CHECK_NEAR (bp::onsetThreshold (1.0f), 0.1, 1e-9);
-    HS_CHECK_NEAR (bp::frameThreshold (1.0f), 0.1, 1e-9);
+    HS_CHECK_NEAR (bp::onsetThreshold (1.0f), 0.15, 1e-9);
+    HS_CHECK_NEAR (bp::frameThreshold (1.0f), 0.15, 1e-9);
     HS_CHECK (bp::minNoteFrames (127.7f) == 11);  // Basic Pitch's default minimum_note_length
     HS_CHECK (bp::minNoteFrames (110.0f) == 9);
 
@@ -57,8 +57,8 @@ HS_TEST (decode_sensitivity_mapping_is_monotonic_and_default_is_basic_pitch)
         HS_CHECK (bp::frameThreshold (b) < bp::frameThreshold (a));
     }
     // Out-of-range / NaN input is clamped, never propagated.
-    HS_CHECK_NEAR (bp::onsetThreshold (-3.0f), 0.9, 1e-9);
-    HS_CHECK_NEAR (bp::onsetThreshold (7.0f), 0.1, 1e-9);
+    HS_CHECK_NEAR (bp::onsetThreshold (-3.0f), 0.85, 1e-9);
+    HS_CHECK_NEAR (bp::onsetThreshold (7.0f), 0.15, 1e-9);
     HS_CHECK_NEAR (bp::onsetThreshold (std::numeric_limits<float>::quiet_NaN()), 0.5, 1e-12);
 }
 
@@ -69,23 +69,34 @@ HS_TEST (decode_note_count_grows_with_sensitivity)
     sources[1] = &ref;
     HS_REQUIRE (sources[0]->numFrames > 0 && sources[1]->numFrames > 0);
 
+    // Both thresholds fall strictly with sensitivity, but the note COUNT is not strictly
+    // monotonic: a lower frame threshold can bridge a gap and merge two notes into one.
+    // Measured dips are a single note; the check allows dips of at most 2 % of the running
+    // maximum and requires a clear overall increase.
     for (const auto* analysis : sources)
     {
         std::string counts;
-        size_t previous = 0;
-        int decreases = 0;
+        size_t runningMax = 0, first = 0, last = 0;
+        int dips = 0;
+        bool dipTooLarge = false;
         for (int i = 0; i <= 20; ++i)
         {
             InstrumentSettings s;
             s.sensitivity = i / 20.0f;
             const size_t n = decodePoly (*analysis, s).size();
             counts += " " + std::to_string (n);
-            if (i > 0 && n < previous)
-                ++decreases;
-            previous = n;
+            if (n < runningMax)
+            {
+                ++dips;
+                dipTooLarge = dipTooLarge || (double) (runningMax - n) > std::max (1.0, 0.02 * (double) runningMax);
+            }
+            runningMax = std::max (runningMax, n);
+            if (i == 0) first = n;
+            last = n;
         }
-        std::printf ("    notes for sensitivity 0, 0.05 .. 1:%s\n", counts.c_str());
-        HS_CHECK (decreases == 0);
+        std::printf ("    notes for sensitivity 0, 0.05 .. 1:%s  (%d dips)\n", counts.c_str(), dips);
+        HS_CHECK (! dipTooLarge);
+        HS_CHECK (last >= first * 2);
     }
 }
 

@@ -45,10 +45,12 @@ inline double frameToSeconds (int frame)
 
 /** Sensitivity (0..1) -> thresholds. Piecewise linear, both monotonically decreasing, and
     exactly Basic Pitch's defaults (onset 0.5, frame 0.3) at 0.5:
-        onset = 0.5 + (0.5 - s) * 0.8                    0.90 .. 0.10
+        onset = 0.5 + (0.5 - s) * 0.7                    0.85 .. 0.15
         frame = 0.3 + (0.5 - s) * 0.5   (s <= 0.5)       0.55 .. 0.30
-                0.3 - (s - 0.5) * 0.4   (s >  0.5)       0.30 .. 0.10
-    Mirrored in tools/python/make_reference.py (thresholds_for_sensitivity). */
+                0.3 - (s - 0.5) * 0.3   (s >  0.5)       0.30 .. 0.15
+    The floor of 0.15 keeps the top of the knob usable: at 0.1/0.1 a busy 30 s piece
+    decodes into thousands of fragments. Mirrored in tools/python/make_reference.py
+    (thresholds_for_sensitivity). */
 inline double clampSensitivity (float sensitivity)
 {
     if (! std::isfinite (sensitivity))
@@ -59,13 +61,13 @@ inline double clampSensitivity (float sensitivity)
 inline double onsetThreshold (float sensitivity)
 {
     const double s = clampSensitivity (sensitivity);
-    return 0.5 + (0.5 - s) * 0.8;
+    return 0.5 + (0.5 - s) * 0.7;
 }
 
 inline double frameThreshold (float sensitivity)
 {
     const double s = clampSensitivity (sensitivity);
-    return s <= 0.5 ? 0.3 + (0.5 - s) * 0.5 : 0.3 - (s - 0.5) * 0.4;
+    return s <= 0.5 ? 0.3 + (0.5 - s) * 0.5 : 0.3 - (s - 0.5) * 0.3;
 }
 
 /** Minimum note length in frames: np.round(ms / 1000 * (22050 / 256)), round-half-even. */
