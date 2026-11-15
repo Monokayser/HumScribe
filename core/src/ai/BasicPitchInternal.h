@@ -12,8 +12,12 @@ namespace hs
 namespace bp
 {
 
-/** ONNX Runtime session settings. The defaults are the measured choices (see tests/ai
-    test_ai_performance); tests may change them before load() / analyze() to compare. */
+/** ONNX Runtime session settings. The defaults are the measured choices (tests/ai/
+    test_performance.cpp, Ryzen 5 2400G, 30 s clip); tests may change them to compare.
+      batch 1: 688 ms, batch 4: 633 ms, batch 8: 614 ms. Batch 1 is kept: one window is
+               ~45 ms, which honours the ~50 ms cancel/progress rule; batch 4 would not.
+      arena off: ~14-17 MB private idle after analysis; on: ~29 MB, for ~6 % speed.
+      spinning on: no gain (832 vs 688 ms at batch 1) and it burns CPU next to the DAW. */
 struct RuntimeTuning
 {
     int batchSize = 1;          // windows per Run() call
