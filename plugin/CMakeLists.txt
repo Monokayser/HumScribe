@@ -58,6 +58,36 @@ target_link_libraries(HumScribe
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
+# Headless tools that link the plugin's shared code (processor + editor + JUCE):
+#   tests/plugin/*.cpp -> HumScribeProcessorTests  (processor tests, uses tests/harness)
+#   tests/ui/*.cpp     -> HumScribeUiSnapshot      (renders the editor to PNG files)
+# Each is only created when its folder contains sources.
+function(hs_add_plugin_tool name folder)
+    file(GLOB _sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tests/${folder}/*.cpp")
+    if(NOT _sources)
+        return()
+    endif()
+    add_executable(${name} ${_sources} ${ARGN})
+    target_link_libraries(${name} PRIVATE HumScribe hs_core HumScribeData)
+    target_include_directories(${name} PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+        "${CMAKE_SOURCE_DIR}/tests/harness"
+        $<TARGET_PROPERTY:HumScribe,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(${name} PRIVATE
+        $<TARGET_PROPERTY:HumScribe,COMPILE_DEFINITIONS>
+        NOMINMAX _CRT_SECURE_NO_WARNINGS
+        HS_TEST_ORT_LIBRARY="${HS_ORT_SHARED_LIB}"
+        HS_TEST_OUTPUT_DIR="${CMAKE_BINARY_DIR}/tests/output")
+    add_custom_command(TARGET ${name} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${HS_ORT_SHARED_LIB}" "$<TARGET_FILE_DIR:${name}>/${HS_ORT_RUNTIME_NAME}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/tests/output"
+        VERBATIM)
+endfunction()
+
+hs_add_plugin_tool(HumScribeProcessorTests plugin "${CMAKE_SOURCE_DIR}/tests/harness/hs_test_main.cpp")
+hs_add_plugin_tool(HumScribeUiSnapshot ui)   # provides its own main()
+
 # Ship ONNX Runtime next to each built binary. The engine opens it by absolute path at run time.
 foreach(_format ${HS_PLUGIN_FORMATS})
     if(TARGET HumScribe_${_format})

@@ -27,6 +27,16 @@ cmake --build build --config Release --target HumScribe_Standalone HumScribe_VST
 Sources are globbed (`CONFIGURE_DEPENDS`): add files in your folders freely; you do not need
 to edit any `CMakeLists.txt`. Long builds: run them in the background.
 
+Two headless tools link the plugin's shared code (processor + editor + JUCE) and appear
+automatically when their folder has sources (re-run the `cmake -S . -B build ...` line once):
+* `tests/plugin/*.cpp` → target `HumScribeProcessorTests` (uses `tests/harness/hs_test.h`; the
+  harness `main` is added for you). Example: `tests/plugin/test_processor_smoke.cpp`.
+  Run: `build\plugin\Release\HumScribeProcessorTests.exe`
+* `tests/ui/*.cpp` → target `HumScribeUiSnapshot` (you provide `main`; render the editor to PNG).
+Both get `HS_TEST_OUTPUT_DIR` and have `onnxruntime.dll` copied next to them.
+
+Validator: `H:\FL STUDIO PLUGIN\tools\pluginval\pluginval.exe` (v1.0.4; see `--help`).
+
 ## Contracts are frozen
 `core/include/hs/*.h`, `plugin/Source/PluginProcessor.h`, `Parameters.*`, `NoteDocument.*`,
 all `CMakeLists.txt`, `cmake/`, `tests/harness/*` belong to the lead. If you believe a
