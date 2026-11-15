@@ -101,6 +101,33 @@ inline std::vector<hs::Note> transcribe (hs::BasicPitchModel& model, const std::
     return notes;
 }
 
+/** 30 s of busy synthetic piano (two voices + triads + a held bass) and its ground truth. */
+inline const std::vector<hs_test::RefNote>& busyReference()
+{
+    static const std::vector<hs_test::RefNote> notes = []
+    {
+        std::vector<hs_test::RefNote> n;
+        const int chordRoots[4] = { 60, 57, 53, 55 };
+        for (int bar = 0; bar < 15; ++bar)
+        {
+            const double t0 = 0.2 + bar * 1.95;
+            const int root = chordRoots[bar % 4];
+            n.push_back ({ t0, t0 + 1.8, root - 24, 0.7f });                      // bass
+            for (int v : { 0, 4, 7 })
+                n.push_back ({ t0 + 0.5, t0 + 1.4, root + v - (v == 4 && bar % 2 ? 1 : 0), 0.6f });  // chord
+            for (int k = 0; k < 4; ++k)                                            // melody
+                n.push_back ({ t0 + k * 0.48, t0 + k * 0.48 + 0.4, 72 + ((bar * 3 + k * 2) % 9), 0.85f });
+        }
+        return n;
+    }();
+    return notes;
+}
+
+inline std::vector<float> busyAudio (double sampleRate, double seconds = 30.0)
+{
+    return hs_test::synthPiano (busyReference(), sampleRate, seconds);
+}
+
 inline void printNotes (const char* label, const std::vector<hs::Note>& notes, size_t limit = 40)
 {
     std::printf ("    %s (%zu):", label, notes.size());
