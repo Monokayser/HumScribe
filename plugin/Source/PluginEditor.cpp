@@ -108,7 +108,6 @@ HumScribeEditor::HumScribeEditor (HumScribeProcessor& p, std::unique_ptr<Session
     processor.getDocument().addChangeListener (this);
 
     lastState = source.getSessionState();
-    lastMode = processor.getInputMode();
 
     // Restore the user's window size and panel state.
     const int w = juce::jlimit (kMinW, kMaxW, (int) processor.getUiPreference ("windowWidth", kDefaultW));
@@ -200,7 +199,7 @@ void HumScribeEditor::resized()
         // The meter always stays; it shrinks first, then the info text gives way.
         const int meterW = t.getWidth() >= 330 ? 130 : 84;
         meter.setBounds (t.removeFromRight (meterW).withSizeKeepingCentre (meterW, 16));
-        meterLabelArea = t.removeFromRight (40);
+        meterLabelArea = t.removeFromRight (48);
         t.removeFromRight (12);
         infoArea = t;
     }
@@ -293,8 +292,8 @@ void HumScribeEditor::paintStatus (juce::Graphics& g)
 
     if (tl.getWidth() <= (float) r.getWidth())
     {
-        tl.draw (g, r.toFloat());
-        juce::ignoreUnused (tl);
+        // TextLayout draws from the top, so centre it on the icon's line explicitly.
+        tl.draw (g, r.toFloat().withSizeKeepingCentre ((float) r.getWidth(), tl.getHeight()));
     }
     else
     {
@@ -358,7 +357,7 @@ void HumScribeEditor::paintToolbar (juce::Graphics& g)
 
     g.setColour (Colours::textFaint);
     g.setFont (font (12.0f));
-    g.drawText ("Input", meterLabelArea, juce::Justification::centredRight, false);
+    g.drawText ("Input", meterLabelArea.withTrimmedRight (8), juce::Justification::centredRight, false);
 }
 
 void HumScribeEditor::paintOverChildren (juce::Graphics& g)
@@ -408,17 +407,6 @@ void HumScribeEditor::timerCallback()
 void HumScribeEditor::refreshNow()
 {
     const auto state = source.getSessionState();
-    const auto mode = processor.getInputMode();
-
-    if (state != lastState)
-    {
-        if (state == SessionState::Recording)
-            recordingStartedMs = juce::Time::getMillisecondCounterHiRes();
-        if (lastState == SessionState::Analyzing && state == SessionState::HasNotes)
-            pianoRoll.zoomToFit();   // auto-fit the new notes
-        lastState = state;
-    }
-    lastMode = mode;
 
     // Clip light: latch for a few seconds so a short clip is not missed.
     const double now = juce::Time::getMillisecondCounterHiRes();
@@ -427,7 +415,16 @@ void HumScribeEditor::refreshNow()
     meter.setLevel (source.getInputLevel());
     meter.setClipped (now < clipUntil);
 
-    pianoRoll.updateLive();
+    pianoRoll.updateLive();   // first, so a fit below sees the current audio length
+
+    if (state != lastState)
+    {
+        if ((lastState == SessionState::Analyzing && state == SessionState::HasNotes)
+            || (lastState == SessionState::Recording && state == SessionState::HasAudio))
+            pianoRoll.zoomToFit();   // show the whole take / all new notes
+        lastState = state;
+    }
+
     updateWorkflow();
     updateToolbar();
     updateEmptyState();

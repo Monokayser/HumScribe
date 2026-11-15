@@ -114,6 +114,7 @@ private:
     double newNoteLength = 0.0;            // remembered from the last resize / add
     int hoverRow = -1;
     bool followPlayhead = true;
+    bool autoFit = true;   // view was fitted and not changed by the user: refit on resize
 
     // Live values cached from the session (so repaints are cheap and only happen on change)
     double playhead = 0.0, audioLength = 0.0, timelineLength = 0.0, tempo = 120.0, grid = 0.125;

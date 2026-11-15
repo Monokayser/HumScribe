@@ -97,12 +97,10 @@ private:
     bool fileDragOver = false;
     Status status;
     SessionState lastState = SessionState::Empty;
-    InputMode lastMode = InputMode::Voice;
     juce::String uiMessage;
     StatusKind uiMessageKind = StatusKind::Info;
     double uiMessageUntil = 0.0;
     double clipUntil = 0.0;
-    double recordingStartedMs = 0.0;
     juce::String timeText, infoText, legendText;
     int sizeSaveCountdown = -1;
 

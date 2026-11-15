@@ -407,6 +407,8 @@ int main (int argc, char** argv)
     fake.sourceName = "Recording";
     render (*editor, *processor, outDir, { "04_has_audio" });
     check (editor->getStepButton (1).isEmphasised(), "audio captured: Analyze is emphasised");
+    check (roll.getTimeAxis().toSeconds ((float) roll.getGridArea().getRight()) >= 14.4,
+           "after recording stops the whole take is in view");
 
     fake.state = SessionState::Analyzing;
     fake.analyzing = true;

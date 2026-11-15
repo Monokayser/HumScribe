@@ -87,8 +87,13 @@ void PianoRoll::resized()
     timeAxis.originX = (float) gridArea.getX();
     rowAxis.originY = (float) gridArea.getY();
 
-    clampView();
-    updateScrollBars();
+    if (autoFit)
+        zoomToFit();
+    else
+    {
+        clampView();
+        updateScrollBars();
+    }
 }
 
 double PianoRoll::contentEndSeconds() const
@@ -142,6 +147,7 @@ void PianoRoll::updateScrollBars()
 
 void PianoRoll::scrollBarMoved (juce::ScrollBar* bar, double newRangeStart)
 {
+    autoFit = false;
     if (bar == &hScroll)
         timeAxis.startSeconds = newRangeStart;
     else
@@ -153,6 +159,7 @@ void PianoRoll::scrollBarMoved (juce::ScrollBar* bar, double newRangeStart)
 
 void PianoRoll::setView (double startSeconds, double pixelsPerSecond, float rowHeight, float scrollY)
 {
+    autoFit = false;
     timeAxis.startSeconds = startSeconds;
     timeAxis.pixelsPerSecond = pixelsPerSecond;
     rowAxis.rowHeight = rowHeight;
@@ -164,6 +171,7 @@ void PianoRoll::setView (double startSeconds, double pixelsPerSecond, float rowH
 
 void PianoRoll::zoomTimeAround (float x, double factor)
 {
+    autoFit = false;
     const double t = timeAxis.toSeconds (x);
     timeAxis.pixelsPerSecond *= factor;
     clampView();
@@ -175,6 +183,7 @@ void PianoRoll::zoomTimeAround (float x, double factor)
 
 void PianoRoll::zoomRowsAround (float y, float factor)
 {
+    autoFit = false;
     const float contentY = y - rowAxis.originY + rowAxis.scrollY;
     const float row = contentY / rowAxis.rowHeight;
     rowAxis.rowHeight *= factor;
@@ -190,6 +199,7 @@ void PianoRoll::zoomToFit()
     if (gridArea.isEmpty())
         return;
 
+    autoFit = true;
     const double span = juce::jmax (4.0, contentEndSeconds());
     timeAxis.pixelsPerSecond = (double) gridArea.getWidth() / (span * 1.04);
     timeAxis.startSeconds = 0.0;
@@ -1045,6 +1055,7 @@ void PianoRoll::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     const float dy = e.mods.isShiftDown() ? 0.0f : w.deltaY;
     const float sign = w.isReversed ? -1.0f : 1.0f;
 
+    autoFit = false;
     if (dx != 0.0f)
         timeAxis.startSeconds -= (double) (dx * sign) * visibleSeconds() * 0.4;
     if (dy != 0.0f)
@@ -1423,7 +1434,7 @@ void PianoRoll::paintWaveform (juce::Graphics& g)
         g.fillRect ((float) gridArea.getX(), midY, (float) gridArea.getWidth(), 1.0f);
         g.setColour (Colours::textFaint);
         g.setFont (font (12.0f));
-        g.drawText ("Your recording appears here", waveArea.withTrimmedLeft (12).withHeight (waveArea.getHeight() / 2),
+        g.drawText ("Your audio appears here", waveArea.withTrimmedLeft (12).withHeight (waveArea.getHeight() / 2),
                     juce::Justification::centredLeft, false);
     }
 
