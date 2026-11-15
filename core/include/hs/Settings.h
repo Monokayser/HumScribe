@@ -26,7 +26,8 @@ struct DrumSettings
 
 struct InstrumentSettings
 {
-    float sensitivity = 0.5f;   // 0..1. 0.5 corresponds to Basic Pitch defaults (note 0.3, onset 0.5).
+    float sensitivity = 0.5f;   // 0..1. Thresholds fall as it rises: onset 0.85 -> 0.5 -> 0.15, frame 0.55 -> 0.3 -> 0.15
+                                // at 0 / 0.5 / 1. 0.5 equals Basic Pitch defaults (onset 0.5, frame 0.3).
     float minNoteMs = 110.0f;   // Basic Pitch default is ~128 ms
     bool monophonic = false;    // keep only the strongest note at any time
     int minPitch = 21;          // A0

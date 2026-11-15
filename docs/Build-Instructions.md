@@ -1,0 +1,81 @@
+# Building HumScribe from source
+
+End users do not need any of this: they run the installer. This page is for developers.
+
+## Windows (tested: Windows 11, Visual Studio Build Tools 2022 / MSVC 14.44)
+
+### Prerequisites
+* Visual Studio 2022 or Build Tools 2022 with **Desktop development with C++**
+  (includes CMake 3.31 and the Windows 11 SDK). CMake ≥ 3.22 is required.
+* Git, PowerShell 5.1+.
+* For packaging only: Inno Setup 6 (the script also accepts a portable copy in `tools\innosetup`).
+
+### 1. Fetch dependencies (once)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\fetch-deps.ps1
+```
+Downloads pinned versions from their official GitHub releases into `third_party\`
+(JUCE 9.0.5, ONNX Runtime 1.32.0), verifies the Basic Pitch model checksum, and fetches
+pluginval 1.0.4 into `tools\` for validation. If you skip this step, CMake fetches what it
+needs itself during configure.
+
+### 2. Configure and build
+If `cmake` is not on your PATH, use the copy inside Visual Studio:
+`C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`.
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release -- /m
+```
+
+Options: `-DHS_BUILD_PLUGIN=OFF` (engine, CLI and engine tests only — fast, no JUCE),
+`-DHS_BUILD_TESTS=OFF`, `-DHS_BUILD_TOOLS=OFF`, `-DHS_THIRD_PARTY_DIR=<path>` (share one
+dependency download between several checkouts).
+
+Outputs:
+| File | What |
+|---|---|
+| `build\plugin\HumScribe_artefacts\Release\VST3\HumScribe.vst3` | VST3 bundle (with `onnxruntime.dll` inside) |
+| `build\plugin\HumScribe_artefacts\Release\Standalone\HumScribe.exe` | Standalone app |
+| `build\tools\hs_cli\Release\hs_cli.exe` | Command-line converter: `hs_cli in.wav out.mid --mode voice` |
+| `build\tests\Release\hs_tests_*.exe` | Engine tests |
+| `build\plugin\Release\HumScribeProcessorTests.exe` | Headless processor tests |
+| `build\plugin\Release\HumScribeUiSnapshot.exe` | Renders the editor to PNG files |
+
+To try a development build in a DAW, copy the whole `HumScribe.vst3` folder into
+`C:\Program Files\Common Files\VST3` and rescan. Copy the four VC++ runtime DLLs next to
+`onnxruntime.dll` as well if the target machine has no Visual C++ 2015–2022 runtime.
+
+### 3. Test
+```powershell
+Get-ChildItem build\tests\Release\hs_tests_*.exe | ForEach-Object { & $_.FullName }
+build\plugin\Release\HumScribeProcessorTests.exe
+tools\pluginval\pluginval.exe --strictness-level 10 --validate-in-process build\plugin\HumScribe_artefacts\Release\VST3\HumScribe.vst3
+```
+Every test executable returns the number of failed tests as its exit code. A substring
+argument runs a subset: `hs_tests_dsp.exe voice`.
+
+### 4. Package
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
+```
+Builds into `build\release`, runs all tests, stages the files, adds the VC++ runtime DLLs
+next to `onnxruntime.dll`, runs pluginval on the staged bundle, builds the installer with
+Inno Setup, and writes `dist\HumScribe-<version>-Windows-x64-Setup.exe`, a zip of the same
+files, `dist\SHA256SUMS.txt` and logs in `dist\test-logs\`.
+
+The version comes from `project(HumScribe VERSION x.y.z)` in the top-level `CMakeLists.txt`.
+
+## macOS (not built or tested yet)
+CMake adds the AU format on macOS and builds a universal (arm64 + x86_64) binary for
+macOS 11+. The CI workflow (`.github/workflows/build.yml`) builds it unsigned on
+`macos-14`. Signing, notarisation and a `.pkg` installer are still to do, and no macOS
+build has been run on real hardware.
+
+```bash
+cmake -S . -B build -G Xcode
+cmake --build build --config Release
+```
+
+## Layout
+See [03-architecture.md](03-architecture.md).
