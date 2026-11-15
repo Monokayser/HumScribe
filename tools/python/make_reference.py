@@ -279,8 +279,8 @@ def output_to_notes_polyphonic(frames, onsets, onset_thresh, frame_thresh, min_n
 def thresholds_for_sensitivity(sensitivity):
     """Mirror of hs::decodePoly's mapping (core/src/ai/PolyDecode.cpp). 0.5 = Basic Pitch defaults."""
     s = float(np.float32(sensitivity))
-    onset = 0.5 + (0.5 - s) * 0.8
-    frame = 0.3 + (0.5 - s) * 0.5 if s <= 0.5 else 0.3 - (s - 0.5) * 0.4
+    onset = 0.5 + (0.5 - s) * 0.7
+    frame = 0.3 + (0.5 - s) * 0.5 if s <= 0.5 else 0.3 - (s - 0.5) * 0.3
     return onset, frame
 
 
