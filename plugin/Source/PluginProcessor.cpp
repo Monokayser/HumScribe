@@ -1,26 +1,1497 @@
-// PLACEHOLDER implementation so the project links while the real processor is written.
-// Replaced wholesale by the Plugin/DAW agent. Behaviour here is deliberately inert.
+// HumScribe audio processor: capture, import, background analysis, instant re-detection,
+// playback with preview synth and MIDI output, MIDI export, state and per-user settings.
+//
+// Thread hand-offs (see docs/03-architecture.md):
+//   audio -> capture thread : lock-free FIFO of mono samples (the take grows off the audio thread)
+//   message -> audio        : RtHandoff (atomic pointer swap, old objects freed on the message thread)
+//   analysis -> message     : result slot + AsyncUpdater
+//   any -> message          : atomics polled by a 30 ms Timer (auto-stop, re-detect, deferred state)
 #include "PluginProcessor.h"
+
+#include "HumScribeData.h"
+
+#include "engine/ClipData.h"
+#include "engine/NotePlayer.h"
+#include "engine/PreviewSynth.h"
+#include "engine/RtHandoff.h"
+#include "engine/TestHooks.h"
+#include "engine/UserSettings.h"
+
+#include "hs/Engine.h"
+#include "hs/MidiFile.h"
+#include "hs/NoteOps.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <mutex>
+#include <optional>
 
 namespace humscribe
 {
 
-struct HumScribeProcessor::Impl {};
+namespace
+{
+    constexpr int kCaptureFifoSize = 1 << 19;     // ~2.7 s at 192 kHz, ~11 s at 48 kHz of slack
+    constexpr int kMinScratch = 8192;
+    constexpr double kMinTakeSeconds = 0.3;
+    constexpr double kSilentPeak = 1.0e-4;
+    constexpr int kStateVersion = 1;
+    constexpr int kTimerIntervalMs = 30;          // also the re-detect coalescing interval
+    constexpr juce::uint32 kLiveCommitQuietMs = 350;
+    constexpr juce::uint32 kLiveCommitMaxQuietMs = 2000;
+    constexpr int kAuditionCapacity = 32;
 
+    const juce::Identifier kStateType ("HumScribeState");
+    const juce::Identifier kNotesType ("NOTES");
+
+    // Parameters whose change re-creates the notes from the stored analysis.
+    const char* const kRedetectParams[] = {
+        ParamID::sensitivity, ParamID::minNoteMs, ParamID::smoothing, ParamID::splitRepeated,
+        ParamID::monophonic, ParamID::quantize, ParamID::quantizeStrength, ParamID::scaleKey,
+        ParamID::scaleType, ParamID::octave, ParamID::tempoMode, ParamID::tempo
+    };
+
+    juce::String formatDuration (double seconds)
+    {
+        if (! std::isfinite (seconds) || seconds < 0.0)
+            seconds = 0.0;
+
+        if (seconds < 60.0)
+            return juce::String (seconds, 1) + " s";
+
+        const int total = juce::roundToInt (seconds);
+        const int minutes = total / 60, rest = total % 60;
+        return rest == 0 ? juce::String (minutes) + " min"
+                         : juce::String (minutes) + " min " + juce::String (rest) + " s";
+    }
+
+    juce::String kindNoun (hs::Mode mode)
+    {
+        switch (mode)
+        {
+            case hs::Mode::Drums:      return "Drums";
+            case hs::Mode::Instrument: return "Notes";
+            case hs::Mode::Voice:      break;
+        }
+        return "Melody";
+    }
+
+    juce::String noNotesHint (hs::Mode mode)
+    {
+        switch (mode)
+        {
+            case hs::Mode::Drums:
+                return "No drum hits were found. Try raising Sensitivity, or play the hits louder and closer to the microphone.";
+            case hs::Mode::Instrument:
+                return "No notes were found. Try raising Sensitivity, or choose Single melody for a solo line.";
+            case hs::Mode::Voice:
+                break;
+        }
+        return "No notes were found. Try raising Sensitivity, or sing or hum louder and closer to the microphone.";
+    }
+
+    /** Small helper thread that runs a body repeatedly; the body returns the wait time in ms. */
+    class LoopThread : public juce::Thread
+    {
+    public:
+        LoopThread (const juce::String& name, std::function<int()> bodyIn)
+            : juce::Thread (name), body (std::move (bodyIn)) {}
+
+        void run() override
+        {
+            while (! threadShouldExit())
+                wait (body());
+        }
+
+    private:
+        std::function<int()> body;
+    };
+
+    /** Runs hs::Engine::analyze for one job at a time. */
+    class AnalysisWorker : public juce::Thread
+    {
+    public:
+        struct Job
+        {
+            std::shared_ptr<const engine::AudioClip> clip;
+            hs::Mode mode = hs::Mode::Voice;
+            int id = 0;
+        };
+
+        struct Result
+        {
+            int id = 0;
+            hs::Analysis analysis;
+        };
+
+        AnalysisWorker (hs::Engine& e, std::function<void()> onFinishedIn)
+            : juce::Thread ("HumScribe analysis"), engine (e), onFinished (std::move (onFinishedIn)) {}
+
+        ~AnalysisWorker() override { shutdown(); }
+
+        void shutdown()
+        {
+            {
+                std::lock_guard<std::mutex> lock (mutex);
+                cancelFlag.store (true);
+                pending.reset();
+            }
+            signalThreadShouldExit();
+            notify();
+            stopThread (20000);
+        }
+
+        void post (Job job)
+        {
+            {
+                std::lock_guard<std::mutex> lock (mutex);
+                cancelFlag.store (true);        // abandon whatever is running
+                pending = std::move (job);
+                result.reset();
+                progress.store (0.0f);
+            }
+
+            if (! isThreadRunning())
+                startThread();
+
+            notify();
+        }
+
+        void cancel()
+        {
+            std::lock_guard<std::mutex> lock (mutex);
+            cancelFlag.store (true);
+            pending.reset();
+        }
+
+        std::optional<Result> takeResult()
+        {
+            std::lock_guard<std::mutex> lock (mutex);
+            auto r = std::move (result);
+            result.reset();
+            return r;
+        }
+
+        float getProgress() const noexcept { return progress.load(); }
+
+        void run() override
+        {
+            while (! threadShouldExit())
+            {
+                std::optional<Job> job;
+                {
+                    std::lock_guard<std::mutex> lock (mutex);
+                    if (pending.has_value())
+                    {
+                        job = std::move (pending);
+                        pending.reset();
+                        cancelFlag.store (false);
+                    }
+                }
+
+                if (! job.has_value())
+                {
+                    wait (-1);
+                    continue;
+                }
+
+                hs::RunContext ctx;
+                ctx.cancel = &cancelFlag;
+                ctx.progress = [this] (float p)
+                {
+                    if (std::isfinite (p) && p > progress.load())
+                        progress.store (juce::jlimit (0.0f, 1.0f, p));
+                };
+
+                const hs::AudioView view { job->clip->samples.data(), job->clip->samples.size(), job->clip->sampleRate };
+                auto analysis = engine.analyze (view, job->mode, ctx);
+
+                if (cancelFlag.load() && analysis.ok)
+                {
+                    analysis.ok = false;
+                    analysis.error = "cancelled";
+                }
+
+                {
+                    std::lock_guard<std::mutex> lock (mutex);
+                    result = Result { job->id, std::move (analysis) };
+                }
+
+                onFinished();
+            }
+        }
+
+    private:
+        hs::Engine& engine;
+        std::function<void()> onFinished;
+        std::mutex mutex;
+        std::optional<Job> pending;
+        std::optional<Result> result;
+        std::atomic<bool> cancelFlag { false };
+        std::atomic<float> progress { 0.0f };
+    };
+
+    struct ClipRef
+    {
+        std::shared_ptr<const engine::AudioClip> clip;
+    };
+
+    struct AuditionRequest
+    {
+        int pitch = 60;
+        float velocity = 0.8f;
+        bool drum = false;
+    };
+
+    enum class StopReason { User, Limit, RateChange };
+}
+
+//==============================================================================
+struct HumScribeProcessor::Impl : private juce::Timer,
+                                  private juce::AsyncUpdater,
+                                  private juce::ChangeListener,
+                                  private juce::AudioProcessorValueTreeState::Listener,
+                                  private juce::AudioProcessorListener
+{
+    explicit Impl (HumScribeProcessor& o)
+        : owner (o),
+          worker (engine, [this] { triggerAsyncUpdate(); }),
+          aiThread ("HumScribe AI check", [this] { return runAiCheck(); }),
+          drainer ("HumScribe capture", [this] { return drainLoop(); })
+    {
+        auto& apvts = owner.apvts;
+        pMode          = apvts.getRawParameterValue (ParamID::mode);
+        pImportContent = apvts.getRawParameterValue (ParamID::importContent);
+        pSensitivity   = apvts.getRawParameterValue (ParamID::sensitivity);
+        pMinNoteMs     = apvts.getRawParameterValue (ParamID::minNoteMs);
+        pSmoothing     = apvts.getRawParameterValue (ParamID::smoothing);
+        pSplitRepeated = apvts.getRawParameterValue (ParamID::splitRepeated);
+        pMonophonic    = apvts.getRawParameterValue (ParamID::monophonic);
+        pQuantize      = apvts.getRawParameterValue (ParamID::quantize);
+        pQuantStrength = apvts.getRawParameterValue (ParamID::quantizeStrength);
+        pScaleKey      = apvts.getRawParameterValue (ParamID::scaleKey);
+        pScaleType     = apvts.getRawParameterValue (ParamID::scaleType);
+        pOctave        = apvts.getRawParameterValue (ParamID::octave);
+        pTempoMode     = apvts.getRawParameterValue (ParamID::tempoMode);
+        pTempo         = apvts.getRawParameterValue (ParamID::tempo);
+        pMonitor       = apvts.getRawParameterValue (ParamID::monitor);
+        pPlayAudio     = apvts.getRawParameterValue (ParamID::playAudio);
+        pPlayNotes     = apvts.getRawParameterValue (ParamID::playNotes);
+        pPreviewLevel  = apvts.getRawParameterValue (ParamID::previewLevel);
+
+        for (auto* id : kRedetectParams)
+            apvts.addParameterListener (id, this);
+
+        owner.addListener (this);
+        owner.document.addChangeListener (this);
+
+        formats.registerBasicFormats();
+
+        // ONNX Runtime ships next to the plugin module. On Windows currentExecutableFile is the
+        // module containing this code (GetModuleHandleEx FROM_ADDRESS in juce_Threads_windows),
+        // i.e. the .vst3 DLL inside a host, not the host's .exe.
+        const auto runtime = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                                 .getSiblingFile (HS_ORT_RUNTIME_NAME);
+        engine.configureAi (runtime.getFullPathName().toStdString(),
+                            HumScribeData::nmp_onnx, (size_t) HumScribeData::nmp_onnxSize);
+
+        captureData.allocate ((size_t) kCaptureFifoSize, true);
+        allocateScratch (kMinScratch);
+        rt.synth.prepare (rt.sampleRate);
+        rt.player.prepare (rt.sampleRate);
+        rt.previewGain.reset (rt.sampleRate, 0.02);
+        rt.previewGain.setCurrentAndTargetValue (pPreviewLevel->load());
+        rt.monitorGain = pMonitor->load() > 0.5f ? 1.0f : 0.0f;
+
+        clipHandoff.publish (std::make_unique<ClipRef>());
+        notesHandoff.publish (engine::NoteList::fromNotes ({}, hs::Mode::Voice));
+
+        drainer.startThread();
+        startTimer (kTimerIntervalMs);
+    }
+
+    ~Impl() override
+    {
+        stopTimer();
+        cancelPendingUpdate();
+
+        for (auto* id : kRedetectParams)
+            owner.apvts.removeParameterListener (id, this);
+
+        owner.removeListener (this);
+        owner.document.removeChangeListener (this);
+
+        capturing.store (false);
+        waitForCaptureIdle();
+
+        worker.shutdown();
+        aiThread.stopThread (60000);
+        drainer.stopThread (5000);
+    }
+
+    //==========================================================================
+    HumScribeProcessor& owner;
+    juce::SharedResourcePointer<engine::UserSettings> settings;
+    hs::Engine engine;
+    juce::AudioFormatManager formats;
+
+    std::atomic<float>* pMode = nullptr;
+    std::atomic<float>* pImportContent = nullptr;
+    std::atomic<float>* pSensitivity = nullptr;
+    std::atomic<float>* pMinNoteMs = nullptr;
+    std::atomic<float>* pSmoothing = nullptr;
+    std::atomic<float>* pSplitRepeated = nullptr;
+    std::atomic<float>* pMonophonic = nullptr;
+    std::atomic<float>* pQuantize = nullptr;
+    std::atomic<float>* pQuantStrength = nullptr;
+    std::atomic<float>* pScaleKey = nullptr;
+    std::atomic<float>* pScaleType = nullptr;
+    std::atomic<float>* pOctave = nullptr;
+    std::atomic<float>* pTempoMode = nullptr;
+    std::atomic<float>* pTempo = nullptr;
+    std::atomic<float>* pMonitor = nullptr;
+    std::atomic<float>* pPlayAudio = nullptr;
+    std::atomic<float>* pPlayNotes = nullptr;
+    std::atomic<float>* pPreviewLevel = nullptr;
+
+    // Session (message thread unless atomic)
+    std::atomic<int> state { (int) SessionState::Empty };
+    juce::CriticalSection statusLock;
+    StatusMessage status;
+    juce::String sourceName;
+    std::shared_ptr<const engine::AudioClip> clip;
+    std::shared_ptr<const hs::Analysis> analysis;
+    std::atomic<double> detectedTempo { 0.0 };
+    std::atomic<double> audioLength { 0.0 };
+    std::atomic<double> audioRate { 44100.0 };
+
+    // Capture
+    juce::AbstractFifo captureFifo { kCaptureFifoSize };
+    juce::HeapBlock<float> captureData;
+    std::atomic<bool> capturing { false }, captureBusy { false };
+    std::atomic<bool> autoStopped { false }, rateChangeStop { false }, captureOverflow { false };
+    std::atomic<juce::int64> capturedSamples { 0 }, maxCaptureSamples { 0 };
+    std::mutex takeMutex;
+    engine::AudioClip take;
+
+    // Metering
+    std::atomic<float> inputLevel { 0.0f };
+    std::atomic<bool> clipFlag { false }, sawSignal { false };
+
+    // Host
+    std::atomic<double> hostSampleRate { 44100.0 }, hostBpm { 0.0 };
+    std::atomic<bool> hostHasTempo { false };
+
+    // Playback (message -> audio)
+    engine::RtHandoff<ClipRef> clipHandoff;
+    engine::RtHandoff<engine::NoteList> notesHandoff;
+    std::atomic<bool> playRequested { false }, releaseFlush { false }, endReached { false };
+    std::atomic<int> seekSerial { 0 };
+    std::atomic<double> seekSeconds { 0.0 }, playheadSeconds { 0.0 };
+    juce::AbstractFifo auditionFifo { kAuditionCapacity };
+    std::array<AuditionRequest, kAuditionCapacity> auditionSlots {};
+
+    // Audio-thread state
+    struct RtState
+    {
+        double sampleRate = 44100.0;
+        bool playing = false;
+        juce::int64 pos = 0;
+        int lastSeekSerial = 0;
+        float monitorGain = 1.0f;
+        int fadeRemaining = 0, fadeLength = 1;
+        juce::int64 fadePos = 0;
+        engine::NotePlayer player;
+        engine::PreviewSynth synth;
+        engine::NoteEventBuffer events;
+        juce::SmoothedValue<float> previewGain;
+        std::vector<float> mono, work, synthOut;
+    } rt;
+
+    // Analysis
+    AnalysisWorker worker;
+    int currentJobId = 0;
+
+    // AI check
+    LoopThread aiThread;
+    juce::CriticalSection aiLock;
+    AiStatus aiStatus;
+    std::atomic<bool> aiResultReady { false };
+
+    // Capture drain thread
+    LoopThread drainer;
+
+    // Re-detection
+    std::atomic<bool> redetectPending { false };
+    std::atomic<juce::uint32> lastParamChangeMs { 0 };
+    std::atomic<int> paramGestures { 0 };
+    bool liveOpen = false;
+
+    // State persistence
+    std::mutex notesCacheMutex;
+    juce::ValueTree notesCache;
+    struct PendingSession { juce::ValueTree notes; double tempo = 0.0; };
+    std::mutex pendingMutex;
+    std::optional<PendingSession> pendingSession;
+
+    //==========================================================================
+    SessionState getState() const noexcept { return (SessionState) state.load(); }
+    void setState (SessionState s) noexcept { state.store ((int) s); }
+
+    void broadcast() { owner.sendChangeMessage(); }
+
+    void setStatus (const juce::String& text, bool isError)
+    {
+        {
+            const juce::ScopedLock sl (statusLock);
+            if (status.text == text && status.isError == isError)
+                return;
+            status.text = text;
+            status.isError = isError;
+            ++status.serial;
+        }
+        broadcast();
+    }
+
+    StatusMessage getStatus() const
+    {
+        const juce::ScopedLock sl (statusLock);
+        return status;
+    }
+
+    hs::Mode engineMode() const
+    {
+        switch ((InputMode) juce::roundToInt (pMode->load()))
+        {
+            case InputMode::Drums:      return hs::Mode::Drums;
+            case InputMode::Instrument: return hs::Mode::Instrument;
+            case InputMode::Import:
+                switch ((ImportContent) juce::roundToInt (pImportContent->load()))
+                {
+                    case ImportContent::Melody: return hs::Mode::Voice;
+                    case ImportContent::Drums:  return hs::Mode::Drums;
+                    case ImportContent::Polyphonic: break;
+                }
+                return hs::Mode::Instrument;
+            case InputMode::Voice: break;
+        }
+        return hs::Mode::Voice;
+    }
+
+    double effectiveTempo() const
+    {
+        double bpm = 0.0;
+        if (juce::roundToInt (pTempoMode->load()) == (int) TempoMode::Manual)
+            bpm = pTempo->load();
+        else if (hostHasTempo.load())
+            bpm = hostBpm.load();
+        else if (detectedTempo.load() > 0.0)
+            bpm = detectedTempo.load();
+
+        return (std::isfinite (bpm) && bpm >= 20.0 && bpm <= 400.0) ? bpm : 120.0;
+    }
+
+    double timelineLength() const
+    {
+        double length = audioLength.load();
+        for (const auto& n : owner.document.getNotes())
+            length = std::max (length, n.end);
+        return length;
+    }
+
+    //==========================================================================
+    // Notes pipeline
+    hs::Settings makeSettings() const
+    {
+        hs::Settings s;
+        const float sensitivity = juce::jlimit (0.0f, 1.0f, pSensitivity->load());
+        s.voice.sensitivity = s.drums.sensitivity = s.instrument.sensitivity = sensitivity;
+        s.voice.minNoteMs = s.instrument.minNoteMs = pMinNoteMs->load();
+        s.voice.smoothing = juce::jlimit (0.0f, 1.0f, pSmoothing->load());
+        s.voice.splitRepeated = pSplitRepeated->load() > 0.5f;
+        s.instrument.monophonic = pMonophonic->load() > 0.5f;
+        return s;
+    }
+
+    void postProcess (std::vector<hs::Note>& notes, hs::Mode mode) const
+    {
+        if (mode != hs::Mode::Drums)
+        {
+            const int octave = juce::roundToInt (pOctave->load());
+            if (octave != 0)
+                hs::transpose (notes, octave * 12);
+
+            const auto scale = (hs::Scale) juce::jlimit (0, (int) hs::Scale::Count - 1, juce::roundToInt (pScaleType->load()));
+            if (scale != hs::Scale::Chromatic)
+                hs::snapToScale (notes, juce::jlimit (0, 11, juce::roundToInt (pScaleKey->load())), scale);
+        }
+
+        const auto q = quantizeChoiceFromIndex (juce::roundToInt (pQuantize->load()));
+        if (q.division > 0)
+        {
+            hs::QuantizeOptions options;
+            options.bpm = effectiveTempo();
+            options.division = q.division;
+            options.triplet = q.triplet;
+            options.strength = juce::jlimit (0.0f, 1.0f, pQuantStrength->load());
+            hs::quantize (notes, options);
+        }
+    }
+
+    std::vector<hs::Note> buildNotes (const hs::Analysis& a) const
+    {
+        auto notes = hs::Engine::decode (a, makeSettings());
+        postProcess (notes, a.mode);
+        return notes;
+    }
+
+    void publishNotes()
+    {
+        notesHandoff.publish (engine::NoteList::fromNotes (owner.document.getNotes(), owner.document.getKind()));
+        auto tree = owner.document.toValueTree();
+        std::lock_guard<std::mutex> lock (notesCacheMutex);
+        notesCache = tree;
+    }
+
+    void commitLiveRedetect()
+    {
+        if (! liveOpen)
+            return;
+
+        liveOpen = false;
+        if (owner.document.isInGesture())
+            owner.document.endGesture ("Detect notes");
+    }
+
+    void redetectNow()
+    {
+        if (analysis == nullptr)
+            return;
+
+        commitLiveRedetect();
+        owner.document.setNotes (buildNotes (*analysis), analysis->mode, "Detect notes");
+        publishNotes();
+    }
+
+    void liveRedetect()
+    {
+        // Several parameter changes in a row (a knob drag) become a single undo step: the first
+        // opens a document gesture, later ones update it live, and it is committed once the
+        // parameters have been quiet for a moment (or the host/UI gesture ended).
+        if (owner.document.getKind() != analysis->mode)
+        {
+            redetectNow();
+            return;
+        }
+
+        if (! liveOpen)
+        {
+            owner.document.beginGesture();
+            liveOpen = true;
+        }
+
+        owner.document.setNotesLive (buildNotes (*analysis));
+        publishNotes();
+    }
+
+    void handleRedetectTimer()
+    {
+        if (redetectPending.load())
+        {
+            if (analysis == nullptr)
+            {
+                redetectPending.store (false);
+            }
+            else if (getState() == SessionState::HasNotes
+                     && ! (owner.document.isInGesture() && ! liveOpen))   // never hijack a UI drag
+            {
+                redetectPending.store (false);
+                liveRedetect();
+            }
+        }
+
+        if (liveOpen)
+        {
+            const auto quiet = juce::Time::getMillisecondCounter() - lastParamChangeMs.load();
+            if ((paramGestures.load() <= 0 && quiet >= kLiveCommitQuietMs) || quiet >= kLiveCommitMaxQuietMs)
+                commitLiveRedetect();
+        }
+    }
+
+    //==========================================================================
+    // Capture
+    void allocateScratch (int size)
+    {
+        const auto n = (size_t) std::max (kMinScratch, size);
+        if (rt.mono.size() < n)
+        {
+            rt.mono.assign (n, 0.0f);
+            rt.work.assign (n, 0.0f);
+            rt.synthOut.assign (n, 0.0f);
+        }
+    }
+
+    void waitForCaptureIdle() const
+    {
+        // The audio thread holds captureBusy only while copying one block into the FIFO.
+        while (captureBusy.load())
+            juce::Thread::yield();
+    }
+
+    void drainLocked()
+    {
+        int start1, size1, start2, size2;
+        captureFifo.prepareToRead (captureFifo.getNumReady(), start1, size1, start2, size2);
+        const int total = size1 + size2;
+        if (total <= 0)
+            return;
+
+        if (size1 > 0) engine::appendToClip (take, captureData.getData() + start1, (size_t) size1);
+        if (size2 > 0) engine::appendToClip (take, captureData.getData() + start2, (size_t) size2);
+        captureFifo.finishedRead (total);
+        audioLength.store (take.lengthSeconds());
+    }
+
+    int drainLoop()
+    {
+        {
+            std::lock_guard<std::mutex> lock (takeMutex);
+            if (getState() == SessionState::Recording)
+                drainLocked();
+        }
+        return getState() == SessionState::Recording ? 10 : 100;
+    }
+
+    void pushCapture (const float* data, int n) noexcept
+    {
+        int start1, size1, start2, size2;
+        captureFifo.prepareToWrite (n, start1, size1, start2, size2);
+        if (size1 > 0) std::copy (data, data + size1, captureData.getData() + start1);
+        if (size2 > 0) std::copy (data + size1, data + size1 + size2, captureData.getData() + start2);
+        captureFifo.finishedWrite (size1 + size2);
+        if (size1 + size2 < n)
+            captureOverflow.store (true);
+    }
+
+    void captureChunk (const float* mono, int n) noexcept
+    {
+        if (! capturing.load())
+            return;
+
+        captureBusy.store (true);
+        if (capturing.load())   // re-check: stopRecording() may have just cleared it
+        {
+            const auto already = capturedSamples.load (std::memory_order_relaxed);
+            const auto limit = maxCaptureSamples.load (std::memory_order_relaxed);
+            const auto toWrite = (int) std::clamp<juce::int64> (limit - already, 0, n);
+
+            if (toWrite > 0)
+                pushCapture (mono, toWrite);
+
+            capturedSamples.store (already + toWrite, std::memory_order_relaxed);
+
+            if (already + toWrite >= limit)
+            {
+                capturing.store (false);
+                autoStopped.store (true);
+            }
+        }
+        captureBusy.store (false);
+    }
+
+    void installClip (engine::AudioClip&& newClip, const juce::String& name)
+    {
+        auto shared = std::make_shared<const engine::AudioClip> (std::move (newClip));
+        clip = shared;
+        auto ref = std::make_unique<ClipRef>();
+        ref->clip = shared;
+        clipHandoff.publish (std::move (ref));
+        audioRate.store (shared->sampleRate);
+        audioLength.store (shared->lengthSeconds());
+        sourceName = name;
+    }
+
+    /** Stops the take (if any) without keeping it. */
+    void abandonRecording()
+    {
+        capturing.store (false);
+        waitForCaptureIdle();
+        std::lock_guard<std::mutex> lock (takeMutex);
+        captureFifo.reset();
+        take = engine::AudioClip {};
+    }
+
+    void stopPlaybackInternal()
+    {
+        playRequested.store (false);
+    }
+
+    void seekTo (double seconds)
+    {
+        seconds = std::isfinite (seconds) ? std::max (0.0, seconds) : 0.0;
+        playheadSeconds.store (seconds);
+        seekSeconds.store (seconds);
+        seekSerial.fetch_add (1);
+    }
+
+    void cancelAnalysisInternal()
+    {
+        worker.cancel();
+        ++currentJobId;   // any result still on its way is ignored
+    }
+
+    /** Back to Empty: no audio, analysis or notes. */
+    void discardSession()
+    {
+        cancelAnalysisInternal();
+        abandonRecording();
+        stopPlaybackInternal();
+        seekTo (0.0);
+
+        clip.reset();
+        clipHandoff.publish (std::make_unique<ClipRef>());
+        analysis.reset();
+        detectedTempo.store (0.0);
+        audioLength.store (0.0);
+        sourceName = {};
+        liveOpen = false;
+        redetectPending.store (false);
+
+        owner.document.clear();
+        publishNotes();
+        setState (SessionState::Empty);
+    }
+
+    void startRecording()
+    {
+        if (getState() == SessionState::Recording)
+            return;
+
+        discardSession();
+
+        const double rate = hostSampleRate.load();
+        {
+            std::lock_guard<std::mutex> lock (takeMutex);
+            captureFifo.reset();
+            take = engine::AudioClip {};
+            take.sampleRate = rate;
+        }
+
+        autoStopped.store (false);
+        rateChangeStop.store (false);
+        captureOverflow.store (false);
+        sawSignal.store (false);
+        clipFlag.store (false);
+        capturedSamples.store (0);
+        maxCaptureSamples.store ((juce::int64) std::ceil (testhooks::getMaxRecordSeconds (kMaxRecordSeconds) * rate));
+        audioRate.store (rate);
+        audioLength.store (0.0);
+        sourceName = "Recording";
+
+        setState (SessionState::Recording);
+        capturing.store (true);
+        setStatus ({}, false);
+        broadcast();
+    }
+
+    void finishRecording (StopReason reason)
+    {
+        if (getState() != SessionState::Recording)
+            return;
+
+        capturing.store (false);
+        waitForCaptureIdle();
+
+        engine::AudioClip finished;
+        {
+            std::lock_guard<std::mutex> lock (takeMutex);
+            drainLocked();
+            finished = std::move (take);
+            take = engine::AudioClip {};
+            captureFifo.reset();
+        }
+
+        autoStopped.store (false);
+        rateChangeStop.store (false);
+        const bool overflow = captureOverflow.exchange (false);
+        const bool heardSomething = sawSignal.load();
+
+        if (finished.lengthSeconds() < kMinTakeSeconds)
+        {
+            setState (SessionState::Empty);
+            audioLength.store (0.0);
+            sourceName = {};
+            setStatus (heardSomething ? "That take was too short. Hold Record for at least a second, then press Stop."
+                                      : "Nothing was recorded. Check that sound reaches HumScribe, then record again.",
+                       true);
+            broadcast();
+            return;
+        }
+
+        const double length = finished.lengthSeconds();
+        const bool silent = finished.absolutePeak() < (float) kSilentPeak;
+        installClip (std::move (finished), "Recording");
+        setState (SessionState::HasAudio);
+
+        if (silent)
+            setStatus ("The recording is silent. Check the input (arm the track or pick the right microphone) and record again.", true);
+        else if (overflow)
+            setStatus ("Some audio was lost because the computer was too busy. Consider recording again.", true);
+        else if (reason == StopReason::Limit)
+            setStatus ("Recording stopped at the " + formatDuration (testhooks::getMaxRecordSeconds (kMaxRecordSeconds))
+                           + " limit. Press Analyze to find the notes.", false);
+        else if (reason == StopReason::RateChange)
+            setStatus ("Recording stopped because the audio sample rate changed. " + formatDuration (length) + " was kept.", false);
+        else
+            setStatus ({}, false);
+
+        broadcast();
+    }
+
+    //==========================================================================
+    // Import
+    juce::Result loadFile (const juce::File& file)
+    {
+        const auto name = file.getFileName();
+
+        auto fail = [this] (const juce::String& message)
+        {
+            setStatus (message, true);
+            broadcast();
+            return juce::Result::fail (message);
+        };
+
+        if (file == juce::File() || ! file.existsAsFile())
+            return fail ("The file \"" + name + "\" could not be found.");
+
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        if (reader == nullptr)
+            return fail ("\"" + name + "\" could not be opened. It may be damaged or in a format HumScribe cannot read. "
+                         "Use WAV, AIFF, FLAC, OGG or MP3.");
+
+        const double rate = reader->sampleRate;
+        const auto numChannels = (int) reader->numChannels;
+        const auto length = reader->lengthInSamples;
+
+        if (length <= 0 || numChannels <= 0 || ! (rate > 0.0))
+            return fail ("\"" + name + "\" contains no audio.");
+
+        if (numChannels > 64 || rate < 4000.0 || rate > 768000.0 || ! std::isfinite (rate))
+            return fail ("\"" + name + "\" uses an unsupported audio format (" + juce::String (numChannels)
+                         + " channels at " + juce::String (juce::roundToInt (rate)) + " Hz).");
+
+        const double seconds = (double) length / rate;
+        if (seconds > kMaxImportSeconds)
+            return fail ("\"" + name + "\" is " + formatDuration (seconds) + " long. Files up to "
+                         + formatDuration (kMaxImportSeconds) + " can be imported. Trim it and try again.");
+
+        engine::AudioClip loaded;
+        loaded.sampleRate = rate;
+
+        try
+        {
+            loaded.samples.assign ((size_t) length, 0.0f);
+
+            constexpr int kChunk = 65536;
+            juce::AudioBuffer<float> chunk (numChannels, kChunk);
+            const float gain = 1.0f / (float) numChannels;
+
+            for (juce::int64 pos = 0; pos < length; pos += kChunk)
+            {
+                const int n = (int) std::min<juce::int64> (kChunk, length - pos);
+                chunk.clear();
+                if (! reader->read (chunk.getArrayOfWritePointers(), numChannels, pos, n))
+                    return fail ("\"" + name + "\" could not be read completely. The file may be damaged.");
+
+                float* dest = loaded.samples.data() + pos;
+                for (int ch = 0; ch < numChannels; ++ch)
+                {
+                    const float* src = chunk.getReadPointer (ch);
+                    for (int i = 0; i < n; ++i)
+                        dest[i] += src[i] * gain;
+                }
+            }
+        }
+        catch (const std::bad_alloc&)
+        {
+            return fail ("There is not enough memory to load \"" + name + "\". Try a shorter file.");
+        }
+
+        for (auto& s : loaded.samples)
+            if (! std::isfinite (s))
+                s = 0.0f;
+
+        engine::rebuildPeaks (loaded);
+        const bool silent = loaded.absolutePeak() < (float) kSilentPeak;
+
+        discardSession();
+        installClip (std::move (loaded), name);
+        setState (SessionState::HasAudio);
+
+        if (silent)
+            setStatus ("\"" + name + "\" is silent, so there are no notes to find.", true);
+        else
+            setStatus ("Loaded \"" + name + "\" (" + formatDuration (seconds) + ").", false);
+
+        broadcast();
+        return juce::Result::ok();
+    }
+
+    //==========================================================================
+    // Analysis
+    bool startAnalysis()
+    {
+        const auto current = getState();
+
+        if (current == SessionState::Recording)
+        {
+            setStatus ("Stop recording before analysing.", true);
+            return false;
+        }
+
+        if (clip == nullptr || clip->samples.empty())
+        {
+            setStatus ("There is no audio yet. Record something or import a file, then press Analyze.", true);
+            return false;
+        }
+
+        if (clip->absolutePeak() < (float) kSilentPeak)
+        {
+            setStatus ("The audio is silent, so there are no notes to find. Check your input and record again.", true);
+            return false;
+        }
+
+        commitLiveRedetect();
+        ++currentJobId;
+        worker.post ({ clip, engineMode(), currentJobId });
+        setState (SessionState::Analyzing);
+        setStatus ({}, false);
+        broadcast();
+        return true;
+    }
+
+    SessionState stateAfterAnalysisEnds() const
+    {
+        return analysis != nullptr ? SessionState::HasNotes
+                                   : (clip != nullptr ? SessionState::HasAudio : SessionState::Empty);
+    }
+
+    void cancelAnalysis()
+    {
+        if (getState() != SessionState::Analyzing)
+            return;
+
+        cancelAnalysisInternal();
+        setState (stateAfterAnalysisEnds());
+        setStatus ("Analysis cancelled.", false);
+        broadcast();
+    }
+
+    void applyAnalysisResult (AnalysisWorker::Result&& result)
+    {
+        if (result.id != currentJobId || getState() != SessionState::Analyzing)
+            return;   // stale: cancelled, or superseded by a newer job / recording / load
+
+        auto& a = result.analysis;
+
+        if (! a.ok)
+        {
+            setState (stateAfterAnalysisEnds());
+
+            if (a.error == "cancelled")
+            {
+                setStatus ("Analysis cancelled.", false);
+            }
+            else
+            {
+                const auto message = a.error.empty() ? juce::String ("The analysis failed. Try again, or try another mode.")
+                                                     : juce::String::fromUTF8 (a.error.c_str());
+                setStatus (message, true);
+
+                if (a.mode == hs::Mode::Instrument && message.containsIgnoreCase ("AI"))
+                {
+                    const juce::ScopedLock sl (aiLock);
+                    aiStatus = { true, false, message };
+                }
+            }
+
+            broadcast();
+            return;
+        }
+
+        commitLiveRedetect();
+        redetectPending.store (false);
+
+        auto shared = std::make_shared<hs::Analysis> (std::move (a));
+        auto notes = hs::Engine::decode (*shared, makeSettings());
+
+        double bpm = shared->bpm;
+        if (! (std::isfinite (bpm) && bpm > 0.0))
+            bpm = hs::estimateTempoFromNotes (notes);
+        detectedTempo.store ((std::isfinite (bpm) && bpm > 0.0) ? bpm : 0.0);
+
+        analysis = shared;
+        postProcess (notes, shared->mode);
+
+        const auto count = notes.size();
+        owner.document.setNotes (std::move (notes), shared->mode, "Detect notes");
+        publishNotes();
+        setState (SessionState::HasNotes);
+
+        if (count == 0)
+            setStatus (noNotesHint (shared->mode), false);
+        else
+            setStatus ("Found " + juce::String ((int) count) + (count == 1 ? " note." : " notes."), false);
+
+        broadcast();
+    }
+
+    int runAiCheck()
+    {
+        std::string why;
+        const bool ok = engine.isAiAvailable (&why);
+        {
+            const juce::ScopedLock sl (aiLock);
+            aiStatus.checked = true;
+            aiStatus.available = ok;
+            aiStatus.detail = ok ? juce::String() : juce::String::fromUTF8 (why.c_str());
+        }
+        aiResultReady.store (true);
+        triggerAsyncUpdate();
+        aiThread.signalThreadShouldExit();   // one check per start
+        return 0;
+    }
+
+    //==========================================================================
+    // State
+    void applySession (const PendingSession& session)
+    {
+        discardSession();
+        owner.document.fromValueTree (session.notes);
+        detectedTempo.store (session.tempo);
+        publishNotes();
+        setState (owner.document.isEmpty() ? SessionState::Empty : SessionState::HasNotes);
+        broadcast();
+    }
+
+    void applyPendingSession()
+    {
+        std::optional<PendingSession> session;
+        {
+            std::lock_guard<std::mutex> lock (pendingMutex);
+            session = std::move (pendingSession);
+            pendingSession.reset();
+        }
+
+        if (session.has_value())
+            applySession (*session);
+    }
+
+    //==========================================================================
+    // Audio thread
+    void prepare (double sampleRate, int samplesPerBlock)
+    {
+        if (! (std::isfinite (sampleRate) && sampleRate > 0.0))
+            sampleRate = 44100.0;
+
+        // A take keeps one sample rate; if the host changes it mid-take, end the take there.
+        if (capturing.load() && std::abs (hostSampleRate.load() - sampleRate) > 0.5)
+        {
+            capturing.store (false);
+            waitForCaptureIdle();
+            rateChangeStop.store (true);
+        }
+
+        hostSampleRate.store (sampleRate);
+
+        const double oldRate = rt.sampleRate;
+        rt.sampleRate = sampleRate;
+        rt.pos = (juce::int64) std::llround ((double) rt.pos * sampleRate / oldRate);
+        rt.fadeRemaining = 0;
+
+        allocateScratch (samplesPerBlock);
+        rt.synth.prepare (sampleRate);
+        rt.player.prepare (sampleRate);
+        rt.previewGain.reset (sampleRate, 0.02);
+        rt.previewGain.setCurrentAndTargetValue (pPreviewLevel->load());
+        rt.monitorGain = pMonitor->load() > 0.5f ? 1.0f : 0.0f;
+    }
+
+    void release()
+    {
+        // The host may not call processBlock again for a while: stop, and make the next block
+        // send note-offs for anything that was still sounding on the MIDI output.
+        playRequested.store (false);
+        releaseFlush.store (true);
+    }
+
+    void readHostTempo() noexcept
+    {
+        if (auto* playHead = owner.getPlayHead())
+        {
+            if (const auto position = playHead->getPosition())
+            {
+                if (const auto bpm = position->getBpm())
+                {
+                    if (std::isfinite (*bpm) && *bpm >= 10.0 && *bpm <= 1000.0)
+                    {
+                        hostBpm.store (*bpm);
+                        hostHasTempo.store (true);
+                        return;
+                    }
+                }
+            }
+        }
+
+        hostHasTempo.store (false);
+    }
+
+    void addToOutputs (juce::AudioBuffer<float>& buffer, int startSample, const float* source, int n) noexcept
+    {
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            juce::FloatVectorOperations::add (buffer.getWritePointer (ch, startSample), source, n);
+    }
+
+    /** Clip samples for timeline positions [pos, pos + n) at the host rate, with a gain ramp. */
+    void renderClip (juce::AudioBuffer<float>& buffer, int startSample, int n, const engine::AudioClip& c,
+                     juce::int64 pos, float gainStart, float gainEnd) noexcept
+    {
+        float* out = rt.work.data();
+        const auto total = (juce::int64) c.samples.size();
+        const double ratio = c.sampleRate / rt.sampleRate;
+
+        if (std::abs (ratio - 1.0) < 1.0e-9)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const auto k = pos + i;
+                out[i] = (k >= 0 && k < total) ? c.samples[(size_t) k] : 0.0f;
+            }
+        }
+        else
+        {
+            // The clip keeps its own rate; resample on the fly if the host runs at another one.
+            for (int i = 0; i < n; ++i)
+                out[i] = engine::readInterpolated (c, (double) (pos + i) * ratio);
+        }
+
+        if (gainStart != 1.0f || gainEnd != 1.0f)
+        {
+            const float step = (gainEnd - gainStart) / (float) std::max (1, n);
+            for (int i = 0; i < n; ++i)
+                out[i] *= gainStart + step * (float) i;
+        }
+
+        addToOutputs (buffer, startSample, out, n);
+    }
+
+    void process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept
+    {
+        juce::ScopedNoDenormals noDenormals;
+        midi.clear();
+
+        const int numSamples = buffer.getNumSamples();
+        const int numChannels = buffer.getNumChannels();
+        const int numInputs = std::min (owner.getTotalNumInputChannels(), numChannels);
+
+        if (numSamples <= 0 || numChannels <= 0)
+            return;
+
+        readHostTempo();
+
+        const int scratch = (int) rt.mono.size();
+
+        //---------------------------------------------------------------- input
+        float blockPeak = 0.0f;
+        bool clipped = false;
+
+        for (int offset = 0; offset < numSamples; offset += scratch)
+        {
+            const int n = std::min (scratch, numSamples - offset);
+            float* mono = rt.mono.data();
+            std::fill (mono, mono + n, 0.0f);
+
+            for (int ch = 0; ch < numInputs; ++ch)
+            {
+                const float* in = buffer.getReadPointer (ch, offset);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float v = in[i];
+                    if (! std::isfinite (v))
+                        continue;
+                    const float a = std::abs (v);
+                    blockPeak = std::max (blockPeak, a);
+                    clipped = clipped || a >= 0.999f;
+                    mono[i] += v;
+                }
+            }
+
+            if (numInputs > 1)
+                juce::FloatVectorOperations::multiply (mono, 1.0f / (float) numInputs, n);
+
+            captureChunk (mono, n);
+        }
+
+        const float decay = (float) std::exp (-(double) numSamples / (rt.sampleRate * 0.3));
+        inputLevel.store (std::max (blockPeak, inputLevel.load (std::memory_order_relaxed) * decay));
+        if (clipped)
+            clipFlag.store (true);
+        if (blockPeak > 0.003f)
+            sawSignal.store (true);
+
+        //---------------------------------------------------------------- monitor
+        const float monitorTarget = pMonitor->load() > 0.5f ? 1.0f : 0.0f;
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            if (ch < numInputs)
+                buffer.applyGainRamp (ch, 0, numSamples, rt.monitorGain, monitorTarget);
+            else
+                buffer.clear (ch, 0, numSamples);
+        }
+        rt.monitorGain = monitorTarget;
+
+        //---------------------------------------------------------------- transport
+        bool notesChanged = false;
+        const auto* clipRef = clipHandoff.acquire();
+        const auto* notes = notesHandoff.acquire (&notesChanged);
+        if (notesChanged)
+            rt.player.setList (notes);
+
+        const engine::AudioClip* c = (clipRef != nullptr) ? clipRef->clip.get() : nullptr;
+        rt.events.clear();
+
+        if (releaseFlush.exchange (false))
+        {
+            rt.player.allNotesOff (0, rt.events);
+            rt.synth.allNotesOff();
+        }
+
+        const int serial = seekSerial.load();
+        if (serial != rt.lastSeekSerial)
+        {
+            rt.lastSeekSerial = serial;
+            rt.player.allNotesOff (0, rt.events);
+            rt.synth.allNotesOff();
+            rt.pos = (juce::int64) std::llround (seekSeconds.load() * rt.sampleRate);
+            rt.fadeRemaining = 0;
+        }
+
+        const bool wantPlay = playRequested.load() && ! capturing.load();
+
+        if (rt.playing && ! wantPlay)
+        {
+            rt.player.allNotesOff (0, rt.events);
+            rt.synth.allNotesOff();
+            rt.playing = false;
+            rt.fadeLength = rt.fadeRemaining = std::max (1, (int) (0.005 * rt.sampleRate));
+            rt.fadePos = rt.pos;
+        }
+        else if (! rt.playing && wantPlay)
+        {
+            rt.playing = true;
+            rt.fadeRemaining = 0;
+        }
+
+        const bool playAudio = pPlayAudio->load() > 0.5f;
+        const bool playNotes = pPlayNotes->load() > 0.5f;
+        rt.previewGain.setTargetValue (juce::jlimit (0.0f, 1.0f, pPreviewLevel->load()));
+
+        // Auditions start at the top of the block.
+        {
+            int start1, size1, start2, size2;
+            auditionFifo.prepareToRead (auditionFifo.getNumReady(), start1, size1, start2, size2);
+            const auto autoRelease = (int) (0.3 * rt.sampleRate);
+            for (int i = 0; i < size1; ++i)
+            {
+                const auto& r = auditionSlots[(size_t) (start1 + i)];
+                rt.synth.noteOn (0, r.pitch, r.velocity, r.drum, autoRelease);
+            }
+            for (int i = 0; i < size2; ++i)
+            {
+                const auto& r = auditionSlots[(size_t) (start2 + i)];
+                rt.synth.noteOn (0, r.pitch, r.velocity, r.drum, autoRelease);
+            }
+            auditionFifo.finishedRead (size1 + size2);
+        }
+
+        //---------------------------------------------------------------- render
+        for (int offset = 0; offset < numSamples; offset += scratch)
+        {
+            const int n = std::min (scratch, numSamples - offset);
+
+            if (offset > 0)
+                rt.events.clear();
+
+            if (rt.playing)
+            {
+                const double lengthSeconds = std::max (c != nullptr ? c->lengthSeconds() : 0.0,
+                                                       notes != nullptr ? notes->lastEnd : 0.0);
+                const auto endSample = (juce::int64) std::ceil (lengthSeconds * rt.sampleRate);
+
+                rt.player.process (rt.pos, n, rt.events);
+
+                if (c != nullptr && playAudio)
+                    renderClip (buffer, offset, n, *c, rt.pos, 1.0f, 1.0f);
+
+                rt.pos += n;
+
+                if (rt.pos >= endSample)
+                {
+                    rt.player.allNotesOff (n - 1, rt.events);
+                    rt.playing = false;
+                    rt.pos = 0;
+                    playRequested.store (false);
+                    endReached.store (true);
+                }
+
+                playheadSeconds.store ((double) rt.pos / rt.sampleRate);
+            }
+            else if (rt.fadeRemaining > 0)
+            {
+                const int m = std::min (n, rt.fadeRemaining);
+                if (c != nullptr && playAudio)
+                {
+                    const float g0 = (float) rt.fadeRemaining / (float) rt.fadeLength;
+                    const float g1 = (float) (rt.fadeRemaining - m) / (float) rt.fadeLength;
+                    renderClip (buffer, offset, m, *c, rt.fadePos, g0, g1);
+                }
+                rt.fadePos += m;
+                rt.fadeRemaining -= m;
+            }
+
+            // MIDI out + preview synth, split at each event for sample accuracy.
+            float* synthOut = rt.synthOut.data();
+            std::fill (synthOut, synthOut + n, 0.0f);
+            int cursor = 0;
+
+            for (int e = 0; e < rt.events.size(); ++e)
+            {
+                const auto& ev = rt.events[e];
+                const int at = juce::jlimit (0, n - 1, ev.offset);
+
+                if (at > cursor)
+                {
+                    rt.synth.render (synthOut + cursor, at - cursor);
+                    cursor = at;
+                }
+
+                if (ev.on)
+                {
+                    const auto velocity = (juce::uint8) juce::jlimit (1, 127, (int) std::lround (ev.velocity * 127.0f));
+                    midi.addEvent (juce::MidiMessage::noteOn (ev.channel, ev.pitch, velocity), offset + at);
+                    if (playNotes)
+                        rt.synth.noteOn (ev.channel, ev.pitch, ev.velocity, ev.drum);
+                }
+                else
+                {
+                    midi.addEvent (juce::MidiMessage::noteOff (ev.channel, ev.pitch), offset + at);
+                    rt.synth.noteOff (ev.channel, ev.pitch);
+                }
+            }
+
+            rt.synth.render (synthOut + cursor, n - cursor);
+
+            if (rt.previewGain.isSmoothing())
+            {
+                for (int i = 0; i < n; ++i)
+                    synthOut[i] *= rt.previewGain.getNextValue();
+            }
+            else
+            {
+                juce::FloatVectorOperations::multiply (synthOut, rt.previewGain.getTargetValue(), n);
+            }
+
+            addToOutputs (buffer, offset, synthOut, n);
+        }
+    }
+
+    //==========================================================================
+    // Callbacks
+    void timerCallback() override
+    {
+        clipHandoff.collectGarbage();
+        notesHandoff.collectGarbage();
+        applyPendingSession();
+
+        if (getState() == SessionState::Recording)
+        {
+            if (autoStopped.load())
+                finishRecording (StopReason::Limit);
+            else if (rateChangeStop.load())
+                finishRecording (StopReason::RateChange);
+        }
+
+        if (endReached.exchange (false))
+            broadcast();
+
+        handleRedetectTimer();
+    }
+
+    void handleAsyncUpdate() override
+    {
+        if (auto result = worker.takeResult())
+            applyAnalysisResult (std::move (*result));
+
+        if (aiResultReady.exchange (false))
+            broadcast();
+    }
+
+    void changeListenerCallback (juce::ChangeBroadcaster* source) override
+    {
+        if (source == &owner.document)
+            publishNotes();
+    }
+
+    void parameterChanged (const juce::String&, float) override
+    {
+        // Any thread (host automation can arrive on the audio thread): only flag it.
+        lastParamChangeMs.store (juce::Time::getMillisecondCounter());
+        redetectPending.store (true);
+    }
+
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override
+    {
+        paramGestures.fetch_add (1);
+    }
+
+    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override
+    {
+        if (paramGestures.fetch_sub (1) <= 0)
+            paramGestures.store (0);
+        lastParamChangeMs.store (juce::Time::getMillisecondCounter());
+    }
+
+    JUCE_DECLARE_NON_COPYABLE (Impl)
+};
+
+//==============================================================================
 HumScribeProcessor::HumScribeProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "HumScribe", createParameterLayout()),
-      impl (std::make_unique<Impl>())
+      apvts (*this, nullptr, "HumScribe", createParameterLayout())
 {
+    impl = std::make_unique<Impl> (*this);
+
+    // Standalone: the input is usually a microphone next to the speakers, so monitoring is off
+    // by default to avoid feedback. Saved state (setStateInformation) still overrides this.
+    if (wrapperType == wrapperType_Standalone)
+        if (auto* p = apvts.getParameter (ParamID::monitor))
+            p->setValueNotifyingHost (0.0f);
 }
 
-HumScribeProcessor::~HumScribeProcessor() = default;
+HumScribeProcessor::~HumScribeProcessor()
+{
+    impl.reset();
+}
 
 InputMode HumScribeProcessor::getInputMode() const
 {
-    return (InputMode) juce::roundToInt (apvts.getRawParameterValue (ParamID::mode)->load());
+    return (InputMode) juce::jlimit (0, 3, juce::roundToInt (impl->pMode->load()));
 }
 
 void HumScribeProcessor::setInputMode (InputMode mode)
@@ -29,61 +1500,321 @@ void HumScribeProcessor::setInputMode (InputMode mode)
         p->setValueNotifyingHost (p->convertTo0to1 ((float) (int) mode));
 }
 
-hs::Mode HumScribeProcessor::getEngineMode() const { return hs::Mode::Voice; }
-SessionState HumScribeProcessor::getSessionState() const { return SessionState::Empty; }
-StatusMessage HumScribeProcessor::getStatusMessage() const { return {}; }
-void HumScribeProcessor::clearStatusMessage() {}
-void HumScribeProcessor::clearSession() { document.clear(); }
-void HumScribeProcessor::startRecording() {}
-void HumScribeProcessor::stopRecording() {}
-bool HumScribeProcessor::isRecording() const { return false; }
-float HumScribeProcessor::getInputLevel() const { return 0.0f; }
-bool HumScribeProcessor::consumeInputClipFlag() { return false; }
-bool HumScribeProcessor::hasInputSignal() const { return false; }
-bool HumScribeProcessor::hasAudio() const { return false; }
-double HumScribeProcessor::getAudioLengthSeconds() const { return 0.0; }
-double HumScribeProcessor::getAudioSampleRate() const { return 44100.0; }
-juce::String HumScribeProcessor::getAudioSourceName() const { return {}; }
-juce::Result HumScribeProcessor::loadAudioFile (const juce::File&) { return juce::Result::fail ("Not implemented"); }
-juce::String HumScribeProcessor::getImportWildcard() { return "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3"; }
-bool HumScribeProcessor::isSupportedAudioFile (const juce::File& f) { return f.hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }
+hs::Mode HumScribeProcessor::getEngineMode() const { return impl->engineMode(); }
 
-void HumScribeProcessor::getWaveformPeaks (double, double, int numBins, std::vector<float>& mins, std::vector<float>& maxs) const
+//==============================================================================
+SessionState HumScribeProcessor::getSessionState() const { return impl->getState(); }
+StatusMessage HumScribeProcessor::getStatusMessage() const { return impl->getStatus(); }
+void HumScribeProcessor::clearStatusMessage() { impl->setStatus ({}, false); }
+
+void HumScribeProcessor::clearSession()
 {
+    impl->discardSession();
+    impl->setStatus ({}, false);
+    impl->broadcast();
+}
+
+//==============================================================================
+void HumScribeProcessor::startRecording() { impl->startRecording(); }
+void HumScribeProcessor::stopRecording() { impl->finishRecording (StopReason::User); }
+bool HumScribeProcessor::isRecording() const { return impl->getState() == SessionState::Recording; }
+float HumScribeProcessor::getInputLevel() const { return impl->inputLevel.load(); }
+bool HumScribeProcessor::consumeInputClipFlag() { return impl->clipFlag.exchange (false); }
+bool HumScribeProcessor::hasInputSignal() const { return impl->sawSignal.load(); }
+
+//==============================================================================
+bool HumScribeProcessor::hasAudio() const { return impl->clip != nullptr && ! impl->clip->samples.empty(); }
+double HumScribeProcessor::getAudioLengthSeconds() const { return impl->audioLength.load(); }
+double HumScribeProcessor::getAudioSampleRate() const { return impl->audioRate.load(); }
+juce::String HumScribeProcessor::getAudioSourceName() const { return impl->sourceName; }
+
+juce::Result HumScribeProcessor::loadAudioFile (const juce::File& file) { return impl->loadFile (file); }
+
+juce::String HumScribeProcessor::getImportWildcard() { return "*.wav;*.wave;*.aif;*.aiff;*.aifc;*.flac;*.ogg;*.mp3"; }
+
+bool HumScribeProcessor::isSupportedAudioFile (const juce::File& f)
+{
+    return f.hasFileExtension ("wav;wave;aif;aiff;aifc;flac;ogg;mp3");
+}
+
+void HumScribeProcessor::getWaveformPeaks (double startSeconds, double endSeconds, int numBins,
+                                           std::vector<float>& mins, std::vector<float>& maxs) const
+{
+    if (impl->getState() == SessionState::Recording)
+    {
+        std::lock_guard<std::mutex> lock (impl->takeMutex);
+        engine::computeWaveformPeaks (impl->take, startSeconds, endSeconds, numBins, mins, maxs);
+        return;
+    }
+
+    if (impl->clip != nullptr)
+    {
+        engine::computeWaveformPeaks (*impl->clip, startSeconds, endSeconds, numBins, mins, maxs);
+        return;
+    }
+
     mins.assign ((size_t) juce::jmax (0, numBins), 0.0f);
     maxs.assign ((size_t) juce::jmax (0, numBins), 0.0f);
 }
 
-void HumScribeProcessor::startPlayback() {}
-void HumScribeProcessor::stopPlayback() {}
-bool HumScribeProcessor::isPlaying() const { return false; }
-double HumScribeProcessor::getPlayheadSeconds() const { return 0.0; }
-void HumScribeProcessor::setPlayheadSeconds (double) {}
-double HumScribeProcessor::getTimelineLengthSeconds() const { return 0.0; }
-void HumScribeProcessor::auditionNote (int, float) {}
-bool HumScribeProcessor::startAnalysis() { return false; }
-void HumScribeProcessor::cancelAnalysis() {}
-bool HumScribeProcessor::isAnalyzing() const { return false; }
-float HumScribeProcessor::getAnalysisProgress() const { return 0.0f; }
-bool HumScribeProcessor::hasAnalysis() const { return false; }
-double HumScribeProcessor::getDetectedTempo() const { return 0.0; }
-double HumScribeProcessor::getEffectiveTempo() const { return 120.0; }
-bool HumScribeProcessor::hasHostTempo() const { return false; }
-void HumScribeProcessor::redetectNotes() {}
-void HumScribeProcessor::quantizeNotes (const std::vector<int>*) {}
-double HumScribeProcessor::getGridSeconds() const { return 0.125; }
-juce::Result HumScribeProcessor::exportMidi (const juce::File&) const { return juce::Result::fail ("Not implemented"); }
-juce::File HumScribeProcessor::createTempMidiFile() const { return {}; }
-juce::String HumScribeProcessor::getSuggestedMidiName() const { return "HumScribe"; }
-AiStatus HumScribeProcessor::getAiStatus() const { return {}; }
-void HumScribeProcessor::checkAiAsync() {}
-bool HumScribeProcessor::isFirstRun() const { return false; }
-void HumScribeProcessor::markFirstRunDone() {}
-juce::var HumScribeProcessor::getUiPreference (const juce::String&, const juce::var& fallback) const { return fallback; }
-void HumScribeProcessor::setUiPreference (const juce::String&, const juce::var&) {}
+//==============================================================================
+void HumScribeProcessor::startPlayback()
+{
+    if (isRecording())
+        return;
 
-void HumScribeProcessor::prepareToPlay (double, int) {}
-void HumScribeProcessor::releaseResources() {}
+    const double length = impl->timelineLength();
+    if (length <= 0.0)
+    {
+        impl->setStatus ("There is nothing to play yet. Record or import some audio first.", false);
+        return;
+    }
+
+    impl->publishNotes();   // make sure the latest edits are what plays
+
+    if (impl->playheadSeconds.load() >= length - 1.0e-3)
+        impl->seekTo (0.0);
+
+    impl->playRequested.store (true);
+    impl->broadcast();
+}
+
+void HumScribeProcessor::stopPlayback()
+{
+    impl->stopPlaybackInternal();
+    impl->broadcast();
+}
+
+bool HumScribeProcessor::isPlaying() const { return impl->playRequested.load(); }
+double HumScribeProcessor::getPlayheadSeconds() const { return impl->playheadSeconds.load(); }
+
+void HumScribeProcessor::setPlayheadSeconds (double seconds)
+{
+    const double length = impl->timelineLength();
+    impl->seekTo (juce::jlimit (0.0, std::max (0.0, length), std::isfinite (seconds) ? seconds : 0.0));
+}
+
+double HumScribeProcessor::getTimelineLengthSeconds() const { return impl->timelineLength(); }
+
+void HumScribeProcessor::auditionNote (int midiPitch, float velocity)
+{
+    int start1, size1, start2, size2;
+    impl->auditionFifo.prepareToWrite (1, start1, size1, start2, size2);
+    if (size1 + size2 == 0)
+        return;
+
+    AuditionRequest r;
+    r.pitch = juce::jlimit (0, 127, midiPitch);
+    r.velocity = std::isfinite (velocity) ? juce::jlimit (0.0f, 1.0f, velocity) : 0.8f;
+    r.drum = document.getKind() == hs::Mode::Drums;
+    impl->auditionSlots[(size_t) (size1 > 0 ? start1 : start2)] = r;
+    impl->auditionFifo.finishedWrite (1);
+}
+
+//==============================================================================
+bool HumScribeProcessor::startAnalysis() { return impl->startAnalysis(); }
+void HumScribeProcessor::cancelAnalysis() { impl->cancelAnalysis(); }
+bool HumScribeProcessor::isAnalyzing() const { return impl->getState() == SessionState::Analyzing; }
+
+float HumScribeProcessor::getAnalysisProgress() const
+{
+    if (impl->getState() == SessionState::Analyzing)
+        return impl->worker.getProgress();
+    return impl->analysis != nullptr ? 1.0f : 0.0f;
+}
+
+bool HumScribeProcessor::hasAnalysis() const { return impl->analysis != nullptr; }
+double HumScribeProcessor::getDetectedTempo() const { return impl->detectedTempo.load(); }
+double HumScribeProcessor::getEffectiveTempo() const { return impl->effectiveTempo(); }
+bool HumScribeProcessor::hasHostTempo() const { return impl->hostHasTempo.load(); }
+
+//==============================================================================
+void HumScribeProcessor::redetectNotes()
+{
+    if (impl->analysis == nullptr)
+    {
+        impl->setStatus ("Analyse some audio first; then the notes can be detected again.", false);
+        return;
+    }
+
+    impl->redetectPending.store (false);
+    impl->redetectNow();
+    if (impl->getState() == SessionState::HasAudio)
+        impl->setState (SessionState::HasNotes);
+    impl->broadcast();
+}
+
+void HumScribeProcessor::quantizeNotes (const std::vector<int>* noteIndices)
+{
+    auto notes = document.getNotes();
+    if (notes.empty())
+        return;
+
+    const auto choice = quantizeChoiceFromIndex (juce::roundToInt (impl->pQuantize->load()));
+    hs::QuantizeOptions options;
+    options.bpm = impl->effectiveTempo();
+    options.division = choice.division > 0 ? choice.division : 16;
+    options.triplet = choice.division > 0 && choice.triplet;
+    options.strength = juce::jlimit (0.0f, 1.0f, impl->pQuantStrength->load());
+
+    if (noteIndices == nullptr)
+    {
+        hs::quantize (notes, options);
+    }
+    else
+    {
+        // One note at a time so indices stay valid (hs::quantize re-sorts its input).
+        for (const int index : *noteIndices)
+        {
+            if (index < 0 || index >= (int) notes.size())
+                continue;
+            std::vector<hs::Note> single { notes[(size_t) index] };
+            hs::quantize (single, options);
+            if (! single.empty())
+                notes[(size_t) index] = single.front();
+        }
+        hs::sortNotes (notes);
+        hs::removeOverlaps (notes);
+    }
+
+    impl->commitLiveRedetect();
+    document.setNotes (std::move (notes), "Quantize");
+    impl->publishNotes();
+}
+
+double HumScribeProcessor::getGridSeconds() const
+{
+    const auto choice = quantizeChoiceFromIndex (juce::roundToInt (impl->pQuantize->load()));
+    hs::QuantizeOptions options;
+    options.bpm = impl->effectiveTempo();
+    options.division = choice.division > 0 ? choice.division : 16;
+    options.triplet = choice.division > 0 && choice.triplet;
+    return hs::gridSeconds (options);
+}
+
+//==============================================================================
+juce::Result HumScribeProcessor::exportMidi (const juce::File& destination) const
+{
+    auto fail = [this] (const juce::String& message)
+    {
+        impl->setStatus (message, true);
+        return juce::Result::fail (message);
+    };
+
+    const auto& notes = document.getNotes();
+    if (notes.empty())
+        return fail ("There are no notes to export yet. Analyse some audio first.");
+
+    if (destination == juce::File() || destination.isDirectory())
+        return fail ("Choose a file name to export the MIDI file to.");
+
+    const auto folder = destination.getParentDirectory();
+    if (! folder.isDirectory() && ! folder.createDirectory().wasOk())
+        return fail ("The folder \"" + folder.getFullPathName() + "\" could not be created. Choose another location.");
+
+    hs::MidiWriteOptions options;
+    options.bpm = getEffectiveTempo();
+    options.channel = document.getKind() == hs::Mode::Drums ? 9 : 0;
+    options.trackName = getSuggestedMidiName().toStdString();
+
+    if (! hs::writeMidiFile (destination.getFullPathName().toStdString(), notes, options))
+        return fail ("\"" + destination.getFileName() + "\" could not be written. The folder may be read-only "
+                     "or the file open in another program. Choose another location.");
+
+    return juce::Result::ok();
+}
+
+juce::File HumScribeProcessor::createTempMidiFile() const
+{
+    if (document.isEmpty())
+    {
+        impl->setStatus ("There are no notes to drag yet. Analyse some audio first.", true);
+        return {};
+    }
+
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("HumScribe");
+    if (! folder.isDirectory() && ! folder.createDirectory().wasOk())
+    {
+        impl->setStatus ("The temporary folder for MIDI files could not be created.", true);
+        return {};
+    }
+
+    // Old drag files are removed after a day; recent ones may still be referenced by a host.
+    const auto cutoff = juce::Time::getCurrentTime() - juce::RelativeTime::days (1.0);
+    for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*.mid", juce::File::findFiles))
+        if (entry.getModificationTime() < cutoff)
+            entry.getFile().deleteFile();
+
+    const auto name = getSuggestedMidiName();
+    auto target = folder.getChildFile (name + ".mid");
+    if (target.exists() && ! target.deleteFile())
+        target = folder.getNonexistentChildFile (name, ".mid", false);
+
+    if (exportMidi (target).failed())
+        return {};
+
+    return target;
+}
+
+juce::String HumScribeProcessor::getSuggestedMidiName() const
+{
+    const auto kind = kindNoun (document.getKind());
+    const auto bpm = juce::String (juce::roundToInt (getEffectiveTempo())) + " BPM";
+    const auto source = impl->sourceName;
+
+    juce::String name;
+    if (source.isEmpty() || source == "Recording")
+        name = "HumScribe " + kind + " " + bpm;
+    else
+        name = juce::File::createFileWithoutCheckingPath (source).getFileNameWithoutExtension() + " " + kind + " " + bpm;
+
+    name = juce::File::createLegalFileName (name).trim();
+    return name.isEmpty() ? juce::String ("HumScribe") : name;
+}
+
+//==============================================================================
+AiStatus HumScribeProcessor::getAiStatus() const
+{
+    const juce::ScopedLock sl (impl->aiLock);
+    return impl->aiStatus;
+}
+
+void HumScribeProcessor::checkAiAsync()
+{
+    if (! impl->aiThread.isThreadRunning())
+        impl->aiThread.startThread();
+}
+
+bool HumScribeProcessor::isFirstRun() const
+{
+    return ! (bool) impl->settings->get ("firstRunDone", false);
+}
+
+void HumScribeProcessor::markFirstRunDone()
+{
+    impl->settings->set ("firstRunDone", true);
+}
+
+juce::var HumScribeProcessor::getUiPreference (const juce::String& key, const juce::var& fallback) const
+{
+    return impl->settings->get ("ui." + key, fallback);
+}
+
+void HumScribeProcessor::setUiPreference (const juce::String& key, const juce::var& value)
+{
+    impl->settings->set ("ui." + key, value);
+}
+
+//==============================================================================
+void HumScribeProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    impl->prepare (sampleRate, samplesPerBlock);
+}
+
+void HumScribeProcessor::releaseResources()
+{
+    impl->release();
+}
 
 bool HumScribeProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
@@ -92,12 +1823,105 @@ bool HumScribeProcessor::isBusesLayoutSupported (const BusesLayout& layouts) con
     return in == out && (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo());
 }
 
-void HumScribeProcessor::processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer& midi) { midi.clear(); }
+void HumScribeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    impl->process (buffer, midi);
+}
 
 juce::AudioProcessorEditor* HumScribeProcessor::createEditor() { return createHumScribeEditor (*this); }
 
-void HumScribeProcessor::getStateInformation (juce::MemoryBlock&) {}
-void HumScribeProcessor::setStateInformation (const void*, int) {}
+//==============================================================================
+void HumScribeProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    juce::ValueTree root (kStateType);
+    root.setProperty ("version", kStateVersion, nullptr);
+    root.setProperty ("pluginVersion", HS_VERSION_STRING, nullptr);
+    root.setProperty ("detectedTempo", impl->detectedTempo.load(), nullptr);
+    root.appendChild (apvts.copyState(), nullptr);
+
+    juce::ValueTree notes;
+    {
+        std::lock_guard<std::mutex> lock (impl->pendingMutex);
+        if (impl->pendingSession.has_value())
+            notes = impl->pendingSession->notes.createCopy();
+    }
+
+    if (! notes.isValid())
+    {
+        if (juce::MessageManager::existsAndIsCurrentThread())
+        {
+            notes = document.toValueTree();
+        }
+        else
+        {
+            // Off the message thread the document may be changing: use the last published copy.
+            std::lock_guard<std::mutex> lock (impl->notesCacheMutex);
+            notes = impl->notesCache.createCopy();
+        }
+    }
+
+    if (notes.isValid())
+        root.appendChild (notes, nullptr);
+
+    if (auto xml = root.createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void HumScribeProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (data == nullptr || sizeInBytes <= 0)
+        return;
+
+    // Garbage, truncated or foreign data fails one of these checks and leaves the state alone.
+    const auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr)
+        return;
+
+    const auto root = juce::ValueTree::fromXml (*xml);
+    if (! root.isValid() || ! root.hasType (kStateType))
+        return;
+
+    // Newer versions only add fields; unknown children and properties are ignored.
+    for (const auto& child : root)
+    {
+        if (child.hasType (kNotesType))
+            continue;
+
+        for (const auto& param : child)
+        {
+            if (! param.hasProperty ("id") || ! param.hasProperty ("value"))
+                continue;
+
+            auto* p = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (param.getProperty ("id").toString()));
+            if (p == nullptr)
+                continue;
+
+            const auto text = param.getProperty ("value").toString().trim();
+            if (text.isEmpty() || ! text.containsOnly ("0123456789.-+eE"))
+                continue;
+
+            const double value = text.getDoubleValue();
+            if (std::isfinite (value))
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) value));
+        }
+    }
+
+    Impl::PendingSession session;
+    session.notes = root.getChildWithName (kNotesType).createCopy();
+    const double tempo = (double) root.getProperty ("detectedTempo", 0.0);
+    session.tempo = (std::isfinite (tempo) && tempo > 0.0 && tempo <= 1000.0) ? tempo : 0.0;
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        impl->applySession (session);
+    }
+    else
+    {
+        // Notes belong to the message thread; the 30 ms timer applies them.
+        std::lock_guard<std::mutex> lock (impl->pendingMutex);
+        impl->pendingSession = std::move (session);
+    }
+}
 
 } // namespace humscribe
 
