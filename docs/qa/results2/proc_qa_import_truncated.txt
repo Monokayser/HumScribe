@@ -1,0 +1,8 @@
+﻿[ RUN  ] qa_import_truncated_wav_keeps_the_audio_that_is_there
+    WAV cut at  40% -> rejected, 0.00 s (about 2.40 s present) ""cut_40.wav" contains no audio."
+    WAV cut at  70% -> rejected, 0.00 s (about 4.20 s present) ""cut_70.wav" contains no audio."
+    WAV cut at  95% -> rejected, 0.00 s (about 5.70 s present) ""cut_95.wav" contains no audio."
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tests\plugin\qa_import2.cpp:66  loaded == 3  -- truncated WAV files are rejected instead of loading the audio present
+[ FAIL ] qa_import_truncated_wav_keeps_the_audio_that_is_there (473 ms)
+
+1 test(s) run, 1 failed

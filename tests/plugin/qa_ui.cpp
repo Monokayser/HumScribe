@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <regex>
+#include <set>
 #include <typeinfo>
 
 using namespace humscribe;
@@ -100,6 +101,30 @@ juce::MouseEvent mouse (juce::Component& c, juce::Point<float> pos, juce::Point<
                              &c, &c, now, downPos, now, clicks, dragged);
 }
 
+/** pt::initJuce() keeps JUCE alive in a function-local static, so JUCE is shut down during static
+    teardown, AFTER function-local statics that JUCE itself creates later (first font / editor use)
+    have already been destroyed. With an editor created, that ends the run with
+    STATUS_HEAP_CORRUPTION. Registering the shutdown with atexit after the first editor exists runs
+    it before those statics are destroyed, which is the order the real app and plugin use. */
+void editorTestsInit()
+{
+    pt::initJuce();
+    static const bool registered = []
+    {
+        {
+            HumScribeProcessor warm;
+            std::unique_ptr<juce::AudioProcessorEditor> ed (warm.createEditor());
+            const auto img = ed->createComponentSnapshot (ed->getLocalBounds());   // fonts, glyph caches
+            juce::ignoreUnused (img);
+        }
+        pt::pump (20);
+        if (std::getenv ("HS_QA_NO_ATEXIT_SHUTDOWN") == nullptr)
+            std::atexit ([] { juce::shutdownJuce_GUI(); });
+        return true;
+    }();
+    juce::ignoreUnused (registered);
+}
+
 std::filesystem::path qaData()
 {
     if (const char* e = std::getenv ("HS_QA_DATA"))
@@ -110,7 +135,7 @@ std::filesystem::path qaData()
 
 HS_TEST (qa_ui_every_visible_control_is_bound)
 {
-    pt::initJuce();
+    editorTestsInit();
     HumScribeProcessor p;
     p.setRateAndBufferSizeDetails (48000.0, 512);
     p.prepareToPlay (48000.0, 512);
@@ -274,7 +299,7 @@ HS_TEST (qa_ui_every_visible_control_is_bound)
 
 HS_TEST (qa_ui_real_workflow_through_the_editor)
 {
-    pt::initJuce();
+    editorTestsInit();
     HumScribeProcessor p;
     p.setRateAndBufferSizeDetails (44100.0, 512);
     p.prepareToPlay (44100.0, 512);
@@ -365,6 +390,9 @@ HS_TEST (qa_ui_real_workflow_through_the_editor)
         }
         HS_REQUIRE (idx >= 0);
         const auto before = doc.getNotes()[(size_t) idx];
+        const int targetPitch = roll.getRowMap().pitchForRow (roll.getRowMap().rowForPitch (before.pitch) + 1);
+        auto countPitch = [&] (int pitch) { int k = 0; for (const auto& note : doc.getNotes()) k += note.pitch == pitch; return k; };
+        const int srcBefore = countPitch (before.pitch), dstBefore = countPitch (targetPitch);
         const auto from = nb.getCentre();
         const auto to = from.translated (0.0f, roll.getRowAxis().rowHeight);
         roll.mouseDown (mouse (roll, from, from, 1, false));
@@ -372,11 +400,14 @@ HS_TEST (qa_ui_real_workflow_through_the_editor)
         roll.mouseDrag (mouse (roll, to, from, 1, true));
         roll.mouseUp (mouse (roll, to, from, 1, true));
         settle (*ed, p);
-        bool moved = false;
+        // The start may snap to the grid during a move (snappedDelta), so match by pitch counts.
+        const bool moved = countPitch (before.pitch) == srcBefore - 1 && countPitch (targetPitch) == dstBefore + 1;
+        double startShift = 1e9;
         for (const auto& note : doc.getNotes())
-            if (std::abs (note.start - before.start) < 1e-6 && note.pitch == roll.getRowMap().pitchForRow (roll.getRowMap().rowForPitch (before.pitch) + 1))
-                moved = true;
-        std::printf ("    [%s] drag note %d (pitch %d) one row down: %s\n", c.name, idx, before.pitch, moved ? "moved" : "NOT moved");
+            if (note.pitch == targetPitch)
+                startShift = std::min (startShift, std::abs (note.start - before.start));
+        std::printf ("    [%s] drag note %d (pitch %d -> %d) one row down: %s, start shift %.3f s\n", c.name, idx, before.pitch, targetPitch,
+                     moved ? "moved" : "NOT moved", startShift);
         HS_CHECK_MSG (moved, "dragging a note one row moves it to the next row's pitch");
         HS_CHECK (writePng (*ed, juce::String ("flow_") + c.name + "_edited"));
 
@@ -408,4 +439,69 @@ HS_TEST (qa_ui_real_workflow_through_the_editor)
     base.reset();
     p.releaseResources();
     pt::pump (20);
+}
+
+// A document change the piano roll has not been told about yet (its change message is async)
+// must not leave the selection pointing past the end of the notes: the processor replaces the
+// notes from a timer whenever a detection parameter moves (host automation included), and the
+// roll's edit functions (Delete, arrow-key nudge, velocity) index the notes with the selection.
+HS_TEST (qa_ui_selection_never_points_past_the_document)
+{
+    editorTestsInit();
+    HumScribeProcessor p;
+    std::unique_ptr<juce::AudioProcessorEditor> base (p.createEditor());
+    auto* ed = dynamic_cast<HumScribeEditor*> (base.get());
+    HS_REQUIRE (ed != nullptr);
+    auto& doc = p.getDocument();
+    auto& roll = ed->getPianoRoll();
+
+    doc.setNotes (pt::makeNotes (20, 0.3, 0.2, 60), hs::Mode::Voice, "Detect notes");
+    settle (*ed, p);
+    roll.setSelection ({ 17, 18, 19 });
+    HS_REQUIRE (roll.getSelection().size() == 3);
+
+    // What the processor's re-detect does (redetectNow -> setNotesLive), no message pumped yet.
+    doc.beginGesture();
+    doc.setNotesLive (pt::makeNotes (5, 0.3, 0.2, 60));
+    int stale = 0;
+    for (int i : roll.getSelection())
+        stale += i >= (int) doc.getNotes().size();
+    std::printf ("    selection after a re-detect, before the change message: %zu indices, %d past the %zu notes\n",
+                 roll.getSelection().size(), stale, doc.getNotes().size());
+    HS_CHECK_MSG (stale == 0, "selection indices past the end of the document (Delete / nudge / velocity would index out of bounds)");
+    doc.endGesture ("Detect notes");
+    settle (*ed, p);
+    base.reset();
+    pt::pump (10);
+}
+
+// Heap check around the editor's lifecycle: every HumScribeProcessorTests run that creates an
+// editor ends with STATUS_HEAP_CORRUPTION (0xC0000374) at process exit. HeapValidate on the CRT
+// heap (the process heap with the static UCRT) after each step shows whether the corruption
+// happens while the editor lives / is destroyed, or only in static teardown.
+extern "C" __declspec (dllimport) void* __stdcall GetProcessHeap();
+extern "C" __declspec (dllimport) int __stdcall HeapValidate (void*, unsigned long, const void*);
+
+HS_TEST (qa_ui_editor_lifecycle_keeps_the_heap_valid)
+{
+    editorTestsInit();
+    auto heapOk = [] { return HeapValidate (GetProcessHeap(), 0, nullptr) != 0; };
+    std::printf ("    heap valid at start: %d\n", (int) heapOk());
+    for (int round = 0; round < 3; ++round)
+    {
+        auto p = std::make_unique<HumScribeProcessor>();
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+        pt::pump (100);
+        const bool live = heapOk();
+        ed.reset();
+        const bool afterEditor = heapOk();
+        pt::pump (100);
+        const bool afterPump = heapOk();
+        p.reset();
+        pt::pump (50);
+        const bool afterProcessor = heapOk();
+        std::printf ("    round %d: editor live %d, editor deleted %d, after pump %d, processor deleted %d\n", round,
+                     (int) live, (int) afterEditor, (int) afterPump, (int) afterProcessor);
+        HS_CHECK (live && afterEditor && afterPump && afterProcessor);
+    }
 }
