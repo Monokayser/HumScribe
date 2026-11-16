@@ -1,5 +1,9 @@
 #include "PreviewSynth.h"
 
+#include "Instruments.h"
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
 #include <algorithm>
 #include <cmath>
 
@@ -11,6 +15,27 @@ namespace
     constexpr double kTwoPi = 6.283185307179586;
     constexpr float kSustain = 0.55f;
     constexpr float kSilence = 1.0e-4f;
+
+    constexpr int kAcoustic = (int) Instrument::AcousticPiano;
+    constexpr int kSoftPiano = (int) Instrument::Piano;
+    constexpr int kGuitar = (int) Instrument::Guitar;
+    constexpr int kViolin = (int) Instrument::Violin;
+    constexpr int kFlute = (int) Instrument::Flute;
+    constexpr int kHarmonium = (int) Instrument::Harmonium;
+
+    // Output gain per instrument, calibrated so that a held note at the same velocity has about the
+    // same RMS level as the soft piano (measured by test_instruments: loudness_matches).
+    constexpr float kInstrumentGain[kNumInstruments] = {
+        0.49f,    // Acoustic Piano
+        0.16f,    // Soft Piano (the original value)
+        0.30f,    // Guitar
+        0.124f,   // Violin
+        0.16f,    // Flute
+        0.48f,    // Harmonium
+    };
+
+    // Lowest pitch the guitar delay lines must hold at any sample rate.
+    constexpr double kLowestStringHz = 20.0;
 }
 
 void PreviewSynth::prepare (double newSampleRate) noexcept
@@ -19,6 +44,21 @@ void PreviewSynth::prepare (double newSampleRate) noexcept
     attackStep = (float) (1.0 / (0.006 * sampleRate));   // 6 ms linear attack: no click
     decayCoef = coefFor (0.35);
     releaseCoef = coefFor (0.07);
+
+    // Everything the instruments need is allocated here, never on the audio thread.
+    try
+    {
+        setup.prepare (sampleRate);
+        stringMemoryPerString = (int) std::ceil (sampleRate / kLowestStringHz) + 8;
+        stringMemory.assign ((size_t) kNumVoices * 2 * (size_t) stringMemoryPerString, 0.0f);
+        if (pianoBank == nullptr)
+            pianoBank = instruments::PianoSampleBank::acquire();
+        prepared = true;
+    }
+    catch (...)
+    {
+        prepared = false;   // out of memory: every instrument falls back to the soft piano
+    }
     reset();
 }
 
@@ -68,7 +108,7 @@ PreviewSynth::Voice& PreviewSynth::allocateVoice() noexcept
     float bestScore = 1.0e9f;
     for (auto& v : voices)
     {
-        const float level = v.drum == DrumType::None ? v.env : std::max (v.toneEnv, v.noiseEnv);
+        const float level = v.drum == DrumType::None ? voiceLevel (v) : std::max (v.toneEnv, v.noiseEnv);
         const float score = level + (v.drum == DrumType::None && v.stage == 2 ? 0.0f : 1.0f);
         if (score < bestScore)
         {
@@ -100,6 +140,10 @@ void PreviewSynth::noteOn (int channel, int pitch, float velocity, bool drum, in
     {
         v.gain = 0.55f * (0.25f + 0.75f * velocity);
         startDrum (v, pitch);
+    }
+    else if (startInstrument (v, velocity); v.instrument != kSoftPiano)
+    {
+        v.drum = DrumType::None;
     }
     else
     {
@@ -167,14 +211,14 @@ void PreviewSynth::noteOff (int channel, int pitch) noexcept
 {
     for (auto& v : voices)
         if (v.active && v.drum == DrumType::None && v.channel == channel && v.pitch == pitch && v.stage < 2)
-            v.stage = 2;
+            releaseVoice (v);
 }
 
 void PreviewSynth::allNotesOff() noexcept
 {
     for (auto& v : voices)
-        if (v.active && v.drum == DrumType::None)
-            v.stage = 2;
+        if (v.active && v.drum == DrumType::None && v.stage < 2)
+            releaseVoice (v);
 }
 
 int PreviewSynth::getNumActiveVoices() const noexcept
@@ -190,15 +234,19 @@ void PreviewSynth::render (float* out, int numSamples) noexcept
     if (out == nullptr || numSamples <= 0)
         return;
 
+    const juce::ScopedNoDenormals noDenormals;   // decaying filter and string states
+
     for (auto& v : voices)
     {
         if (! v.active)
             continue;
 
-        if (v.drum == DrumType::None)
+        if (v.drum != DrumType::None)
+            renderDrum (v, out, numSamples);
+        else if (v.instrument == kSoftPiano)
             renderPitched (v, out, numSamples);
         else
-            renderDrum (v, out, numSamples);
+            renderInstrument (v, out, numSamples);
     }
 }
 
@@ -275,7 +323,131 @@ void PreviewSynth::renderDrum (Voice& v, float* out, int numSamples) noexcept
     }
 }
 
-// Placeholder until the instrument engine lands: every instrument uses the original tone.
-void PreviewSynth::setInstrument (int) noexcept {}
+void PreviewSynth::setInstrument (int instrumentIndex) noexcept
+{
+    // Only new notes read this: sounding voices keep the instrument stored in them.
+    currentInstrument = std::clamp (instrumentIndex, 0, kNumInstruments - 1);
+}
+
+void PreviewSynth::startInstrument (Voice& v, float velocity) noexcept
+{
+    int instrument = currentInstrument;
+    if (! prepared)
+        instrument = kSoftPiano;
+    // Until the samples are decoded (a fraction of a second after the first prepare), or if they
+    // could not be decoded, the acoustic piano plays the soft piano tone instead of nothing.
+    if (instrument == kAcoustic && (pianoBank == nullptr || ! pianoBank->isReady()))
+        instrument = kSoftPiano;
+
+    v.instrument = instrument;
+    if (instrument == kSoftPiano)
+        return;   // noteOn sets up the original tone
+
+    const int index = (int) (&v - voices.data());
+    v.noise.seed (0x9E3779B9u ^ (uint32_t) (v.age * 2654435761u) ^ ((uint32_t) v.pitch << 8));
+    const double hz = 440.0 * std::pow (2.0, (v.pitch - 69) / 12.0);
+    // Same gentle equal-loudness tilt as the soft piano for the modelled instruments; the
+    // recorded piano keeps its natural balance across the keyboard.
+    const float tilt = std::clamp (1.0f - (float) (v.pitch - 60) * 0.006f, 0.7f, 1.25f);
+    const float dynamics = 0.2f + 0.8f * velocity;
+
+    switch (instrument)
+    {
+        case kAcoustic:
+            v.gain = kInstrumentGain[kAcoustic];
+            v.piano.start (setup, *pianoBank, v.pitch, velocity);
+            break;
+        case kGuitar:
+        {
+            float* memory = stringMemory.data() + (size_t) index * 2 * (size_t) stringMemoryPerString;
+            v.gain = kInstrumentGain[kGuitar] * dynamics * tilt;
+            v.guitar.start (setup, memory, memory + stringMemoryPerString, stringMemoryPerString, hz, velocity, v.noise);
+            break;
+        }
+        case kViolin:
+            v.gain = kInstrumentGain[kViolin] * dynamics * tilt;
+            v.violin.start (setup, hz, velocity, v.noise);
+            break;
+        case kFlute:
+            v.gain = kInstrumentGain[kFlute] * dynamics * tilt;
+            v.flute.start (setup, hz, velocity);
+            break;
+        case kHarmonium:
+        default:
+            v.instrument = kHarmonium;
+            v.gain = kInstrumentGain[kHarmonium] * dynamics * tilt;
+            v.harmonium.start (setup, hz, velocity, v.noise);
+            break;
+    }
+}
+
+void PreviewSynth::releaseVoice (Voice& v) noexcept
+{
+    v.stage = 2;
+    switch (v.instrument)
+    {
+        case kAcoustic:  v.piano.release(); break;
+        case kGuitar:    v.guitar.release(); break;
+        case kViolin:    v.violin.release(); break;
+        case kFlute:     v.flute.release(); break;
+        case kHarmonium: v.harmonium.release(); break;
+        default:         break;   // soft piano: stage 2 is its release
+    }
+}
+
+float PreviewSynth::voiceLevel (const Voice& v) const noexcept
+{
+    switch (v.instrument)
+    {
+        case kAcoustic:  return v.piano.level();
+        case kGuitar:    return v.guitar.level();
+        case kViolin:    return v.violin.levelNow();
+        case kFlute:     return v.flute.levelNow();
+        case kHarmonium: return v.harmonium.levelNow();
+        default:         return v.env;
+    }
+}
+
+void PreviewSynth::renderInstrument (Voice& v, float* out, int numSamples) noexcept
+{
+    // Same auto-release timing as renderPitched: the release starts at sample autoRelease - 1.
+    while (numSamples > 0)
+    {
+        if (v.autoRelease == 1)
+        {
+            v.autoRelease = 0;
+            if (v.stage < 2)
+                releaseVoice (v);
+        }
+
+        int span = numSamples;
+        if (v.autoRelease > 1)
+            span = std::min (span, v.autoRelease - 1);
+
+        if (! renderInstrumentSpan (v, out, span))
+        {
+            v.active = false;
+            return;
+        }
+
+        if (v.autoRelease > 1)
+            v.autoRelease -= span;
+        out += span;
+        numSamples -= span;
+    }
+}
+
+bool PreviewSynth::renderInstrumentSpan (Voice& v, float* out, int numSamples) noexcept
+{
+    switch (v.instrument)
+    {
+        case kAcoustic:  return v.piano.render (out, numSamples, v.gain);
+        case kGuitar:    return v.guitar.render (setup, out, numSamples, v.gain);
+        case kViolin:    return v.violin.render (setup, out, numSamples, v.gain, v.noise);
+        case kFlute:     return v.flute.render (setup, out, numSamples, v.gain, v.noise);
+        case kHarmonium: return v.harmonium.render (setup, out, numSamples, v.gain, v.noise);
+        default:         return false;
+    }
+}
 
 } // namespace humscribe::engine
