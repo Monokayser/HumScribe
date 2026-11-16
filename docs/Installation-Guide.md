@@ -8,27 +8,25 @@
 * No internet connection, account or activation is needed.
 
 ## Install
-1. Run `HumScribe-<version>-Windows-x64-Setup.exe`.
-2. Choose **Install for all users** (recommended; asks for administrator permission) or
-   **Install for me only** (no administrator permission needed).
-3. Pick **VST3 plugin and standalone app** (default) or **VST3 plugin only**.
-4. Keep the suggested VST3 folder unless your DAW scans a different one:
-   * all users: `C:\Program Files\Common Files\VST3`
-   * me only: `%LOCALAPPDATA%\Programs\Common\VST3`
-5. Finish.
+1. Double-click `HumScribe-<version>-Windows-x64-Setup.exe`. If Windows shows "Windows protected
+   your PC", click **More info → Run anyway** (the installer is not code-signed).
+2. Click **Yes** when Windows asks for permission. HumScribe installs for all users, so the plugin goes
+   to `C:\Program Files\Common Files\VST3`. Every 64-bit FL Studio from version 20 on, and every other
+   VST3 host, scans that folder by default. No folder questions are asked.
+3. Click **Next** until **Install**, then **Finish**. The last page repeats the one FL Studio step below.
+
+Choose **Custom** on the type page only if you need a different VST3 or app folder.
 
 ### Silent install (IT / scripted)
 ```
 HumScribe-<version>-Windows-x64-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-HumScribe-<version>-Windows-x64-Setup.exe /VERYSILENT /CURRENTUSER /TYPE=plugin
+HumScribe-<version>-Windows-x64-Setup.exe /VERYSILENT /CURRENTUSER /TYPE=plugin   (per user, no admin; plugin goes to %LOCALAPPDATA%\Programs\Common\VST3)
 ```
 
 ## Make your DAW find it
 
 **FL Studio**
 1. *Options → Manage plugins → Find installed plugins* (tick *Verify plugins*).
-2. If you installed "for me only", first add `%LOCALAPPDATA%\Programs\Common\VST3` under
-   *Plugin search paths*.
 3. On a **Mixer** track, open an empty effect slot and choose **HumScribe**.
 4. To record your voice: set that mixer track's input to your microphone (top-right of the
    Mixer, *Input* selector), arm nothing else, and press **Record** inside HumScribe.

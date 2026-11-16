@@ -33,9 +33,13 @@ DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+; Always installs for all users, so the plugin lands in C:\Program Files\Common Files\VST3: the
+; folder every 64-bit FL Studio (20 and later) and every other VST3 host scans by default.
+; IT/testing can still force a per-user install with /CURRENTUSER on the command line.
 PrivilegesRequired=admin
-; "Install for me only" needs no administrator rights (plugin goes to the per-user VST3 folder).
-PrivilegesRequiredOverridesAllowed=dialog commandline
+PrivilegesRequiredOverridesAllowed=commandline
+DisableWelcomePage=no
+DisableReadyPage=no
 OutputDir={#OutputDir}
 OutputBaseFilename=HumScribe-{#AppVersion}-Windows-x64-Setup
 Compression=lzma2/max
@@ -186,12 +190,48 @@ begin
   end;
 end;
 
+// The standard installation asks no folder questions: folders are only offered under "Custom".
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if (PageID = wpSelectDir) or (Assigned(Vst3DirPage) and (PageID = Vst3DirPage.ID)) then
+    Result := WizardSetupType(False) <> 'custom';
+end;
+
+function FindFLStudio(): String;
+var
+  Names: TArrayOfString;
+  I: Integer;
+  Name: String;
+begin
+  Result := '';
+  // FL Studio registers an uninstall entry per version ("FL Studio 21", "FL Studio 2024", ...).
+  if RegGetSubkeyNames(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', Names) then
+    for I := 0 to GetArrayLength(Names) - 1 do
+      if RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + Names[I], 'DisplayName', Name) then
+        if (Pos('FL Studio', Name) = 1) and (Pos('ASIO', Name) = 0) then
+        begin
+          Result := Name;
+          Exit;
+        end;
+end;
+
 procedure CurPageChanged(CurPageID: Integer);
+var
+  FL: String;
 begin
   if CurPageID = wpFinished then
+  begin
+    FL := FindFLStudio();
     WizardForm.FinishedLabel.Caption :=
-      'HumScribe is installed.' + #13#10#13#10 +
-      'In FL Studio: Options > Manage plugins > Find installed plugins, then add HumScribe ' +
-      'as an effect on the mixer track you want to record.' + #13#10#13#10 +
-      'Other DAWs: rescan your VST3 plugins.';
+      'HumScribe is installed in your VST3 folder:' + #13#10 + GetVst3Dir('') + #13#10#13#10 +
+      'To use it in FL Studio (one time only):' + #13#10 +
+      '  1.  Open FL Studio > Options > Manage plugins' + #13#10 +
+      '  2.  Click "Find installed plugins"' + #13#10 +
+      '  3.  Add HumScribe as an effect on a Mixer track that has your microphone as Input' + #13#10#13#10;
+    if FL <> '' then
+      WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + 'Found on this PC: ' + FL + '.' + #13#10#13#10;
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption +
+      'Other DAWs (Ableton Live, Cubase, REAPER, ...): rescan your VST3 plugins.';
+  end;
 end;
