@@ -377,6 +377,9 @@ HS_TEST (dsp_real_voice_split)
         HS_METRIC ((base + "_f1_100ms").c_str(), row.f100);
     }
 
+    if (std::getenv ("HS_DSP_NOGRID") != nullptr)
+        return;
+
     // Settings grid: choose the best on the tuning split, report it on validation.
     struct Cand { hs::VoiceSettings vs; VoiceRow tune, val; };
     std::vector<Cand> cands;

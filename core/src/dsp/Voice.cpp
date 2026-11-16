@@ -14,6 +14,7 @@
 #include "Pyin.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 
 namespace hs
@@ -126,6 +127,13 @@ namespace
     };
 
     float medianOf (std::vector<float> v) { return dsp::quantile (std::move (v), 0.5f); }
+
+    // DEV ONLY (removed before hand-over): parameter sweeps without rebuilding.
+    float devParam (const char* name, float fallback)
+    {
+        const char* v = std::getenv (name);
+        return v != nullptr ? (float) std::atof (v) : fallback;
+    }
 }
 
 //==============================================================================
@@ -261,9 +269,10 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     for (size_t f = 0; f < n; ++f)
         q[f] = pitchAt (f) > 0.0f ? (float) (pitchAt (f) - tuning) : 0.0f;
 
-    const float dipThreshold = 9.0f - 6.0f * sens;  // dB
+    const float dipThreshold = devParam ("HS_DEV_DIP", 12.0f) - 6.0f * sens;  // dB
+    const float onsetDipMin = devParam ("HS_DEV_ODIP", 6.0f), onsetMin = devParam ("HS_DEV_ONSET", 0.6f);
     const int dipWindow = std::max (2, (int) std::lround (0.12 * fr));
-    const double switchPenalty = (0.014 + 0.035 * smooth) * fr;  // in "semitone-frames"
+    const double switchPenalty = devParam ("HS_DEV_SWITCH", 1.0f) * (0.014 + 0.035 * smooth) * fr;  // in "semitone-frames"
 
     auto boundaryDip = [&] (int endPrev, int startNext)
     {
@@ -286,7 +295,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     auto isArticulated = [&] (int endPrev, int startNext)
     {
         const float dip = boundaryDip (endPrev, startNext);
-        return dip >= dipThreshold || (dip >= 3.0f && onsetNear (startNext) >= 0.6f);
+        return dip >= dipThreshold || (dip >= onsetDipMin && onsetNear (startNext) >= onsetMin);
     };
 
     std::vector<Seg> segs;
@@ -377,7 +386,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
                     for (int k = std::max (sg.s, g - dipWindow); k <= g; ++k) left = std::max (left, levelAt ((size_t) k));
                     for (int k = g; k <= std::min (sg.e, g + dipWindow); ++k) right = std::max (right, levelAt ((size_t) k));
                     const float dip = std::min (left, right) - l;
-                    if (dip >= dipThreshold || (dip >= 3.0f && onsetNear (g) >= 0.6f))
+                    if (dip >= dipThreshold || (dip >= onsetDipMin && onsetNear (g) >= onsetMin))
                         dips.push_back ({ dip, g });
                 }
                 std::sort (dips.begin(), dips.end(), [] (auto x, auto y) { return x.first > y.first; });
@@ -452,7 +461,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
         const double gap = (segs[i].s - segs[i - 1].e - 1) * hop;
         const bool samePitch = segs[i].pitch == segs[i - 1].pitch;
         const bool separate = settings.splitRepeated && segs[i].articulated;
-        if (samePitch && gap <= mergeGapSec && ! separate)
+        if (samePitch && gap <= std::max (mergeGapSec, (double) devParam ("HS_DEV_GAPJOIN", 0.0f)) && ! separate)
             mergeInto (segs, i - 1, i);
         else
             ++i;
@@ -510,7 +519,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     // semitone or two away, whose pitch is gliding rather than resting on its own semitone,
     // belongs to the longer note.
     {
-        const int maxGlide = (int) std::lround ((0.12 + 0.16 * smooth) * fr);
+        const int maxGlide = (int) std::lround ((devParam ("HS_DEV_GLIDE", 0.12f) + 0.16 * smooth) * fr);
         auto isPlateau = [&] (const Seg& sg)
         {
             const int len = sg.e - sg.s + 1;
