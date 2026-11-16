@@ -118,3 +118,6 @@ that agent's recommendation).
 - [x] Installer script, packaging script, CI workflow (verified with placeholder build)
 - [ ] Installer built from the release build, with checksums
 - [ ] User manual, install guide, build instructions, reports, release notes
+
+**QA pass 2 and release.** Verdict: release with known limitations, after QA-101, QA-010 and an FL Studio check. Fixed QA-101 (document revision plus selection re-sync), QA-102 (packaging script), QA-103 (harness shutdown), QA-104, QA-007 (truncated WAV), QA-009, QA-010 (registry order) and QA-011 (90 ms default). The release was built with the packaging script: 121 tests pass, pluginval SUCCESS on the staged and installed bundles, checksums verified, and per-user install, launch and uninstall verified. See `docs/qa/Final-QA-Summary.md`. Still open: a manual FL Studio check.
+

@@ -1,17 +1,17 @@
-# HumScribe 1.0.0 — release notes
+# HumScribe 1.0.0 â€” release notes
 
 First release. Windows 10/11 x64: VST3 plugin and standalone app.
 
 ## What it does
 Records or imports audio and turns it into editable MIDI in three steps:
-**Record → Analyze → Export MIDI** (click to save a `.mid`, or drag it straight into your DAW).
+**Record â†’ Analyze â†’ Export MIDI** (click to save a `.mid`, or drag it straight into your DAW).
 
 | Mode | Engine | Measured on real recordings (default settings) |
 |---|---|---|
-| Voice & Humming | pYIN pitch tracker + note segmentation for singing and humming (vibrato, scoops and tuning drift handled) | Solo singing (Choral Singing Dataset, 8 singers): note F1 **0.69** at ±50 ms onset, **0.80** at ±100 ms; no octave errors |
-| Drums | Band-wise onset detection + small trained classifier → General MIDI drums, unsure hits marked | Real acoustic kits (IDMT-SMT-Drums, 14 kits): kick/snare/hi-hat F1 **0.89** (held-out kits 0.86); hit detection 0.97 |
+| Voice & Humming | pYIN pitch tracker + note segmentation for singing and humming (vibrato, scoops and tuning drift handled) | Solo singing (Choral Singing Dataset, 8 singers): note F1 **0.69** at Â±50 ms onset, **0.80** at Â±100 ms; no octave errors |
+| Drums | Band-wise onset detection + small trained classifier â†’ General MIDI drums, unsure hits marked | Real acoustic kits (IDMT-SMT-Drums, 14 kits): kick/snare/hi-hat F1 **0.89** (held-out kits 0.86); hit detection 0.97 |
 | Instrument | Spotify Basic Pitch neural network on ONNX Runtime, fully offline | Solo piano (MAESTRO, 6 recordings): note F1 **0.72**; best setting 0.78 |
-| Audio Import | WAV, AIFF, FLAC, OGG Vorbis, MP3 (sample-accurate) | — |
+| Audio Import | WAV, AIFF, FLAC, OGG Vorbis, MP3 (sample-accurate) | â€” |
 
 F1 is the standard note-transcription score: 1.0 means every note is found with the right pitch
 and timing, with nothing extra. Results on your own material will vary (see Known limitations).
@@ -25,11 +25,10 @@ Also included:
 - an installer with per-user (no administrator) and all-users modes
 
 ## Verification summary
-- 112 automated tests pass: 10 core, 23 DSP, 30 AI, 11 QA real-recording and 38 processor.
+- 121 automated tests pass on the release build: 10 core, 23 DSP, 30 AI, 13 QA and 45 processor.
 - The headless UI snapshot tool passes 66 checks.
 - pluginval at strictness 10: SUCCESS.
-- Two independent QA passes. The report for pass 1 is `docs/qa/QA-Report-pass1.md`; the report
-  for pass 2 is `docs/qa/QA-Report-pass2.md`.
+- Two independent QA passes; all their defects are fixed. See `docs/qa/Final-QA-Summary.md`.
 
 ## Known limitations
 - **Not yet tried in any DAW**, including FL Studio. It is validated with pluginval and as a
@@ -43,7 +42,7 @@ Also included:
 - Tempo detection can return half or double the real tempo.
 - Analysis runs after recording, not live.
 - The recorded audio is not stored in the DAW project; the notes and settings are.
-- The standalone app takes about 4–5 s to open while Windows audio devices are scanned.
+- The standalone app takes about 4â€“5 s to open while Windows audio devices are scanned.
 - No macOS, AU, CLAP or AAX builds in this release. macOS is configured in CMake/CI but has not
   been built or tested.
 - Opus-in-Ogg files are not supported; convert them to WAV.

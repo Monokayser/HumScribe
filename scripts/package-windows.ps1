@@ -57,8 +57,12 @@ function Quote([string]$a) { if ($a -match '[\s"]') { '"' + ($a -replace '"', '\
 <# Runs a native program, writes stdout+stderr to $LogFile (UTF-8), returns the exit code. #>
 function Invoke-Native([string]$Exe, [string[]]$Arguments, [string]$LogFile) {
     $out = "$LogFile.stdout"; $err = "$LogFile.stderr"
-    $p = Start-Process -FilePath $Exe -ArgumentList (($Arguments | ForEach-Object { Quote $_ }) -join ' ') `
-                       -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $startArgs = @{ FilePath = $Exe; NoNewWindow = $true; Wait = $true; PassThru = $true
+                    RedirectStandardOutput = $out; RedirectStandardError = $err }
+    if ($Arguments -and $Arguments.Count -gt 0) {   # Start-Process rejects an empty -ArgumentList
+        $startArgs.ArgumentList = ($Arguments | ForEach-Object { Quote $_ }) -join ' '
+    }
+    $p = Start-Process @startArgs
     $text = @()
     if (Test-Path $out) { $text += Get-Content $out -Raw; Remove-Item $out }
     if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { $text += "`n--- stderr ---`n$e" }; Remove-Item $err }
