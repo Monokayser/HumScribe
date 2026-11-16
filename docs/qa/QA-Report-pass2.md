@@ -351,3 +351,17 @@ plus `4318962`.
 * **Debug-build leak and assertion runs; hours-long host sessions.**
 * **Licensing.** JUCE is dual-licensed (AGPLv3 or commercial). A closed-source commercial release needs a
   commercial JUCE licence. That is not a QA check, but it is noted for the release decision.
+
+## 13. Reproducing
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DHS_THIRD_PARTY_DIR="H:/FL STUDIO PLUGIN/third_party"
+cmake --build build --config Release -- /m /v:m /nologo
+$env:HS_QA_DATA = "H:\FL STUDIO PLUGIN\qa_data"; $env:HS_DSP_DUMP = "1"
+build\tests\Release\hs_tests_qa.exe                     # accuracy, drum generalisation, cancel latency, feature dump
+python -I tests\qa\tools\qa_drum_overfit.py             # leave-one-kit-out (reads build\tests\output\dsp_drum_features.csv)
+build\plugin\Release\HumScribeProcessorTests.exe qa_    # processor + editor QA tests (ffmpeg on PATH)
+build\plugin\Release\HumScribeUiSnapshot.exe            # PNGs in build\tests\output\ui
+# Release: pre-configure build\release with HS_THIRD_PARTY_DIR, link tools\pluginval and tools\innosetup, then:
+powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 -SkipTests   # without -SkipTests: QA-102
+```
