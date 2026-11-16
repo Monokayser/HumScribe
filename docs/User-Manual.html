@@ -39,6 +39,8 @@
   <li><a href="#fl">Using HumScribe in FL Studio</a></li>
   <li><a href="#standalone">The standalone app</a></li>
   <li><a href="#edit">Editing notes</a></li>
+  <li><a href="#sound">Sounds and muting</a></li>
+  <li><a href="#drag">Moving notes into your DAW</a></li>
   <li><a href="#advanced">Advanced settings</a></li>
   <li><a href="#tips">Getting good results</a></li>
   <li><a href="#shortcuts">Keyboard and mouse</a></li>
@@ -98,9 +100,26 @@
   <tr><td>Delete</td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd>, or right-click → Delete.</td></tr>
   <tr><td>Change loudness (velocity)</td><td><kbd>Ctrl</kbd>+drag up/down on a note, or use <i>Advanced → Velocity</i>. Brighter notes are louder.</td></tr>
   <tr><td>Fix a drum hit</td><td>Drag it to the correct lane (for example from Tom to Kick). Check the dashed "unsure" hits first.</td></tr>
+  <tr><td>Mute notes</td><td>Select them and press <kbd>M</kbd> (or right-click → Mute). Muted notes turn hollow and grey: they stay visible but are not played, exported or dragged. Press <kbd>M</kbd> again to unmute.</td></tr>
+  <tr><td>Copy, cut, paste</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd>. Paste puts the notes at the playhead, on the grid; click the ruler to move the playhead first.</td></tr>
   <tr><td>Undo / redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>, or the arrow buttons.</td></tr>
 </table>
 <p>Changing a detection setting (for example <i>Sensitivity</i>) re-detects the notes from the recording immediately. That replaces your manual edits, but it is one undo step, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings your edits back.</p>
+
+<h2 id="sound">Sounds and muting</h2>
+<ul>
+  <li><b>Sound</b> (toolbar, and <i>Advanced → Playback</i>): choose how your notes sound in HumScribe: <b>Acoustic Piano</b> (real recorded piano), Soft Piano, Guitar, Violin, Flute or Harmonium. Exported MIDI also asks for the matching General MIDI instrument, so a GM player picks a similar sound. In your DAW the notes play with whatever instrument you load there.</li>
+  <li><b>Mute the recording</b>: the speaker button under <i>Audio</i>, at the left of the waveform. The waveform dims while it is muted.</li>
+  <li><b>Mute all notes</b>: the speaker button next to <i>Sound</i> in the toolbar.</li>
+  <li><b>Mute single notes</b>: select them and press <kbd>M</kbd>.</li>
+</ul>
+
+<h2 id="drag">Moving notes into your DAW</h2>
+<ul>
+  <li><b>All notes</b>: drag the <b>3 · Export MIDI</b> button onto FL Studio's piano roll or playlist (or any DAW), or click it to save a <code>.mid</code> file.</li>
+  <li><b>Only some notes</b>: select them, then drag the <b>Drag notes</b> button in the toolbar onto your DAW's piano roll. The selection keeps its place in the bar (a note on beat 3 lands on beat 3).</li>
+  <li><b>Copy and paste</b>: <kbd>Ctrl</kbd>+<kbd>C</kbd> also puts a MIDI file of the selection on the Windows clipboard, so it can be pasted into File Explorer or into programs that accept pasted files. FL Studio's piano roll itself takes notes by dragging, so use <b>Drag notes</b> for it.</li>
+</ul>
 
 <h2 id="advanced">Advanced settings</h2>
 <p>Click <b>Advanced</b> (top right). Only the settings that apply to the current mode are shown.</p>
@@ -113,7 +132,8 @@
   <tr><td>One note at a time</td><td>(Instrument) Keeps only the strongest note, for bass lines and solo melodies.</td></tr>
   <tr><td>Import content</td><td>(Audio Import) What the file contains: chords &amp; melody (AI), single melody, or drums.</td></tr>
   <tr><td>Quantize + strength, Quantize now</td><td>Pulls notes onto the beat grid. 100&nbsp;% is exactly on the grid; lower keeps some human feel.</td></tr>
-  <tr><td>Key and Scale</td><td>Moves every note into a key (for example C minor). "Off" keeps all notes as detected.</td></tr>
+  <tr><td><b>Auto scale correction</b></td><td>HumScribe finds the key of your melody (shown as, for example, "Detected key: A minor (87 % sure)") and moves every note into that scale, so off-key notes are corrected automatically. <b>Use detected key</b> copies it into Key and Scale for you to adjust by hand.</td></tr>
+  <tr><td>Key and Scale</td><td>Moves every note into a key you choose (for example C minor). "Off" keeps all notes as detected. Used when Auto scale correction is off.</td></tr>
   <tr><td>Octave shift</td><td>Moves all notes up or down by whole octaves, useful for turning a hummed line into a bass line.</td></tr>
   <tr><td>Tempo</td><td><i>Auto</i> uses the DAW's tempo, or the detected tempo when there is no DAW. <i>Manual</i> sets it yourself.</td></tr>
   <tr><td>Monitor input</td><td>Pass the incoming sound through to the output.</td></tr>
@@ -137,6 +157,7 @@
   <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Selected notes up/down a semitone (drums: lane)</td><td><kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd></td><td>Up/down an octave</td></tr>
   <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move one grid step</td><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Move 10 ms</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Clear selection</td><td><kbd>Delete</kbd></td><td>Delete selected notes</td></tr>
+  <tr><td><kbd>M</kbd></td><td>Mute / unmute selected notes</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd></td><td>Copy / cut / paste notes</td></tr>
   <tr><td>Mouse wheel</td><td>Scroll up/down</td><td><kbd>Shift</kbd>+wheel</td><td>Scroll left/right</td></tr>
   <tr><td><kbd>Ctrl</kbd>+wheel</td><td>Zoom time</td><td><kbd>Alt</kbd>+wheel</td><td>Zoom pitch</td></tr>
 </table>
