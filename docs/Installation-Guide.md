@@ -27,8 +27,8 @@ HumScribe-<version>-Windows-x64-Setup.exe /VERYSILENT /CURRENTUSER /TYPE=plugin 
 
 **FL Studio**
 1. *Options → Manage plugins → Find installed plugins* (tick *Verify plugins*).
-3. On a **Mixer** track, open an empty effect slot and choose **HumScribe**.
-4. To record your voice: set that mixer track's input to your microphone (top-right of the
+2. On a **Mixer** track, open an empty effect slot and choose **HumScribe**.
+3. To record your voice: set that mixer track's input to your microphone (top-right of the
    Mixer, *Input* selector), arm nothing else, and press **Record** inside HumScribe.
 
 **Ableton Live:** *Preferences → Plug-Ins → Use VST3 Plug-In System Folders* on, then
@@ -57,7 +57,7 @@ if you want a completely clean removal.
 ## Troubleshooting
 | Problem | What to do |
 |---|---|
-| DAW does not list HumScribe | Rescan; check the VST3 folder above contains `HumScribe.vst3`; for "me only" installs add the per-user folder to the DAW's search paths. |
+| DAW does not list HumScribe | Rescan; check the VST3 folder above contains `HumScribe.vst3`; for a /CURRENTUSER install add `%LOCALAPPDATA%\Programs\Common\VST3` to the DAW's plugin search paths. |
 | "AI engine could not start" | Instrument mode needs the files inside `HumScribe.vst3\Contents\x86_64-win` (`onnxruntime.dll` and four `*140*.dll`). Reinstall; check your antivirus did not quarantine them. Voice & Humming and Drums still work without it. |
 | Meter stays flat | In a DAW, the track HumScribe sits on must receive your microphone. In the standalone app, choose the input in the setup guide or *Settings*, and check Windows microphone privacy. |
 | Setup says it cannot create the folder | Run setup again and choose "Install for all users", or choose a folder you can write to. |
