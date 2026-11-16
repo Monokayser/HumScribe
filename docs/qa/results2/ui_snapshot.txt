@@ -1,0 +1,33 @@
+﻿Logic checks
+Scenes -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\01_empty_voice.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\01_empty_drums.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\01_empty_instrument.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\01_empty_import.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\02_recording.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\03_recording_no_signal.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\04_has_audio.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\05_analyzing.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\06_notes_voice.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\07_drums.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\08_advanced_drums.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\09_advanced_voice.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\10_advanced_import.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\11_min_size_advanced.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\12_min_size.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\13_max_size.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\14_scale_200.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\15_error_status.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\16_setup_guide.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\17_setup_guide_problems.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\17b_setup_guide_min_size.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\18_dense_2000_fit.png
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\19_dense_2000_zoomed.png
+Paint timing
+  paint (all 10 minutes visible, 2000 notes, 980x640): 7.46 ms average over 40 runs
+  paint (zoomed in, 2000 notes, 980x640): 3.15 ms average over 40 runs
+Real processor (synthetic piano WAV, Audio Import mode)
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\20_real_loaded.png
+  state=4 notes=14 status="Found 14 notes."
+  H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\tests\output\ui\21_real_analyzed.png
+66 checks, 0 failed
