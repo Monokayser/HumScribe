@@ -36,7 +36,19 @@ inline juce::File outputDir()
 /** One JUCE GUI environment for the whole test run; settings go to the test output folder. */
 inline void initJuce()
 {
-    static juce::ScopedJuceInitialiser_GUI init;
+    // Not a static ScopedJuceInitialiser_GUI: that would shut JUCE down during static destruction,
+    // after JUCE's own later-created statics are gone (heap corruption on exit, QA-103). Instead JUCE
+    // is shut down by main() after the last test, while everything still exists.
+    // A heap-held scoped initialiser keeps JUCE's reference count above zero for the whole run, so
+    // tests that make their own ScopedJuceInitialiser_GUI never shut it down part-way through.
+    static const bool initialised = []
+    {
+        auto* holder = new juce::ScopedJuceInitialiser_GUI();
+        hs_test::onFinished() = [holder] { delete holder; };
+        return true;
+    }();
+    juce::ignoreUnused (initialised);
+
     static const bool configured = []
     {
         humscribe::testhooks::setUserSettingsDirectory (outputDir().getChildFile ("settings"));

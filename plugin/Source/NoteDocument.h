@@ -25,6 +25,10 @@ public:
 
     bool isEmpty() const noexcept { return current.notes.empty(); }
 
+    /** Increments on every change, before the (asynchronous) change message is sent, so a
+        listener can tell synchronously that indices it holds may be stale. */
+    juce::uint64 getRevision() const noexcept { return revision; }
+
     /** Replaces the notes as one undoable step (used by edits such as delete, add, quantize). */
     void setNotes (std::vector<hs::Note> notes, const juce::String& actionName);
 
@@ -72,9 +76,12 @@ private:
     static void sanitise (std::vector<hs::Note>& notes);
     static bool sameNotes (const std::vector<hs::Note>& a, const std::vector<hs::Note>& b);
 
+    void notifyChanged() { ++revision; sendChangeMessage(); }
+
     Snapshot current;
     Snapshot gestureStart;
     bool inGesture = false;
+    juce::uint64 revision = 0;
     std::vector<HistoryEntry> undoStack, redoStack;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NoteDocument)

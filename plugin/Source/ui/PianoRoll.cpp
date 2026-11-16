@@ -346,6 +346,7 @@ void PianoRoll::documentChanged()
 {
     const auto& notes = document.getNotes();
     const auto kind = document.getKind();
+    syncedRevision = document.getRevision();
 
     if (kind != lastKind)
     {
@@ -386,6 +387,22 @@ void PianoRoll::documentChanged()
 
     if (previous != selection)
         selectionChanged();
+}
+
+bool PianoRoll::syncSelection()
+{
+    if (document.getRevision() != syncedRevision)
+        documentChanged();
+
+    const int size = (int) document.getNotes().size();
+    const auto end = std::remove_if (selection.begin(), selection.end(), [size] (int i) { return i < 0 || i >= size; });
+    if (end != selection.end())
+    {
+        selection.erase (end, selection.end());
+        commitSelectionValues();
+        selectionChanged();
+    }
+    return ! selection.empty();
 }
 
 void PianoRoll::commitSelectionValues()
@@ -445,7 +462,8 @@ void PianoRoll::applyEdit (std::vector<hs::Note> notes, const std::vector<int>& 
     settleDocument();
     selectedValues.clear();
     for (int i : selectedIdx)
-        selectedValues.push_back (notes[(size_t) i] = sanitisedNote (notes[(size_t) i]));
+        if (i >= 0 && i < (int) notes.size())
+            selectedValues.push_back (notes[(size_t) i] = sanitisedNote (notes[(size_t) i]));
     document.setNotes (std::move (notes), action);
     documentChanged();   // re-map the selection now rather than when the async change message arrives
 }
@@ -454,14 +472,15 @@ void PianoRoll::applyLive (std::vector<hs::Note> notes, const std::vector<int>& 
 {
     selectedValues.clear();
     for (int i : selectedIdx)
-        selectedValues.push_back (notes[(size_t) i] = sanitisedNote (notes[(size_t) i]));
+        if (i >= 0 && i < (int) notes.size())
+            selectedValues.push_back (notes[(size_t) i] = sanitisedNote (notes[(size_t) i]));
     document.setNotesLive (std::move (notes));
     documentChanged();
 }
 
 void PianoRoll::deleteSelected()
 {
-    if (selection.empty())
+    if (! syncSelection())
         return;
 
     auto notes = document.getNotes();
@@ -485,7 +504,7 @@ void PianoRoll::deleteSelected()
 
 void PianoRoll::nudgeSelection (int semitones, double seconds)
 {
-    if (selection.empty())
+    if (! syncSelection())
         return;
 
     auto notes = document.getNotes();
@@ -534,7 +553,7 @@ void PianoRoll::nudgeSelection (int semitones, double seconds)
 
     applyEdit (std::move (notes), selection, semitones != 0 ? (isDrums() ? "Change drum" : "Transpose") : "Nudge");
 
-    if (semitones != 0 && selection.size() == 1)
+    if (semitones != 0 && selection.size() == 1 && selection.front() < (int) document.getNotes().size())
     {
         const auto& n = document.getNotes()[(size_t) selection.front()];
         audition (n.pitch, n.velocity);
@@ -543,7 +562,7 @@ void PianoRoll::nudgeSelection (int semitones, double seconds)
 
 void PianoRoll::markSelectionChecked()
 {
-    if (selection.empty())
+    if (! syncSelection())
         return;
     auto notes = document.getNotes();
     for (int i : selection)
@@ -557,14 +576,19 @@ float PianoRoll::getSelectedVelocity() const
         return -1.0f;
     const auto& notes = document.getNotes();
     double sum = 0.0;
+    int count = 0;
     for (int i : selection)
-        sum += notes[(size_t) i].velocity;
-    return (float) (sum / (double) selection.size());
+        if (i >= 0 && i < (int) notes.size())
+        {
+            sum += notes[(size_t) i].velocity;
+            ++count;
+        }
+    return count > 0 ? (float) (sum / (double) count) : -1.0f;
 }
 
 void PianoRoll::beginVelocityEdit()
 {
-    if (selection.empty())
+    if (! syncSelection())
         return;
     settleDocument();
     drag = {};
@@ -576,7 +600,9 @@ void PianoRoll::beginVelocityEdit()
 
 void PianoRoll::setSelectedVelocityLive (float velocity)
 {
-    if (selection.empty())
+    if (drag.mode != DragMode::VelocitySlider && ! syncSelection())
+        return;
+    if (drag.mode == DragMode::VelocitySlider && drag.indices.empty())
         return;
 
     if (drag.mode != DragMode::VelocitySlider)
@@ -674,6 +700,7 @@ void PianoRoll::mouseExit (const juce::MouseEvent&)
 void PianoRoll::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
+    syncSelection();   // a re-detect may have replaced the notes since the last change message
     drag = {};
     drag.downPos = e.position;
     drag.downTime = timeAxis.toSeconds (e.position.x);
@@ -1005,7 +1032,7 @@ void PianoRoll::showContextMenu (const juce::MouseEvent& e, Hit hit)
     bool anyUncertain = false;
     if (isDrums())
         for (int i : selection)
-            anyUncertain = anyUncertain || document.getNotes()[(size_t) i].confidence < kUncertainBelow;
+            anyUncertain = anyUncertain || (i < (int) document.getNotes().size() && document.getNotes()[(size_t) i].confidence < kUncertainBelow);
 
     juce::PopupMenu m;
     const auto pos = e.position;
@@ -1070,6 +1097,7 @@ void PianoRoll::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 
 bool PianoRoll::keyPressed (const juce::KeyPress& key)
 {
+    syncSelection();
     const auto mods = key.getModifiers();
     const int code = key.getKeyCode();
 

@@ -28,6 +28,10 @@ struct Registrar
 
 struct RequireFailed : std::runtime_error { using std::runtime_error::runtime_error; };
 
+/** Called by main() after the last test and before static destruction (e.g. to shut JUCE
+    down while everything it owns still exists). */
+inline std::function<void()>& onFinished() { static std::function<void()> f; return f; }
+
 inline void reportFailure (const char* file, int line, const std::string& message)
 {
     ++failuresInCurrentTest();

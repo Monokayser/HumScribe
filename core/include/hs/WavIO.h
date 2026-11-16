@@ -8,14 +8,48 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+ #include <cwchar>
+#endif
+
 namespace hs
 {
+
+namespace detail
+{
+    /** fopen that accepts UTF-8 paths on Windows (and avoids the CRT deprecation warning). */
+    inline std::FILE* openFile (const std::string& pathUtf8, const char* mode)
+    {
+       #ifdef _WIN32
+        std::wstring wpath, wmode;
+        for (size_t i = 0; i < pathUtf8.size();)
+        {
+            // Minimal UTF-8 -> UTF-16 conversion (BMP + surrogate pairs).
+            unsigned c = (unsigned char) pathUtf8[i];
+            unsigned cp = c; size_t n = 1;
+            if (c >= 0xf0 && i + 3 < pathUtf8.size() + 0) { cp = ((c & 7u) << 18) | (((unsigned char) pathUtf8[i + 1] & 63u) << 12) | (((unsigned char) pathUtf8[i + 2] & 63u) << 6) | ((unsigned char) pathUtf8[i + 3] & 63u); n = 4; }
+            else if (c >= 0xe0 && i + 2 < pathUtf8.size()) { cp = ((c & 15u) << 12) | (((unsigned char) pathUtf8[i + 1] & 63u) << 6) | ((unsigned char) pathUtf8[i + 2] & 63u); n = 3; }
+            else if (c >= 0xc0 && i + 1 < pathUtf8.size()) { cp = ((c & 31u) << 6) | ((unsigned char) pathUtf8[i + 1] & 63u); n = 2; }
+            if (cp >= 0x10000) { cp -= 0x10000; wpath += (wchar_t) (0xd800 + (cp >> 10)); wpath += (wchar_t) (0xdc00 + (cp & 0x3ff)); }
+            else wpath += (wchar_t) cp;
+            i += n;
+        }
+        for (const char* m = mode; *m != 0; ++m)
+            wmode += (wchar_t) *m;
+        std::FILE* f = nullptr;
+        return _wfopen_s (&f, wpath.c_str(), wmode.c_str()) == 0 ? f : nullptr;
+       #else
+        return std::fopen (pathUtf8.c_str(), mode);
+       #endif
+    }
+}
 
 struct WavData
 {
     double sampleRate = 0.0;
     int channels = 0;
     std::vector<float> mono;  // channels averaged
+    bool truncated = false;   // the data chunk claims more audio than the file holds
 };
 
 /** Parses a complete RIFF or RF64 WAVE file held in memory. */
@@ -57,7 +91,10 @@ inline bool readWavBytes (const std::vector<uint8_t>& bytes, WavData& out, std::
             dataOffset = body;
             dataSize = (isRf64 && size == 0xffffffffu && ds64DataSize > 0) ? (size_t) ds64DataSize : (size_t) size;
             if (dataOffset + dataSize > bytes.size())
+            {
                 dataSize = bytes.size() - dataOffset;
+                out.truncated = true;
+            }
             break;
         }
 
@@ -104,7 +141,7 @@ inline bool readWavBytes (const std::vector<uint8_t>& bytes, WavData& out, std::
 
 inline bool readWavFile (const std::string& path, WavData& out, std::string* error = nullptr)
 {
-    std::FILE* f = std::fopen (path.c_str(), "rb");
+    std::FILE* f = detail::openFile (path, "rb");
     if (f == nullptr)
     {
         if (error) *error = "cannot open file";
@@ -123,7 +160,7 @@ inline bool readWavFile (const std::string& path, WavData& out, std::string* err
 /** Writes 16-bit PCM mono. */
 inline bool writeWavFile (const std::string& path, const std::vector<float>& mono, double sampleRate)
 {
-    std::FILE* f = std::fopen (path.c_str(), "wb");
+    std::FILE* f = detail::openFile (path, "wb");
     if (f == nullptr)
         return false;
 

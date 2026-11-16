@@ -106,6 +106,7 @@ private:
     juce::Rectangle<int> keyboardArea, rulerArea, waveArea, gridArea, cornerArea;
 
     std::vector<int> selection;
+    juce::uint64 syncedRevision = ~(juce::uint64) 0;
     std::vector<hs::Note> selectedValues;
     double maxNoteLength = 0.0;
     bool wasEmpty = true;
@@ -146,6 +147,9 @@ private:
     void commitSelectionValues();
     void settleDocument();
     void selectionChanged();
+    /** Re-syncs with the document if it changed since the last documentChanged() (its change
+        message is asynchronous) and drops out-of-range indices. Returns true if a selection remains. */
+    bool syncSelection();
     void applyEdit (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx, const juce::String& action);
     void applyLive (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx);
 

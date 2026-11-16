@@ -1,17 +1,25 @@
 # Builds, tests, stages and packages HumScribe for Windows.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1 [-SkipTests] [-SkipPluginval]
+#              [-BuildDir <dir>] [-ThirdPartyDir <dir with JUCE\ and onnxruntime\>] [-ToolsDir <dir with pluginval\, innosetup\>]
 #
 # Output: dist\HumScribe-<ver>-Windows-x64-Setup.exe, dist\HumScribe-<ver>-Windows-x64.zip,
-#         dist\SHA256SUMS.txt, dist\test-logs\*.txt
+#         dist\SHA256SUMS.txt, dist\test-logs\*.txt (UTF-8)
+#
+# Native tools are run through Start-Process with file redirection: under Windows PowerShell 5.1,
+# a native program writing to stderr (for example ONNX Runtime's version warning in the AI tests)
+# would otherwise become a terminating error. Success is judged by exit codes only.
 param(
     [string]$Root = (Split-Path -Parent $PSScriptRoot),
     [string]$BuildDir = '',
+    [string]$ThirdPartyDir = '',
+    [string]$ToolsDir = '',
     [switch]$SkipTests,
     [switch]$SkipPluginval
 )
 $ErrorActionPreference = 'Stop'
 if (-not $BuildDir) { $BuildDir = Join-Path $Root 'build\release' }
+if (-not $ToolsDir) { $ToolsDir = Join-Path $Root 'tools' }
 
 function Find-CMake {
     $c = Get-Command cmake -ErrorAction SilentlyContinue
@@ -36,28 +44,46 @@ function Find-VcRedistDir {
 }
 
 function Find-Iscc {
-    foreach ($p in @((Join-Path $Root 'tools\innosetup\ISCC.exe'),
+    foreach ($p in @((Join-Path $ToolsDir 'innosetup\ISCC.exe'),
                      "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
                      "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
         if (Test-Path $p) { return $p }
     }
-    throw 'Inno Setup 6 (ISCC.exe) not found.'
+    throw 'Inno Setup 6 (ISCC.exe) not found. Install it or pass -ToolsDir.'
+}
+
+function Quote([string]$a) { if ($a -match '[\s"]') { '"' + ($a -replace '"', '\"') + '"' } else { $a } }
+
+<# Runs a native program, writes stdout+stderr to $LogFile (UTF-8), returns the exit code. #>
+function Invoke-Native([string]$Exe, [string[]]$Arguments, [string]$LogFile) {
+    $out = "$LogFile.stdout"; $err = "$LogFile.stderr"
+    $p = Start-Process -FilePath $Exe -ArgumentList (($Arguments | ForEach-Object { Quote $_ }) -join ' ') `
+                       -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $text = @()
+    if (Test-Path $out) { $text += Get-Content $out -Raw; Remove-Item $out }
+    if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { $text += "`n--- stderr ---`n$e" }; Remove-Item $err }
+    [IO.File]::WriteAllText($LogFile, ($text -join ''), (New-Object Text.UTF8Encoding $false))
+    return $p.ExitCode
 }
 
 $cmake = Find-CMake
 $version = (Select-String -Path (Join-Path $Root 'CMakeLists.txt') -Pattern 'project\(HumScribe VERSION ([0-9.]+)').Matches[0].Groups[1].Value
 Write-Host "HumScribe $version"
 
-# --- Build ------------------------------------------------------------------
-& $cmake -S $Root -B $BuildDir -G 'Visual Studio 17 2022' -A x64
-if ($LASTEXITCODE) { throw 'CMake configure failed' }
-& $cmake --build $BuildDir --config Release -- /m /v:m /nologo
-if ($LASTEXITCODE) { throw 'Build failed' }
-
-$art = Join-Path $BuildDir 'plugin\HumScribe_artefacts\Release'
 $dist = Join-Path $Root 'dist'
 $logs = Join-Path $dist 'test-logs'
 New-Item -ItemType Directory -Force $dist, $logs | Out-Null
+
+# --- Build ------------------------------------------------------------------
+$configureArgs = @('-S', $Root, '-B', $BuildDir, '-G', 'Visual Studio 17 2022', '-A', 'x64')
+if ($ThirdPartyDir) { $configureArgs += "-DHS_THIRD_PARTY_DIR=$ThirdPartyDir" }
+if (Invoke-Native $cmake $configureArgs (Join-Path $logs 'configure.txt')) { throw 'CMake configure failed - see dist\test-logs\configure.txt' }
+Write-Host 'Building (Release)...'
+if (Invoke-Native $cmake @('--build', $BuildDir, '--config', 'Release', '--', '/m', '/v:m', '/nologo') (Join-Path $logs 'build.txt')) {
+    throw 'Build failed - see dist\test-logs\build.txt'
+}
+
+$art = Join-Path $BuildDir 'plugin\HumScribe_artefacts\Release'
 
 # --- Tests ------------------------------------------------------------------
 if (-not $SkipTests) {
@@ -65,8 +91,10 @@ if (-not $SkipTests) {
     $suites += @(Get-ChildItem (Join-Path $BuildDir 'plugin\Release') -Filter 'HumScribeProcessorTests.exe' -ErrorAction SilentlyContinue)
     foreach ($t in $suites) {
         Write-Host "Running $($t.Name)"
-        & $t.FullName *> (Join-Path $logs "$($t.BaseName).txt")
-        if ($LASTEXITCODE) { throw "$($t.Name) failed - see dist\test-logs\$($t.BaseName).txt" }
+        $log = Join-Path $logs "$($t.BaseName).txt"
+        $code = Invoke-Native $t.FullName @() $log
+        Write-Host ("  " + ((Get-Content $log | Select-String 'test\(s\) run' | Select-Object -Last 1) -as [string]))
+        if ($code -ne 0) { throw "$($t.Name) failed (exit $code) - see dist\test-logs\$($t.BaseName).txt" }
     }
 }
 
@@ -90,38 +118,45 @@ foreach ($bin in @($vstBin, "$stage\Standalone")) {
     if (-not (Test-Path (Join-Path $bin 'onnxruntime.dll'))) { throw "onnxruntime.dll missing in $bin" }
 }
 
-# Documentation: markdown files are shipped as-is; the user manual also as HTML for double-click.
-foreach ($f in 'User-Manual.md', 'Installation-Guide.md', 'Release-Notes.md') {
+foreach ($f in 'User-Manual.html', 'Installation-Guide.md', 'Release-Notes.md') {
     $src = Join-Path $Root "docs\$f"
-    if (Test-Path $src) { Copy-Item $src "$stage\Docs\" }
+    if (-not (Test-Path $src)) { throw "Missing documentation file docs\$f" }
+    Copy-Item $src "$stage\Docs\"
 }
-$manualHtml = Join-Path $Root 'docs\User-Manual.html'
-if (Test-Path $manualHtml) { Copy-Item $manualHtml "$stage\Docs\" }
 Copy-Item (Join-Path $Root 'installer\LICENSE-NOTICE.txt') "$stage\Docs\"
 Copy-Item (Join-Path $Root 'installer\THIRD-PARTY-NOTICES.txt') "$stage\Docs\"
 
 # --- pluginval on the staged bundle (exactly what ships) ----------------------
 if (-not $SkipPluginval) {
-    $pv = Join-Path $Root 'tools\pluginval\pluginval.exe'
-    if (Test-Path $pv) {
-        Write-Host 'Running pluginval (strictness 10)'
-        & $pv --strictness-level 10 --validate-in-process --timeout-ms 600000 --output-dir $logs "$stage\VST3\HumScribe.vst3" *> (Join-Path $logs 'pluginval.txt')
-        if ($LASTEXITCODE) { throw 'pluginval failed - see dist\test-logs\pluginval.txt' }
-    } else { Write-Warning 'pluginval not found; skipped' }
+    $pv = Join-Path $ToolsDir 'pluginval\pluginval.exe'
+    if (-not (Test-Path $pv)) { throw "pluginval not found at $pv (run scripts\fetch-deps.ps1, pass -ToolsDir, or use -SkipPluginval)" }
+    Write-Host 'Running pluginval (strictness 10)'
+    $code = Invoke-Native $pv @('--strictness-level', '10', '--timeout-ms', '600000', '--output-dir', $logs, '--validate', "$stage\VST3\HumScribe.vst3") (Join-Path $logs 'pluginval.txt')
+    if ($code -ne 0) { throw 'pluginval failed - see dist\test-logs\pluginval.txt' }
 }
 
 # --- Installer + zip + checksums -------------------------------------------
 $iscc = Find-Iscc
-& $iscc "/DAppVersion=$version" "/DStageDir=$stage" "/DOutputDir=$dist" (Join-Path $Root 'installer\HumScribe.iss')
-if ($LASTEXITCODE) { throw 'Inno Setup failed' }
+Write-Host 'Building installer'
+if (Invoke-Native $iscc @("/DAppVersion=$version", "/DStageDir=$stage", "/DOutputDir=$dist", (Join-Path $Root 'installer\HumScribe.iss')) (Join-Path $logs 'installer.txt')) {
+    throw 'Inno Setup failed - see dist\test-logs\installer.txt'
+}
 
+# Zip with forward-slash entry names (Compress-Archive in PowerShell 5.1 writes backslashes).
 $zip = Join-Path $dist "HumScribe-$version-Windows-x64.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
-Compress-Archive -Path "$stage\*" -DestinationPath $zip
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    $prefix = (Resolve-Path $stage).Path.TrimEnd('\') + '\'
+    foreach ($file in Get-ChildItem $stage -Recurse -File) {
+        $entry = $file.FullName.Substring($prefix.Length).Replace('\', '/')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal)
+    }
+} finally { $archive.Dispose() }
 
-$sums = Get-ChildItem $dist -File | Where-Object { $_.Extension -in '.exe', '.zip' } | ForEach-Object {
-    '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
-}
-$sums | Set-Content -Encoding ascii (Join-Path $dist 'SHA256SUMS.txt')
+$targets = @((Get-Item (Join-Path $dist "HumScribe-$version-Windows-x64-Setup.exe")), (Get-Item $zip))
+$sums = $targets | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+[IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), [string[]]$sums, (New-Object Text.UTF8Encoding $false))
 $sums
 Write-Host "Done: $dist"

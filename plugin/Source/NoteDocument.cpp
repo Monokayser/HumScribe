@@ -69,7 +69,7 @@ void NoteDocument::setNotes (std::vector<hs::Note> notes, hs::Mode kind, const j
     pushUndo (actionName);
     current.notes = std::move (notes);
     current.kind = kind;
-    sendChangeMessage();
+    notifyChanged();
 }
 
 void NoteDocument::beginGesture()
@@ -85,7 +85,7 @@ void NoteDocument::setNotesLive (std::vector<hs::Note> notes)
 
     sanitise (notes);
     current.notes = std::move (notes);
-    sendChangeMessage();
+    notifyChanged();
 }
 
 void NoteDocument::endGesture (const juce::String& actionName)
@@ -103,7 +103,7 @@ void NoteDocument::endGesture (const juce::String& actionName)
         undoStack.erase (undoStack.begin());
     redoStack.clear();
     gestureStart = {};
-    sendChangeMessage();
+    notifyChanged();
 }
 
 bool NoteDocument::undo()
@@ -118,7 +118,7 @@ bool NoteDocument::undo()
     undoStack.pop_back();
     redoStack.push_back ({ std::move (current), entry.name });
     current = std::move (entry.snapshot);
-    sendChangeMessage();
+    notifyChanged();
     return true;
 }
 
@@ -134,7 +134,7 @@ bool NoteDocument::redo()
     redoStack.pop_back();
     undoStack.push_back ({ std::move (current), entry.name });
     current = std::move (entry.snapshot);
-    sendChangeMessage();
+    notifyChanged();
     return true;
 }
 
@@ -146,7 +146,7 @@ void NoteDocument::clear()
     undoStack.clear();
     redoStack.clear();
     if (changed)
-        sendChangeMessage();
+        notifyChanged();
 }
 
 juce::ValueTree NoteDocument::toValueTree() const
@@ -198,7 +198,7 @@ void NoteDocument::fromValueTree (const juce::ValueTree& tree)
     current = std::move (loaded);
     undoStack.clear();
     redoStack.clear();
-    sendChangeMessage();
+    notifyChanged();
 }
 
 } // namespace humscribe

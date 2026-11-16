@@ -13,7 +13,7 @@ namespace
     constexpr double kKaiserBeta = 8.6;    // about -85 dB stop band
     constexpr double kPi = 3.14159265358979323846;
     constexpr int64_t kMaxPhases = 8192;   // largest reduced output step handled by the polyphase path
-    constexpr size_t kPollEvery = 16384;   // outputs between cancellation checks (~1-5 ms of work)
+    constexpr size_t kPollEvery = 8192;    // outputs between cancellation checks (~1-3 ms of work)
 
     double besselI0 (double x)
     {

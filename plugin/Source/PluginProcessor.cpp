@@ -873,10 +873,11 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
 
-        // RF64 (64-bit WAV): JUCE's reader can report no audio for some writers' headers, so fall
-        // back to HumScribe's own WAV reader, which understands the ds64 chunk.
-        if ((reader == nullptr || reader->lengthInSamples <= 0) && isRf64File (file))
-            return loadRf64 (file, name, fail);
+        // WAV files JUCE reports as empty: RF64 (64-bit) headers from some writers, and truncated
+        // files whose data chunk claims more audio than is present. HumScribe's own WAV reader
+        // understands ds64 and keeps whatever audio the file really holds.
+        if ((reader == nullptr || reader->lengthInSamples <= 0) && isRiffOrRf64File (file))
+            return loadWavFallback (file, name, fail);
 
         if (reader == nullptr)
             return fail ("\"" + name + "\" could not be opened. It may be damaged or in a format HumScribe cannot read. "
@@ -1005,20 +1006,21 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         return juce::Result::ok();
     }
 
-    static bool isRf64File (const juce::File& file)
+    static bool isRiffOrRf64File (const juce::File& file)
     {
         juce::FileInputStream in (file);
         char magic[4] = {};
-        return in.openedOk() && in.read (magic, 4) == 4 && std::memcmp (magic, "RF64", 4) == 0;
+        return in.openedOk() && in.read (magic, 4) == 4
+            && (std::memcmp (magic, "RF64", 4) == 0 || std::memcmp (magic, "RIFF", 4) == 0);
     }
 
     template <typename FailFn>
-    juce::Result loadRf64 (const juce::File& file, const juce::String& name, FailFn& fail)
+    juce::Result loadWavFallback (const juce::File& file, const juce::String& name, FailFn& fail)
     {
-        // Under the 10-minute import limit an RF64 file is at most a few hundred MB.
+        // Ten minutes of even 8-channel 192 kHz float audio is under 2 GB.
         if (file.getSize() > ((juce::int64) 1 << 31))
-            return fail ("\"" + name + "\" is too large to import. Files up to "
-                         + formatDuration (kMaxImportSeconds) + " can be imported.");
+            return fail ("\"" + name + "\" is too large to import (over 2 GB). Export a shorter or "
+                         "lower-resolution copy and try again.");
 
         juce::MemoryBlock data;
         if (! file.loadFileAsData (data))
@@ -1033,10 +1035,13 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         if ((double) wav.mono.size() / wav.sampleRate > kMaxImportSeconds)
             return fail ("\"" + name + "\" is longer than " + formatDuration (kMaxImportSeconds) + ". Trim it and try again.");
 
+        if (wav.truncated && (double) wav.mono.size() < 0.3 * wav.sampleRate)
+            return fail ("\"" + name + "\" is damaged: it ends before any usable audio.");
+
         engine::AudioClip loaded;
         loaded.sampleRate = wav.sampleRate;
         loaded.samples = std::move (wav.mono);
-        return finishLoad (std::move (loaded), name, false);
+        return finishLoad (std::move (loaded), name, wav.truncated);
     }
 
     //==========================================================================

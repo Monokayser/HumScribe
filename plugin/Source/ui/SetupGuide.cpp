@@ -78,7 +78,7 @@ void SetupGuide::updateLive()
         setStep (1, Status::Ok, "AI engine", "Ready. Instrument and Audio Import modes use it for chords and melodies.");
     else
         setStep (1, Status::Warning, "AI engine",
-                 "Not available" + (ai.detail.isNotEmpty() ? " (" + ai.detail.trimCharactersAtEnd (".") + ")" : juce::String())
+                 "Not available" + (ai.detail.isNotEmpty() ? ": " + ai.detail.trimCharactersAtEnd (".") : juce::String())
                      + ". Voice & Humming and Drums still work. Reinstalling HumScribe usually fixes this.");
 
     // 3. Audio input

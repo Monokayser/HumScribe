@@ -44,5 +44,9 @@ int main (int argc, char** argv)
     }
 
     std::printf ("\n%d test(s) run, %d failed\n", run, failed);
+    std::fflush (stdout);
+
+    if (auto& finish = hs_test::onFinished())
+        finish();
     return failed;
 }
