@@ -381,6 +381,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     // Metering
     std::atomic<float> inputLevel { 0.0f };
     std::atomic<bool> clipFlag { false }, sawSignal { false };
+    std::atomic<juce::uint32> lastProcessMs { 0 };   // when the host last called processBlock
+    std::atomic<juce::uint32> recordStartMs { 0 };
 
     // Host
     std::atomic<double> hostSampleRate { 44100.0 }, hostBpm { 0.0 };
@@ -787,6 +789,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         sawSignal.store (false);
         clipFlag.store (false);
         capturedSamples.store (0);
+        recordStartMs.store (juce::Time::getMillisecondCounter());
         maxCaptureSamples.store ((juce::int64) std::ceil (testhooks::getMaxRecordSeconds (kMaxRecordSeconds) * rate));
         audioRate.store (rate);
         audioLength.store (0.0);
@@ -825,9 +828,17 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             setState (SessionState::Empty);
             audioLength.store (0.0);
             sourceName = {};
-            setStatus (heardSomething ? "That take was too short. Hold Record for at least a second, then press Stop."
-                                      : "Nothing was recorded. Check that sound reaches HumScribe, then record again.",
-                       true);
+            juce::String why;
+            if (finished.samples.empty() && ! owner.isStandalone())
+                why = "No audio reached HumScribe: your DAW was not playing. Many DAWs only send audio to plugins "
+                      "while they play. Press Record here, then press Play in your DAW, and press Stop when you're done.";
+            else if (finished.samples.empty())
+                why = "No audio arrived from the sound card. Choose your microphone with the ? button (setup guide), then record again.";
+            else if (heardSomething)
+                why = "That take was too short. Hold Record for at least a second, then press Stop.";
+            else
+                why = "Only silence arrived. Check that the microphone (or the track's input) is connected and not muted, then record again.";
+            setStatus (why, true);
             broadcast();
             return;
         }
@@ -1326,6 +1337,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     void process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept
     {
         juce::ScopedNoDenormals noDenormals;
+        lastProcessMs.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
         midi.clear();
 
         const int numSamples = buffer.getNumSamples();
@@ -1668,6 +1680,16 @@ bool HumScribeProcessor::isRecording() const { return impl->getState() == Sessio
 float HumScribeProcessor::getInputLevel() const { return impl->inputLevel.load(); }
 bool HumScribeProcessor::consumeInputClipFlag() { return impl->clipFlag.exchange (false); }
 bool HumScribeProcessor::hasInputSignal() const { return impl->sawSignal.load(); }
+
+bool HumScribeProcessor::isWaitingForHostAudio() const
+{
+    if (isStandalone() || ! impl->capturing.load())
+        return false;
+    const auto now = juce::Time::getMillisecondCounter();
+    const auto sinceStart = now - impl->recordStartMs.load();
+    const auto sinceBlock = now - impl->lastProcessMs.load (std::memory_order_relaxed);
+    return sinceStart > 700 && sinceBlock > 500;
+}
 
 //==============================================================================
 bool HumScribeProcessor::hasAudio() const { return impl->clip != nullptr && ! impl->clip->samples.empty(); }

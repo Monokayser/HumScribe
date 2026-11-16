@@ -91,6 +91,9 @@ public:
     bool consumeInputClipFlag();
     /** True once some non-silent input has been seen since the last startRecording()/reset. */
     bool hasInputSignal() const;
+    /** True while recording in a DAW that is not sending audio to the plugin at all (many DAWs,
+        SoundCraft among them, only process plugins while their transport plays). Any thread. */
+    bool isWaitingForHostAudio() const;
 
     //==========================================================================
     // Audio clip (recorded or imported), mono, at getAudioSampleRate()

@@ -26,6 +26,7 @@ public:
     virtual float getInputLevel() const                 { return processor.getInputLevel(); }
     virtual bool consumeInputClipFlag()                 { return processor.consumeInputClipFlag(); }
     virtual bool hasInputSignal() const                 { return processor.hasInputSignal(); }
+    virtual bool isWaitingForHostAudio() const          { return processor.isWaitingForHostAudio(); }
     virtual bool hasAudio() const                       { return processor.hasAudio(); }
     virtual double getAudioLengthSeconds() const        { return processor.getAudioLengthSeconds(); }
     virtual juce::String getAudioSourceName() const     { return processor.getAudioSourceName(); }

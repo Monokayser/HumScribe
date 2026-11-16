@@ -634,6 +634,16 @@ HumScribeEditor::Status HumScribeEditor::computeStatus() const
             break;
     }
 
+    // Recording in a DAW that is not processing plugins (transport stopped): say exactly what to do.
+    if (state == SessionState::Recording && source.isWaitingForHostAudio())
+    {
+        s.kind = StatusKind::Warning;
+        s.text = "Waiting for audio from your DAW.";
+        s.hint = "Press Play in your DAW now: it only sends audio to HumScribe while it plays. "
+                 "For a live microphone, arm the track or turn on its input monitoring.";
+        return s;
+    }
+
     // While recording, warn early when nothing is arriving.
     if (state == SessionState::Recording && ! source.hasInputSignal()
         && source.getAudioLengthSeconds() >= 2.0)

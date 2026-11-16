@@ -43,7 +43,7 @@ any host below.
 | Mixcraft 9, 10, Waveform (Tracktion) 11+, Acid Pro 10+, Samplitude/Sequoia, MAGIX Music Maker | VST3 | Audio effect; export or drag a MIDI file |
 | Audacity 3.2+ | VST3 | Real-time effect; use **Export MIDI** (Audacity has no MIDI tracks) |
 | Ardour, Harrison Mixbus, Carla, Qtractor | LV2 (or VST3) | Audio track plugin |
-| **SoundCraft** (Rust DAW, pre-alpha) | VST3 | Insert on an audio track that has audio on it; Export MIDI, then *Standard MIDI File import* in SoundCraft (see below) |
+| **SoundCraft** 0.20 (Rust DAW, pre-alpha) | VST3 | **Tested.** Press Record in HumScribe, then Play in SoundCraft; Export MIDI, then *Standard MIDI File import* (see below) |
 | Logic Pro, GarageBand | AU (macOS) | **Not built** (macOS build not made yet) |
 | Pro Tools | AAX | **Not supported** (needs an Avid developer agreement and PACE signing) |
 
@@ -56,15 +56,28 @@ x64/arm64/x86, and has **Standard MIDI File import and export**. It is marked **
 an audio interface and recording MIDI from a controller are listed as missing, and the README does not
 say which folders it scans for plugins.
 
-**Expected to work:** the HumScribe **VST3** in `C:\Program Files\Common Files\VST3` (the standard
-folder). **Not tested:** SoundCraft is not installed on the build machine.
+**Tested on 2026-11-17 with SoundCraft 0.20.1 (Windows x64):**
+* SoundCraft finds the HumScribe VST3 in both the standard and the per-user VST3 folders.
+* Insert, render (bounce) and reopening a saved session all work. Audio passes through bit-identically.
+* SoundCraft's parameter panel shows all HumScribe parameters correctly, and **Open Plugin Editor** shows
+  the full HumScribe window.
+* Full workflow inside SoundCraft: Record, Play, Stop, Analyze found the 4 test notes exactly.
 
-Recommended workflow while SoundCraft is pre-alpha:
-1. Put the audio on a SoundCraft audio track (record it, or import a WAV/MP3).
-2. Insert **HumScribe** on that track; press HumScribe's **Record**, play the track, press **Stop**.
-   (Or skip steps 1–2: drag the audio file straight into the HumScribe window, which uses Audio Import.)
-3. **Analyze**, fix notes, then click **Export MIDI** and save the `.mid` file.
-4. In SoundCraft use **Standard MIDI File import** to bring the notes onto a MIDI/instrument track.
+**Important:** SoundCraft only sends audio to plugins **while its transport plays**. Press **Record in
+HumScribe first, then Play in SoundCraft**. HumScribe now says "Waiting for audio from your DAW" when
+SoundCraft is stopped.
+
+Workflow:
+1. Put the audio on a SoundCraft track: record it, or import a WAV or MP3. For live humming, arm the
+   track or turn on input monitoring. SoundCraft is pre-alpha and does not yet let you choose an audio
+   interface, so live input depends on its default device.
+2. Insert **HumScribe** on the track and open its editor (**Open Plugin Editor**).
+3. Press **Record** in HumScribe, press **Play** in SoundCraft, stop SoundCraft, then press **Stop** in
+   HumScribe. You can skip steps 1–3 by dragging an audio file into the HumScribe window instead.
+4. **Analyze**, fix notes, click **Export MIDI**, then use SoundCraft's *Standard MIDI File import*.
+
+For live humming without any DAW limits, the HumScribe standalone app (Start menu) records straight from
+your microphone. Its MIDI file imports into SoundCraft the same way.
 
 If SoundCraft does not list HumScribe, check its plugin settings for a VST3 folder and point it at
 `C:\Program Files\Common Files\VST3`. The HumScribe standalone app plus MIDI export always works,
