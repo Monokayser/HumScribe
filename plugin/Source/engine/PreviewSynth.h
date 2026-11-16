@@ -1,10 +1,15 @@
-// Small built-in synth for previewing notes: a soft, neutral additive tone for pitched notes
-// and simple synthesized drums for General MIDI percussion notes.
-// Fixed voice count, no allocation after construction; audio thread only (prepare() excepted).
+// Small built-in synth for previewing notes. Pitched notes use one of the preview instruments
+// (humscribe::Instrument: sampled acoustic piano, the original soft additive piano, guitar, violin,
+// flute, harmonium); General MIDI percussion notes use simple synthesized drums.
+// Fixed voice count; memory is only allocated in prepare(). Audio thread only (prepare() excepted).
 #pragma once
+
+#include "instruments/InstrumentVoices.h"
 
 #include <array>
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace humscribe::engine
 {
@@ -58,6 +63,15 @@ private:
         float toneEnv = 0.0f, toneCoef = 0.0f, toneAmt = 0.0f;
         float noiseEnv = 0.0f, noiseCoef = 0.0f, noiseAmt = 0.0f;
         float hpCoef = 0.0f, lpState = 0.0f;
+
+        // instruments other than the soft piano (stage 2 also marks them as released)
+        int instrument = 1;          // humscribe::Instrument
+        instruments::Noise noise;
+        instruments::SampledPianoVoice piano;
+        instruments::GuitarVoice guitar;
+        instruments::ViolinVoice violin;
+        instruments::FluteVoice flute;
+        instruments::HarmoniumVoice harmonium;
     };
 
     static DrumType drumTypeFor (int pitch) noexcept;
@@ -67,12 +81,24 @@ private:
     void startDrum (Voice& v, int pitch) noexcept;
     void renderPitched (Voice& v, float* out, int numSamples) noexcept;
     void renderDrum (Voice& v, float* out, int numSamples) noexcept;
+    void startInstrument (Voice& v, float velocity) noexcept;
+    void releaseVoice (Voice& v) noexcept;
+    void renderInstrument (Voice& v, float* out, int numSamples) noexcept;
+    bool renderInstrumentSpan (Voice& v, float* out, int numSamples) noexcept;
+    float voiceLevel (const Voice& v) const noexcept;
 
     std::array<Voice, kNumVoices> voices {};
     double sampleRate = 44100.0;
     float attackStep = 0.0f, decayCoef = 0.0f, releaseCoef = 0.0f;
     uint32_t noiseState = 0x12345678u;
     uint64_t ageCounter = 0;
+
+    int currentInstrument = 0;                                // humscribe::Instrument::AcousticPiano
+    bool prepared = false;
+    instruments::InstrumentSetup setup;
+    std::shared_ptr<instruments::PianoSampleBank> pianoBank;  // shared, decoded in the background
+    std::vector<float> stringMemory;                          // guitar delay lines: 2 per voice
+    int stringMemoryPerString = 0;
 };
 
 } // namespace humscribe::engine
