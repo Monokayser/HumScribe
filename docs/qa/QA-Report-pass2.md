@@ -10,7 +10,40 @@
 
 ## 1. Verdict
 
-**SECTION PENDING (installer, performance)**
+**Release with known limitations, conditional on three things first: fix QA-101 (a small bounds or selection fix),
+fix QA-010 (move one line in the `.iss` file), and have a human run a smoke test in FL Studio.** QA could not run
+any DAW, and FL Studio is the priority host. Until those three are done, the verdict is "not ready".
+
+* **The pass-1 blockers are fixed and verified by QA's own tests:**
+  * Real-kit drum classification (QA-001): hi-hat recall 4.8 % → 95.6 %, kit-class F1 0.35 → 0.89.
+  * Instrument cancellation (QA-002): 4.6–14.2 s → ≤ 49 ms; closing mid-analysis 2.8 s → 31 ms.
+  * MP3 timing, drum Sensitivity, stuck notes, hostile times and the manual shortcut are also fixed.
+* **Singing accuracy improved** from F1 0.56 to 0.69, with a small tuning/validation gap. Piano is unchanged
+  at 0.72.
+* **Packaging and install:**
+  * The release builds and pluginval passes at strictness 10, on the staged and on the installed bundle.
+  * The checksums verify.
+  * The per-user silent install and uninstall work, and the installed Standalone starts and exits cleanly.
+  * The editor is complete: every visible control is bound, there is no placeholder text, and the layout holds
+    from minimum to maximum size.
+* **Open issues (no Critical or High):**
+
+  | ID | Sev. | Issue |
+  |---|---|---|
+  | QA-101 | Medium | Piano-roll selection can point past the notes after a re-detect, so an edit in that window could index out of bounds and crash the host. |
+  | QA-102 | Medium | The release script, run as documented, always aborts at the test step on Windows 11 (PowerShell stderr handling). |
+  | QA-010 | Low | Not fixed: a registry key is left after uninstall (ordering bug). |
+  | QA-007 | Low | Partially fixed: a truncated WAV is still rejected. |
+  | QA-011 | Low | Defaults still disagree. |
+  | QA-103 | Low | Test-harness exit crash. |
+  | QA-104 | Low | 2 build warnings. |
+  | QA-105 | Low | The unmute overrides JUCE's mute checkbox; the change itself is judged correct. |
+* **Over-fitting:**
+  * The drum model's own validation used the same physical kit as its training data.
+  * Leave-one-kit-out retraining shows the detectors still work on an unseen kit, but snare precision drops to
+    0.60–0.64.
+  * QA's own synthetic kit shows quiet hi-hats lost under a −45 dB noise floor.
+  * Real-kit accuracy on a user's kit will be lower than the 0.89 measured here.
 
 ## 2. Environment
 
@@ -224,8 +257,8 @@ plus `4318962`.
   * Preparation: `build\release` was pre-configured with `HS_THIRD_PARTY_DIR`, and `tools\pluginval` and
     `tools\innosetup` were linked (git-ignored junctions) to the main checkout's copies.
 * **Release-build suites, run by QA without the script's PowerShell wrapper**
-  (`results2/release/*.txt`): core 10/10, dsp 23/23, ai 30/30, HumScribeProcessorTests: see
-  section 11/appendix (same 2 QA failures as the dev build).
+  (`results2/release/*.txt`): core 10/10, dsp 23/23, ai 30/30, HumScribeProcessorTests 45 run / 43 pass. The 2
+  failures are the QA-101 and QA-007 regression tests, the same as in the dev build; all 30 authors' tests pass.
 * **Checksums.** `dist\SHA256SUMS.txt` verified independently with `sha256sum -c` (after stripping CRLF): both
   **OK**.
 
@@ -266,10 +299,55 @@ plus `4318962`.
 * processBlock per 512 samples at 48 kHz (authors' metric test, re-run): idle 6.4 µs mean / 144 µs max; recording
   4.8 µs / 15 µs; playing 16 notes plus the clip 251 µs / 1013 µs. Budget 10.7 ms.
 * Cancellation and destroy latency: section 4 (QA-002/009).
+  Release build: 5.6 / 47 µs, 6.1 / 41 µs, 200 / 598 µs.
 * Repeated analysis (pass-1 test, 40 cycles × 3 modes on 30 s): private bytes 56.4 MB after 5 cycles, 45.4 MB after
-  40 cycles: no growth.
-* 5-minute workflow: SECTION PENDING
+  40 cycles (release build: 54.1 → 43.3 MB). No growth.
+* **5-minute workflow through the real processor** (`qa_perf_5min_workflow_all_modes`, release build,
+  `results2/release/processor_tests.txt`). Input: a 300 s, 48 kHz stereo 24-bit WAV (hummed melody over a drum loop).
+  Steps: import, then analyse, then 20 Sensitivity moves with re-detect, then export.
+
+  | Mode | Import | Analyse (CPU) | Per knob move | Export | Notes |
+  |---|---|---|---|---|---|
+  | Voice | 0.19 s | 5.2 s (5.2 s) | 43 ms | 0.8 ms | 600 |
+  | Drums | 0.18 s | 6.8 s (6.8 s) | 71 ms | 0.8 ms | 846 |
+  | Instrument | 0.18 s | 7.3 s (15.3 s, multi-threaded ONNX Runtime) | **148 ms** | 0.7 ms | 600 |
+
+  * This ran while the install, pluginval and Standalone checks were using the machine, so the times are upper
+    bounds.
+  * The re-detect cost includes building the note list, the document update and the change messages, not only the
+    engine decode.
+  * 148 ms per Instrument knob step on a 5-minute clip means the knob visibly lags (pass 1 measured 90–101 ms for
+    the decode alone on 600 s).
+  * Process private bytes rose by 94 MB while working on the 5-minute clip, from a baseline of 171 MB left by
+    earlier tests. The peak working set of the test process was 455 MB, set by earlier 600 s tests.
+  * **30 further analyse and re-detect cycles on the 5-minute clip: +1.7 MB.** No leak seen.
+* Leak detection is private-bytes based only. JUCE's leak detector is inactive in Release, and no Debug build of
+  the plugin tests was run. The snapshot tool's Debug assertion and leak capture exists but was not run by QA.
 
 ## 12. Not tested
 
-SECTION PENDING
+* **FL Studio and every other DAW.** None is installed. Not tested:
+  * plugin scan of the per-user VST3 folder;
+  * FL's "smart disable";
+  * MIDI-out routing;
+  * drag and drop of the MIDI file into FL;
+  * host bypass and automation, including the QA-101 race in a real host;
+  * Space and Delete key handling inside a host window;
+  * loading `onnxruntime.dll` next to a host's VC runtime.
+
+  This machine has `C:\Windows\System32\onnxruntime.dll` 1.17.1 (shipped with Windows 11). The plugin loads its
+  own copy by absolute path, and the authors' AI tests cover the wrong-version case, but behaviour inside a host
+  process that already loaded the system copy was not tested.
+* **A real mouse, keyboard, display and DPI.** All UI interaction was synthetic (component-level events) or code
+  reading. File choosers were not opened.
+* **Real-time recording through an audio interface** in the Standalone or a host. The unmute fix was verified only
+  through the settings file, not by recording a microphone.
+* **Accuracy on an acoustic drum kit other than IDMT RealDrum01, on beatboxing (the manual names it), on real
+  humming or whistling** (CSD is choir singing), and on noisy home recordings. Drum hats under hiss are weak on
+  synthetic audio (section 7b).
+* **The Steinberg VST3 validator** (pluginval skips it without a validator path).
+* **All-users (admin) install, upgrade over an older version, a custom VST3 folder, and the interactive installer
+  pages.**
+* **Debug-build leak and assertion runs; hours-long host sessions.**
+* **Licensing.** JUCE is dual-licensed (AGPLv3 or commercial). A closed-source commercial release needs a
+  commercial JUCE licence. That is not a QA check, but it is noted for the release decision.
