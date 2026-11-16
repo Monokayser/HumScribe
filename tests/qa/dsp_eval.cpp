@@ -257,7 +257,7 @@ std::vector<VoiceFile> loadVoice()
 
 struct VoiceErrors
 {
-    int fnMerged = 0, fnPitch = 0, fnOther = 0;     // missed references
+    int fnMerged = 0, fnMergedSame = 0, fnPitch = 0, fnOther = 0;     // missed references
     int fpTiming = 0, fpFragment = 0, fpSemitone = 0, fpOctave = 0, fpOther = 0;
 };
 
@@ -281,14 +281,14 @@ void classifyVoiceErrors (const std::vector<RefNote>& ref, const std::vector<hs:
     for (size_t i = 0; i < ref.size(); ++i)
     {
         if (refHit[i]) continue;
-        bool nearOnset = false, covered = false;
+        bool nearOnset = false, covered = false, coveredSame = false;
         for (const auto& n : est)
         {
             if (std::abs (n.start - ref[i].start) <= 0.05) nearOnset = true;
-            if (n.start < ref[i].start - 0.05 && n.end > ref[i].start + 0.05) covered = true;
+            if (n.start < ref[i].start - 0.05 && n.end > ref[i].start + 0.05) { covered = true; coveredSame = coveredSame || n.pitch == ref[i].pitch; }
         }
         if (nearOnset) ++e.fnPitch;
-        else if (covered) ++e.fnMerged;
+        else if (covered) { ++e.fnMerged; e.fnMergedSame += coveredSame; }
         else ++e.fnOther;
     }
     for (size_t j = 0; j < est.size(); ++j)
@@ -338,7 +338,7 @@ VoiceRow scoreVoice (const std::vector<VoiceFile>& files, bool tune, const hs::V
         row.octave += local.fpOctave;
         if (errors != nullptr)
         {
-            errors->fnMerged += local.fnMerged; errors->fnPitch += local.fnPitch; errors->fnOther += local.fnOther;
+            errors->fnMerged += local.fnMerged; errors->fnMergedSame += local.fnMergedSame; errors->fnPitch += local.fnPitch; errors->fnOther += local.fnOther;
             errors->fpTiming += local.fpTiming; errors->fpFragment += local.fpFragment; errors->fpSemitone += local.fpSemitone;
             errors->fpOctave += local.fpOctave; errors->fpOther += local.fpOther;
         }
@@ -370,8 +370,8 @@ HS_TEST (dsp_real_voice_split)
         const auto row = scoreVoice (files, tune, {}, &e, true);
         std::printf ("      mean F1 %.3f  F1@100 %.3f  F1+-1 %.3f  P %.3f  R %.3f  octaveFP %d\n", row.f1, row.f100, row.fp1, row.p, row.r,
                      row.octave);
-        std::printf ("      missed: merged %d, wrong pitch %d, no onset %d | false: timing %d, fragment %d, +-1 st %d, octave %d, other %d\n",
-                     e.fnMerged, e.fnPitch, e.fnOther, e.fpTiming, e.fpFragment, e.fpSemitone, e.fpOctave, e.fpOther);
+        std::printf ("      missed: merged %d (same pitch %d), wrong pitch %d, no onset %d | false: timing %d, fragment %d, +-1 st %d, octave %d, other %d\n",
+                     e.fnMerged, e.fnMergedSame, e.fnPitch, e.fnOther, e.fpTiming, e.fpFragment, e.fpSemitone, e.fpOctave, e.fpOther);
         const std::string base = std::string ("dsp_voice_") + (tune ? "tune" : "val");
         HS_METRIC ((base + "_f1").c_str(), row.f1);
         HS_METRIC ((base + "_f1_100ms").c_str(), row.f100);

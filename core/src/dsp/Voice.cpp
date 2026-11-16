@@ -3,18 +3,18 @@
 // analyzeVoice: resample to 22.05 kHz, high-pass, pYIN pitch track, RMS level and a
 // spectral-flux onset strength, all on one ~11.6 ms frame grid.
 //
-// decodeVoice: voicing gate (sensitivity) -> global tuning offset (circular mean of the
-// fractional pitch) -> per voiced region, a minimum-cost integer-note path whose switch
-// penalty grows with `smoothing` (vibrato and scoops never pay for two switches, real
-// steps do) -> re-articulation splits on level dips / onsets -> note pitch from the median
-// of the stable part -> gap merging and short-fragment absorption.
+// decodeVoice: voicing gate (sensitivity; pYIN probability or a steady pitch track) ->
+// global tuning offset (circular mean of the fractional pitch) -> per voiced region, a
+// minimum-cost integer-note path whose switch penalty grows with `smoothing` (vibrato and
+// scoops never pay for two switches, real steps do) -> re-articulation splits on clear level
+// dips / onsets -> note pitch from the median of the stable part -> gap merging,
+// short-fragment absorption, scoop / sag absorption and intonation-drift rejoining.
 #include "hs/Voice.h"
 
 #include "DspCommon.h"
 #include "Pyin.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <limits>
 
 namespace hs
@@ -127,13 +127,6 @@ namespace
     };
 
     float medianOf (std::vector<float> v) { return dsp::quantile (std::move (v), 0.5f); }
-
-    // DEV ONLY (removed before hand-over): parameter sweeps without rebuilding.
-    float devParam (const char* name, float fallback)
-    {
-        const char* v = std::getenv (name);
-        return v != nullptr ? (float) std::atof (v) : fallback;
-    }
 }
 
 //==============================================================================
@@ -269,10 +262,13 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     for (size_t f = 0; f < n; ++f)
         q[f] = pitchAt (f) > 0.0f ? (float) (pitchAt (f) - tuning) : 0.0f;
 
-    const float dipThreshold = devParam ("HS_DEV_DIP", 12.0f) - 6.0f * sens;  // dB
-    const float onsetDipMin = devParam ("HS_DEV_ODIP", 6.0f), onsetMin = devParam ("HS_DEV_ONSET", 0.6f);
+    // Re-articulation of one pitch needs a clear level dip: real singing (vibrato, vowel
+    // colour, choir room) moves the level by several dB inside one note. Measured on CSD
+    // (tuning split): 12 dB at sensitivity 0 (9 dB at the default), or 6 dB with an onset.
+    const float dipThreshold = 12.0f - 6.0f * sens;  // dB
+    const float onsetDipMin = 6.0f, onsetMin = 0.6f;
     const int dipWindow = std::max (2, (int) std::lround (0.12 * fr));
-    const double switchPenalty = devParam ("HS_DEV_SWITCH", 1.0f) * (0.014 + 0.035 * smooth) * fr;  // in "semitone-frames"
+    const double switchPenalty = (0.014 + 0.035 * smooth) * fr;  // in "semitone-frames"
 
     auto boundaryDip = [&] (int endPrev, int startNext)
     {
@@ -461,7 +457,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
         const double gap = (segs[i].s - segs[i - 1].e - 1) * hop;
         const bool samePitch = segs[i].pitch == segs[i - 1].pitch;
         const bool separate = settings.splitRepeated && segs[i].articulated;
-        if (samePitch && gap <= std::max (mergeGapSec, (double) devParam ("HS_DEV_GAPJOIN", 0.0f)) && ! separate)
+        if (samePitch && gap <= mergeGapSec && ! separate)
             mergeInto (segs, i - 1, i);
         else
             ++i;
@@ -519,7 +515,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     // semitone or two away, whose pitch is gliding rather than resting on its own semitone,
     // belongs to the longer note.
     {
-        const int maxGlide = (int) std::lround ((devParam ("HS_DEV_GLIDE", 0.12f) + 0.16 * smooth) * fr);
+        const int maxGlide = (int) std::lround ((0.12 + 0.16 * smooth) * fr);
         auto isPlateau = [&] (const Seg& sg)
         {
             const int len = sg.e - sg.s + 1;
@@ -551,6 +547,39 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
                     mergeInto (segs, i - 1, i);
                 changed = intoNext || intoPrev;
             }
+        }
+    }
+
+    // Intonation drift: a held note whose pitch wanders across a semitone boundary is cut in
+    // two by the integer path, with the two parts' median pitches well under a semitone apart.
+    // A real legato step sits on two plateaus about a semitone apart. Rejoin drift and give the
+    // note the median of all its frames.
+    {
+        const float maxDrift = 0.7f;
+        auto medianQ = [&] (int s, int e)
+        {
+            std::vector<float> v;
+            for (int g = s; g <= e; ++g)
+                if (q[(size_t) g] > 0.0f)
+                    v.push_back (q[(size_t) g]);
+            return v.empty() ? 0.0f : medianOf (std::move (v));
+        };
+        for (size_t i = 1; i < segs.size();)
+        {
+            const Seg first = segs[i - 1], second = segs[i];
+            const bool attachedPair = second.s - first.e - 1 <= touchFrames && ! second.articulated && std::abs (first.pitch - second.pitch) == 1;
+            if (attachedPair && std::abs (medianQ (first.s, first.e) - medianQ (second.s, second.e)) < maxDrift)
+            {
+                const int s = first.s, e = second.e;
+                const bool keepFirst = first.e - first.s >= second.e - second.s;
+                mergeInto (segs, keepFirst ? i - 1 : i, keepFirst ? i : i - 1);
+                auto& m = segs[i - 1];
+                m.s = s;
+                m.e = e;
+                m.pitch = (int) std::lround (medianQ (s, e));
+                continue;  // the merged note may drift into the next one too
+            }
+            ++i;
         }
     }
 
