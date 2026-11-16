@@ -1,0 +1,213 @@
+﻿HumScribe 1.0.0
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- ONNX Runtime: H:/FL STUDIO PLUGIN/third_party/onnxruntime/lib/onnxruntime.dll
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (3.5s)
+-- Generating done (2.1s)
+-- Build files have been written to: H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  Building VST3 manifest helper for HumScribe
+  -- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+  HumScribe_rc_lib.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_rc_lib.dir\Release\HumScribe_rc_lib.lib
+  -- The CXX compiler identification is MSVC 19.44.35229.0
+  -- Detecting CXX compiler ABI info
+  -- Detecting CXX compiler ABI info - done
+  -- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+  -- Detecting CXX compile features
+  -- Detecting CXX compile features - done
+  -- Configuring done (3.3s)
+  -- Generating done (0.1s)
+  -- Build files have been written to: H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release/vst3_helpers/HumScribe
+  MSBuild version 17.14.60+43b635718 for .NET Framework
+  
+    1>Checking Build System
+    Building Custom Rule H:/FL STUDIO PLUGIN/third_party/JUCE/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt
+    juce_VST3ManifestHelper.cpp
+    vst3_helper.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\vst3_helpers\HumScribe\vst3_helper.exe
+    Building Custom Rule H:/FL STUDIO PLUGIN/third_party/JUCE/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/core/CMakeLists.txt
+  Generating juce_binarydata_HumScribeData/JuceLibraryCode/BinaryData1.cpp, juce_binarydata_HumScribeData/JuceLibraryCode/HumScribeData.h
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  Engine.cpp
+  BinaryData1.cpp
+  HumScribeData.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\Release\HumScribeData.lib
+  BasicPitch.cpp
+  DynamicLibrary.cpp
+  PolyDecode.cpp
+  DrumFeatures.cpp
+  Drums.cpp
+  DspCommon.cpp
+  Pyin.cpp
+  Tempo.cpp
+  Voice.cpp
+  MidiFile.cpp
+  NoteOps.cpp
+  Resampler.cpp
+  Generating Code...
+  hs_core.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\core\Release\hs_core.lib
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  NoteDocument.cpp
+  Parameters.cpp
+  PluginEditor.cpp
+  PluginProcessor.cpp
+  AudioImport.cpp
+  ClipData.cpp
+  NotePlayer.cpp
+  PreviewSynth.cpp
+  TestHooks.cpp
+  UserSettings.cpp
+  AdvancedPanel.cpp
+  Controls.cpp
+  Icons.cpp
+  PianoRoll.cpp
+  PianoRollModel.cpp
+H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\core\include\hs\WavIO.h(107,25): warning C4996: 'fopen': This function or variable may be unsafe. Consider using fopen_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details. [H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe.vcxproj]
+  (compiling source file '../../../plugin/Source/PluginProcessor.cpp')
+  
+H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\core\include\hs\WavIO.h(126,25): warning C4996: 'fopen': This function or variable may be unsafe. Consider using fopen_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details. [H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe.vcxproj]
+  (compiling source file '../../../plugin/Source/PluginProcessor.cpp')
+  
+  SetupGuide.cpp
+  StandaloneAccess.cpp
+  Theme.cpp
+  juce_audio_processors.cpp
+  juce_gui_extra.cpp
+  juce_gui_basics.cpp
+  juce_gui_basics_2.cpp
+  juce_gui_basics_3.cpp
+  juce_gui_basics_4.cpp
+  juce_gui_basics_5.cpp
+  juce_graphics.cpp
+  juce_graphics_Harfbuzz.cpp
+  juce_events.cpp
+  juce_core.cpp
+  juce_core_CompilationTime.cpp
+  juce_data_structures.cpp
+  juce_audio_processors_headless.cpp
+  juce_audio_processors_headless_ara.cpp
+  juce_audio_processors_headless_lv2_libs.cpp
+  juce_audio_basics.cpp
+  juce_audio_utils.cpp
+  juce_audio_formats.cpp
+  juce_audio_devices.cpp
+  juce_graphics_Sheenbidi.c
+  juce_graphics_libjpg_1.c
+  juce_graphics_libjpg_2.c
+  juce_graphics_libjpg_3.c
+  juce_graphics_libpng.c
+  juce_graphics_libwebp_dec.c
+  juce_graphics_libwebp_dsp_dec.c
+  juce_graphics_libwebp_dsp_dec_avx2.c
+  juce_graphics_libwebp_dsp_dec_sse41.c
+  juce_graphics_libwebp_dsp_enc.c
+  juce_graphics_libwebp_dsp_enc_avx2.c
+  juce_graphics_libwebp_dsp_enc_sse41.c
+  juce_graphics_libwebp_enc.c
+  juce_graphics_libwebp_sharpyuv.c
+  juce_graphics_libwebp_utils.c
+  juce_graphics_lunasvg.c
+  juce_core_zlib.c
+  juce_audio_formats_flac_1.c
+  juce_audio_formats_flac_2.c
+  juce_audio_formats_ogg.c
+  juce_audio_formats_opus.c
+  juce_audio_formats_opusfile.c
+  HumScribe.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_artefacts\Release\HumScribe_SharedCode.lib
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+     Creating library H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release/plugin/HumScribe_artefacts/Release/VST3/HumScribe.lib and object H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release/plugin/HumScribe_artefacts/Release/VST3/HumScribe.exp
+  HumScribe_VST3.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_artefacts\Release\VST3\HumScribe.vst3\Contents\x86_64-win\HumScribe.vst3
+  removing moduleinfo.json
+  creating H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release/plugin/HumScribe_artefacts/Release/VST3/HumScribe.vst3/Contents/Resources/moduleinfo.json
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/plugin/CMakeLists.txt
+  snapshot_main.cpp
+  juce_audio_plugin_client_AAX.cpp
+  juce_audio_plugin_client_AAX_utils.cpp
+  juce_audio_plugin_client_ARA.cpp
+  juce_audio_plugin_client_LV2.cpp
+  juce_audio_plugin_client_Standalone.cpp
+  juce_audio_plugin_client_Unity.cpp
+  juce_audio_plugin_client_VST2.cpp
+  juce_audio_plugin_client_VST3.cpp
+  qa_formats.cpp
+  qa_import2.cpp
+  qa_perf.cpp
+  qa_ui.cpp
+  qa_workflow.cpp
+  test_analysis.cpp
+  test_bypass.cpp
+  test_capture.cpp
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/tests/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/tests/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/tests/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/tests/CMakeLists.txt
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/tools/hs_cli/CMakeLists.txt
+  test_core.cpp
+  hs_test_main.cpp
+  test_accuracy.cpp
+  dsp_eval.cpp
+  test_drums.cpp
+  main.cpp
+  Generating Code...
+  test_robustness.cpp
+  test_decode.cpp
+  qa_drum_generalisation.cpp
+  test_files_state.cpp
+  hs_tests_core.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_core.exe
+  hs_cli.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tools\hs_cli\Release\hs_cli.exe
+  test_tempo.cpp
+  test_failures.cpp
+  test_playback.cpp
+  test_processor_smoke.cpp
+  hs_test_main.cpp
+  test_voice.cpp
+  qa_engine_robustness.cpp
+  HumScribeUiSnapshot.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\Release\HumScribeUiSnapshot.exe
+  test_parity.cpp
+  HumScribe_Standalone.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_artefacts\Release\Standalone\HumScribe.exe
+  qa_real_recordings.cpp
+  hs_test_main.cpp
+  Generating Code...
+  test_performance.cpp
+  hs_test_main.cpp
+  Generating Code...
+  hs_test_main.cpp
+  Generating Code...
+  hs_tests_dsp.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_dsp.exe
+  HumScribeProcessorTests.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\Release\HumScribeProcessorTests.exe
+  hs_tests_ai.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_ai.exe
+  hs_tests_qa.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_qa.exe
+  Building Custom Rule H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/CMakeLists.txt
+Running hs_tests_ai.exe
+powershell : hs_tests_ai.exe : The requested API version [32] is not available, only API versions [1, 17] are 
+supported in this 
+At line:1 char:686
++ ... = Get-Date; powershell -ExecutionPolicy Bypass -File scripts\package- ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (hs_tests_ai.exe...ported in this :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+build. Current ORT Version is: 1.17.1
+At H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\scripts\package-windows.ps1:68 char:9
++         & $t.FullName *> (Join-Path $logs "$($t.BaseName).txt")
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (The requested A...sion is: 1.17.1:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

@@ -1,0 +1,278 @@
+[ RUN  ] drums_kick_snare_hat_patterns_f1
+    rock_100bpm                ref  52 est  52  TP  52 FP   0 FN   0  F1 1.000  onset err 0.1 ms
+    [metric] drums_f1_rock_100bpm = 1
+    four_on_floor_124bpm       ref  40 est  48  TP  40 FP   8 FN   0  F1 0.909  onset err 0.1 ms
+    [metric] drums_f1_four_on_floor_124bpm = 0.909091
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Kick          16    0    0    0    0    0    0    0
+      Snare          0    8    0    0    0    0    0    0
+      Closed Hat     0    0   16    0    0    0    0    0
+    sixteenth_hats_140bpm      ref  84 est  74  TP  74 FP   0 FN  10  F1 0.937  onset err 0.2 ms
+    [metric] drums_f1_sixteenth_hats_140bpm = 0.936709
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Kick          12    0    0    0    0    0    0    0
+      Snare          0    8    0    0    0    0    0    0
+      Closed Hat     0    0   54    0    0    0    0   10
+    rock_100bpm_48k            ref  52 est  52  TP  52 FP   0 FN   0  F1 1.000  onset err 0.1 ms
+    [metric] drums_f1_rock_100bpm_48k = 1
+    four_on_floor_48k          ref  40 est  48  TP  40 FP   8 FN   0  F1 0.909  onset err 0.2 ms
+    [metric] drums_f1_four_on_floor_48k = 0.909091
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Kick          16    0    0    0    0    0    0    0
+      Snare          0    8    0    0    0    0    0    0
+      Closed Hat     0    0   16    0    0    0    0    0
+    confusion over kick/snare/closed-hat patterns:
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Kick          68    0    0    0    0    0    0    0
+      Snare          0   40    0    0    0    0    0    0
+      Closed Hat     0    0  150    0    0    0    0   10
+    [metric] drums_f1_kick_snare_hat_total = 0.95203
+[  OK  ] drums_kick_snare_hat_patterns_f1 (868 ms)
+[ RUN  ] drums_open_hat_tom_cymbal_confusion_reported
+    open_hats_and_crash        ref  34 est  41  TP  32 FP   9 FN   2  F1 0.853  onset err 0.2 ms
+    [metric] drums_f1_open_hats_and_crash = 0.853333
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Kick           8    0    0    0    0    0    0    0
+      Snare          0    8    0    0    0    0    0    0
+      Open Hat       0    0    0   14    0    0    0    2
+      Cymbal         0    0    0    0    0    2    0    0
+    tom_fill                   ref  34 est  33  TP  33 FP   0 FN   1  F1 0.985  onset err 0.1 ms
+    [metric] drums_f1_tom_fill = 0.985075
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Kick           4    0    0    0    0    0    0    1
+      Snare          0    4    0    0    0    0    0    0
+      Closed Hat     0    0   16    0    0    0    0    0
+      Tom            0    0    0    0    8    0    0    0
+      Cymbal         0    0    0    0    0    1    0    0
+    confusion over open-hat / tom / crash patterns:
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Kick          12    0    0    0    0    0    0    1
+      Snare          0   12    0    0    0    0    0    0
+      Closed Hat     0    0   16    0    0    0    0    0
+      Open Hat       0    0    0   14    0    0    0    2
+      Tom            0    0    0    0    8    0    0    0
+      Cymbal         0    0    0    0    0    3    0    0
+    [metric] drums_open_hat_accuracy = 0.875
+    [metric] drums_tom_accuracy = 1
+    [metric] drums_cymbal_accuracy = 1
+[  OK  ] drums_open_hat_tom_cymbal_confusion_reported (322 ms)
+[ RUN  ] drums_velocity_ramp_is_monotonic
+    velocity_ramp_snare        ref  10 est  20  TP  10 FP  10 FN   0  F1 0.667  onset err 0.1 ms
+    [metric] drums_f1_velocity_ramp_snare = 0.666667
+      ref \ est   Kick Snar CHat OHat  Tom Cymb Perc  miss
+      Snare          0   10    0    0    0    0    0    0
+      velocities: 0.53 0.63 0.71 0.78 0.81 0.87 0.87 0.88 0.91 0.95
+[  OK  ] drums_velocity_ramp_is_monotonic (86 ms)
+[ RUN  ] drums_sensitivity_monotonic_and_scores_valid
+    sensitivity 0.00 -> 16 hits
+    sensitivity 0.25 -> 40 hits
+    sensitivity 0.50 -> 48 hits
+    sensitivity 0.75 -> 53 hits
+    sensitivity 1.00 -> 57 hits
+[  OK  ] drums_sensitivity_monotonic_and_scores_valid (187 ms)
+[ RUN  ] drums_no_hits_on_silence_or_steady_noise
+    steady noise: 0 analysed hits, 0 notes at max sensitivity
+[  OK  ] drums_no_hits_on_silence_or_steady_noise (74 ms)
+[ RUN  ] drums_speed_30s
+    [metric] analyzeDrums_x_realtime_30s = 67.6698
+    [metric] decodeDrums_ms_30s = 0.021975
+    [metric] drums_f1_30s_clip = 0.992248
+[  OK  ] drums_speed_30s (544 ms)
+[ RUN  ] robust_degenerate_inputs
+    null view              voice frames      0 notes   0 | drum hits   0 notes   0 | bpm   0.00 | 0 ms
+    1 sample               voice frames      1 notes   0 | drum hits   0 notes   0 | bpm   0.00 | 1 ms
+    50 ms tone             voice frames      5 notes   0 | drum hits   1 notes   1 | bpm   0.00 | 2 ms
+    silence                voice frames    259 notes   0 | drum hits   0 notes   0 | bpm   0.00 | 62 ms
+    DC offset              voice frames    259 notes   0 | drum hits   0 notes   0 | bpm   0.00 | 57 ms
+    full-scale square      voice frames    259 notes   1 | drum hits   0 notes   0 | bpm  80.60 | 91 ms
+    NaN/Inf/huge samples   voice frames    259 notes   1 | drum hits   1 notes   1 | bpm 126.05 | 93 ms
+    bad sample rate 0      voice frames      0 notes   0 | drum hits   0 notes   0 | bpm   0.00 | 0 ms
+    bad sample rate NaN    voice frames      0 notes   0 | drum hits   0 notes   0 | bpm   0.00 | 0 ms
+[  OK  ] robust_degenerate_inputs (623 ms)
+[ RUN  ] robust_sample_rates_8k_to_192k
+    voice @   8000 Hz: F1 1.000
+    drums @   8000 Hz: kick/snare F1 1.000, 0 other notes
+    voice @  11025 Hz: F1 1.000
+    drums @  11025 Hz: kick/snare F1 1.000, 1 other notes
+    voice @  22050 Hz: F1 1.000
+    drums @  22050 Hz: kick/snare F1 1.000, 2 other notes
+    voice @ 192000 Hz: F1 1.000
+    drums @ 192000 Hz: kick/snare F1 1.000, 2 other notes
+[  OK  ] robust_sample_rates_8k_to_192k (1397 ms)
+[ RUN  ] robust_cancellation_is_prompt
+    analyzeVoice   cancelled after   5 ms: returned 4.7 ms later
+    analyzeVoice   cancelled after 300 ms: returned 4.1 ms later
+    analyzeDrums   cancelled after   5 ms: returned 3.5 ms later
+    analyzeDrums   cancelled after 300 ms: returned 6.8 ms later
+    estimateTempo  cancelled after   5 ms: returned 6.7 ms later
+    estimateTempo  cancelled after 300 ms: returned 5.3 ms later
+[  OK  ] robust_cancellation_is_prompt (1213 ms)
+[ RUN  ] robust_progress_is_monotonic
+[  OK  ] robust_progress_is_monotonic (199 ms)
+[ RUN  ] perf_five_minute_clip
+    [metric] analyzeVoice_5min_seconds = 3.95809
+    [metric] decodeVoice_5min_ms = 4.3867
+    [metric] analyzeDrums_5min_seconds = 4.48459
+    [metric] estimateTempo_5min_seconds = 1.19521
+    [metric] voice_f1_5min_clip = 1
+[  OK  ] perf_five_minute_clip (31104 ms)
+[ RUN  ] tempo_synthetic_loops_within_1_5_percent
+    rock  loop  80.0 BPM ->   80.10  (+0.12 %)  exact
+    rock  loop 100.0 BPM ->  100.00  (-0.00 %)  exact
+    rock  loop 120.0 BPM ->  120.15  (+0.12 %)  exact
+    rock  loop 128.0 BPM ->  128.00  (-0.00 %)  exact
+    rock  loop 140.0 BPM ->  139.70  (-0.21 %)  exact
+    rock  loop 160.0 BPM ->   80.10  (-49.94 %)  half/double
+    house loop  80.0 BPM ->   80.10  (+0.12 %)  exact
+    house loop 100.0 BPM ->  100.00  (-0.00 %)  exact
+    house loop 120.0 BPM ->  120.15  (+0.12 %)  exact
+    house loop 128.0 BPM ->  128.00  (-0.00 %)  exact
+    house loop 140.0 BPM ->  139.70  (-0.21 %)  exact
+    house loop 160.0 BPM ->   80.10  (-49.94 %)  half/double
+    [metric] tempo_exact_count = 10
+    [metric] tempo_half_double_count = 2
+    [metric] tempo_wrong_count = 0
+    [metric] tempo_cases = 12
+[  OK  ] tempo_synthetic_loops_within_1_5_percent (1036 ms)
+[ RUN  ] tempo_zero_without_a_confident_pulse
+    noise -> 0.00 BPM
+    free-time hum -> 0.00 BPM
+    [metric] tempo_free_time_hum_bpm = 0
+[  OK  ] tempo_zero_without_a_confident_pulse (1013 ms)
+[ RUN  ] tempo_speed_30s
+    [metric] estimateTempo_x_realtime_30s = 234.078
+[  OK  ] tempo_speed_30s (219 ms)
+[ RUN  ] voice_default_melodies_f1_and_no_octave_errors
+    stepwise                     ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_stepwise = 1
+    leaps                        ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_leaps = 1
+    repeated                     ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_repeated = 1
+    legato                       ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 14.4 ms  octave err 0
+    [metric] voice_f1_legato = 1
+    sixteenths_120bpm            ref 15 est 15  TP 15 FP  0 FN  0  F1 1.000  onset err 12.3 ms  octave err 0
+    [metric] voice_f1_sixteenths_120bpm = 1
+    low_range                    ref 11 est 11  TP 11 FP  0 FN  0  F1 1.000  onset err 14.6 ms  octave err 0
+    [metric] voice_f1_low_range = 1
+    high_range                   ref 11 est 11  TP 11 FP  0 FN  0  F1 1.000  onset err 3.3 ms  octave err 0
+    [metric] voice_f1_high_range = 1
+    [metric] voice_default_set_f1 = 1
+    [metric] voice_default_set_worst_f1 = 1
+    [metric] voice_default_set_octave_errors = 0
+[  OK  ] voice_default_melodies_f1_and_no_octave_errors (2902 ms)
+[ RUN  ] voice_stress_variants
+    vibrato60_stepwise           ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_vibrato60_stepwise = 1
+    vibrato60_leaps              ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_vibrato60_leaps = 1
+    vibrato60_repeated           ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_vibrato60_repeated = 1
+    vibrato60_legato             ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 15.8 ms  octave err 0
+    [metric] voice_f1_vibrato60_legato = 1
+    [metric] voice_stress_f1_vibrato60 = 1
+    detune+40_stepwise           ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_detune+40_stepwise = 1
+    detune+40_leaps              ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_detune+40_leaps = 1
+    detune+40_repeated           ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_detune+40_repeated = 1
+    detune+40_legato             ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 14.4 ms  octave err 0
+    [metric] voice_f1_detune+40_legato = 1
+    [metric] voice_stress_f1_detune+40 = 1
+    detune-40_stepwise           ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_detune-40_stepwise = 1
+    detune-40_leaps              ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_detune-40_leaps = 1
+    detune-40_repeated           ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_detune-40_repeated = 1
+    detune-40_legato             ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 14.4 ms  octave err 0
+    [metric] voice_f1_detune-40_legato = 1
+    [metric] voice_stress_f1_detune-40 = 1
+    noise-30dB_stepwise          ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 7.9 ms  octave err 0
+    [metric] voice_f1_noise-30dB_stepwise = 1
+    noise-30dB_leaps             ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 6.9 ms  octave err 0
+    [metric] voice_f1_noise-30dB_leaps = 1
+    noise-30dB_repeated          ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 6.2 ms  octave err 0
+    [metric] voice_f1_noise-30dB_repeated = 1
+    noise-30dB_legato            ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 14.4 ms  octave err 0
+    [metric] voice_f1_noise-30dB_legato = 1
+    [metric] voice_stress_f1_noise-30dB = 1
+    scoop200_stepwise            ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_scoop200_stepwise = 1
+    scoop200_leaps               ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_scoop200_leaps = 1
+    scoop200_repeated            ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_scoop200_repeated = 1
+    scoop200_legato              ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 14.4 ms  octave err 0
+    [metric] voice_f1_scoop200_legato = 1
+    [metric] voice_stress_f1_scoop200 = 1
+    sr16k_stepwise               ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_sr16k_stepwise = 1
+    sr16k_leaps                  ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_sr16k_leaps = 1
+    sr16k_repeated               ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_sr16k_repeated = 1
+    sr16k_legato                 ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 14.4 ms  octave err 0
+    [metric] voice_f1_sr16k_legato = 1
+    [metric] voice_stress_f1_sr16k = 1
+    sr48k_stepwise               ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_sr48k_stepwise = 1
+    sr48k_leaps                  ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_sr48k_leaps = 1
+    sr48k_repeated               ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_sr48k_repeated = 1
+    sr48k_legato                 ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 14.4 ms  octave err 0
+    [metric] voice_f1_sr48k_legato = 1
+    [metric] voice_stress_f1_sr48k = 1
+    sr96k_stepwise               ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.6 ms  octave err 0
+    [metric] voice_f1_sr96k_stepwise = 1
+    sr96k_leaps                  ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 4.6 ms  octave err 0
+    [metric] voice_f1_sr96k_leaps = 1
+    sr96k_repeated               ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 3.1 ms  octave err 0
+    [metric] voice_f1_sr96k_repeated = 1
+    sr96k_legato                 ref  9 est  9  TP  9 FP  0 FN  0  F1 1.000  onset err 13.1 ms  octave err 0
+    [metric] voice_f1_sr96k_legato = 1
+    [metric] voice_stress_f1_sr96k = 1
+[  OK  ] voice_stress_variants (14654 ms)
+[ RUN  ] voice_vibrato_does_not_split_a_held_note
+    held_note_vibrato50          ref  1 est  1  TP  1 FP  0 FN  0  F1 1.000  onset err 1.9 ms  octave err 0
+    [metric] voice_f1_held_note_vibrato50 = 1
+[  OK  ] voice_vibrato_does_not_split_a_held_note (297 ms)
+[ RUN  ] voice_silence_and_noise_give_no_notes
+    white noise -60 dB: 0 notes (default), 0 (max sensitivity)
+    white noise -30 dB: 0 notes (default), 0 (max sensitivity)
+    white noise -12 dB: 0 notes (default), 0 (max sensitivity)
+    breath + clicks: 0 notes
+[  OK  ] voice_silence_and_noise_give_no_notes (236 ms)
+[ RUN  ] voice_sensitivity_is_monotonic
+    sensitivity 0.00 -> 4 notes
+    sensitivity 0.25 -> 5 notes
+    sensitivity 0.50 -> 6 notes
+    sensitivity 0.75 -> 6 notes
+    sensitivity 1.00 -> 7 notes
+[  OK  ] voice_sensitivity_is_monotonic (380 ms)
+[ RUN  ] voice_velocity_follows_level_and_confidence_is_sane
+    velocity_levels              ref  3 est  3  TP  3 FP  0 FN  0  F1 1.000  onset err 3.3 ms  octave err 0
+    [metric] voice_f1_velocity_levels = 1
+[  OK  ] voice_velocity_follows_level_and_confidence_is_sane (171 ms)
+[ RUN  ] voice_split_repeated_and_merge_settings
+    splitRepeated on: 9 notes, off + 200 ms merge gap: 4 notes
+[  OK  ] voice_split_repeated_and_merge_settings (367 ms)
+[ RUN  ] voice_true_legato_and_partial_dip_rearticulation
+    true legato, vibrato  0 c: est 12  TP 12 FP 0 FN 0  F1 1.000  onset err 18.9 ms
+    [metric] voice_f1_true_legato = 1
+    true legato, vibrato 40 c: est 12  TP 12 FP 0 FN 0  F1 1.000  onset err 17.7 ms
+    [metric] voice_f1_true_legato_vibrato40 = 1
+    re-articulation dip 12 dB: est 6  TP 6 FP 0 FN 0  F1 1.000
+    [metric] voice_f1_rearticulation_dip12 = 1
+    re-articulation dip 20 dB: est 6  TP 6 FP 0 FN 0  F1 1.000
+    [metric] voice_f1_rearticulation_dip20 = 1
+[  OK  ] voice_true_legato_and_partial_dip_rearticulation (321 ms)
+[ RUN  ] voice_decode_is_fast_and_deterministic
+    [metric] analyzeVoice_x_realtime_30s = 82.8369
+    [metric] decodeVoice_ms_30s = 0.581675
+    [metric] voice_f1_30s_clip = 1
+[  OK  ] voice_decode_is_fast_and_deterministic (3080 ms)
+
+23 test(s) run, 0 failed

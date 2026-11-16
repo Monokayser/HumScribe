@@ -1,0 +1,42 @@
+[ RUN  ] qa_import_ffmpeg_formats_and_alignment
+    source WAV (reference)     loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms
+    u8_22k_mono.wav            loaded=1 len=6.0000 s rate= 22050 F1=1.000 onset+5.4 ms 
+    s24_48k_5p1.wav            loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    s16_8k_mono.wav            loaded=1 len=6.0000 s rate=  8000 F1=1.000 onset+5.4 ms 
+    f32_192k_stereo.wav        loaded=1 len=6.0000 s rate=192000 F1=1.000 onset+5.4 ms 
+    s32_96k_mono.wav           loaded=1 len=6.0000 s rate= 96000 F1=1.000 onset+5.4 ms 
+    rf64_48k.wav               loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    s16be_44k.aiff             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+    flac24_48k_stereo.flac     loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    mp3_192k_44k.mp3           loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+    mp3_vbr_48k_stereo.mp3     loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    mp3_32k_mono_8k.mp3        loaded=1 len=6.0000 s rate=  8000 F1=1.000 onset+5.4 ms 
+    vorbis_44k.ogg             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+[  OK  ] qa_import_ffmpeg_formats_and_alignment (6213 ms)
+[ RUN  ] qa_import_corrupt_and_odd_files_fail_cleanly
+    WAV whose data chunk is cut at 40%                 -> rejected in 0 ms; len 6.000 s; "truncated_wav_40pct.wav" contains no audio.
+    0-byte .wav                                        -> rejected in 0 ms; len 6.000 s; The file "header_only.wav" could not be found.
+    MP3 cut at 50%                                     -> LOADED in 5 ms; len 2.972 s; "truncated_mp3_50pct.mp3" ends early (the file may be damaged); loaded the first 3.0 s.
+    FLAC cut at 50%                                    -> LOADED in 5 ms; len 6.000 s; Loaded "truncated_flac_50pct.flac" (6.0 s).
+    MP3 with every 3rd byte randomised after 2 kB      -> rejected in 2 ms; len 6.000 s; "garbled_mp3.mp3" could not be read. The file may be damaged, or it uses an MP3 variant HumScribe cannot decode. Convert it to WAV and try again.
+    FLAC with every 3rd byte randomised after 4 kB     -> LOADED in 12 ms; len 6.000 s; "garbled_flac.flac" is silent, so there are no notes to find.
+    WAV with a randomised fmt chunk                    -> rejected in 0 ms; len 6.000 s; "garbled_wav_header.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    0-byte .mp3                                        -> rejected in 0 ms; len 6.000 s; The file "zero_length.mp3" could not be found.
+    MP3 bytes in a file named .wav                     -> rejected in 10 ms; len 6.000 s; "mp3_named_as.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    Opus in an .ogg container (JUCE decodes Vorbis only) -> rejected in 0 ms; len 6.000 s; "opus_in_ogg.ogg" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    a folder named .wav                                -> rejected in 0 ms; len 6.000 s; The file "a_folder.wav" could not be found.
+    MP3 at a non-ASCII path                            -> LOADED in 19 ms; len 6.000 s; Loaded "歌 song.mp3" (6.0 s).
+    FLAC at a non-ASCII path                           -> LOADED in 14 ms; len 6.000 s; Loaded "歌 song.flac" (6.0 s).
+[  OK  ] qa_import_corrupt_and_odd_files_fail_cleanly (1260 ms)
+[ RUN  ] qa_import_real_zero_byte_files_say_empty
+    empty.wav   -> rejected ""empty.wav" is empty (0 bytes)."
+    empty.mp3   -> rejected ""empty.mp3" is empty (0 bytes)."
+    empty.flac  -> rejected ""empty.flac" is empty (0 bytes)."
+[  OK  ] qa_import_real_zero_byte_files_say_empty (5 ms)
+[ RUN  ] qa_import_truncated_wav_keeps_the_audio_that_is_there
+    WAV cut at  40% -> rejected, 0.00 s (about 2.40 s present) ""cut_40.wav" contains no audio."
+    WAV cut at  70% -> rejected, 0.00 s (about 4.20 s present) ""cut_70.wav" contains no audio."
+    WAV cut at  95% -> rejected, 0.00 s (about 5.70 s present) ""cut_95.wav" contains no audio."
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tests\plugin\qa_import2.cpp:66  loaded == 3  -- truncated WAV files are rejected instead of loading the audio present
+[ FAIL ] qa_import_truncated_wav_keeps_the_audio_that_is_there (430 ms)
+[ RUN  ] qa_perf_5min_workflow_all_modes
