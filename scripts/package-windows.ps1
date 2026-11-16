@@ -105,20 +105,23 @@ if (-not $SkipTests) {
 # --- Stage ------------------------------------------------------------------
 $stage = Join-Path $dist 'stage'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-New-Item -ItemType Directory -Force "$stage\VST3", "$stage\Standalone", "$stage\Docs" | Out-Null
+New-Item -ItemType Directory -Force "$stage\VST3", "$stage\LV2", "$stage\Standalone", "$stage\Docs" | Out-Null
 
 $redist = Find-VcRedistDir
 $runtimeDlls = 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'
 
 Copy-Item -Recurse (Join-Path $art 'VST3\HumScribe.vst3') "$stage\VST3\"
 $vstBin = "$stage\VST3\HumScribe.vst3\Contents\x86_64-win"
+Copy-Item -Recurse (Join-Path $art 'LV2\HumScribe.lv2') "$stage\LV2\"
+$lv2Bin = "$stage\LV2\HumScribe.lv2"
 Copy-Item (Join-Path $art 'Standalone\HumScribe.exe') "$stage\Standalone\"
 Copy-Item (Join-Path $art 'Standalone\onnxruntime.dll') "$stage\Standalone\"
 foreach ($d in $runtimeDlls) {
     Copy-Item (Join-Path $redist $d) $vstBin
+    Copy-Item (Join-Path $redist $d) $lv2Bin
     Copy-Item (Join-Path $redist $d) "$stage\Standalone\"
 }
-foreach ($bin in @($vstBin, "$stage\Standalone")) {
+foreach ($bin in @($vstBin, $lv2Bin, "$stage\Standalone")) {
     if (-not (Test-Path (Join-Path $bin 'onnxruntime.dll'))) { throw "onnxruntime.dll missing in $bin" }
 }
 
@@ -134,9 +137,12 @@ Copy-Item (Join-Path $Root 'installer\THIRD-PARTY-NOTICES.txt') "$stage\Docs\"
 if (-not $SkipPluginval) {
     $pv = Join-Path $ToolsDir 'pluginval\pluginval.exe'
     if (-not (Test-Path $pv)) { throw "pluginval not found at $pv (run scripts\fetch-deps.ps1, pass -ToolsDir, or use -SkipPluginval)" }
-    Write-Host 'Running pluginval (strictness 10)'
-    $code = Invoke-Native $pv @('--strictness-level', '10', '--timeout-ms', '600000', '--output-dir', $logs, '--validate', "$stage\VST3\HumScribe.vst3") (Join-Path $logs 'pluginval.txt')
-    if ($code -ne 0) { throw 'pluginval failed - see dist\test-logs\pluginval.txt' }
+    foreach ($bundle in @(@{ Name = 'VST3'; Path = "$stage\VST3\HumScribe.vst3" }, @{ Name = 'LV2'; Path = "$stage\LV2\HumScribe.lv2" })) {
+        Write-Host "Running pluginval on $($bundle.Name) (strictness 10)"
+        $log = Join-Path $logs "pluginval-$($bundle.Name).txt"
+        $code = Invoke-Native $pv @('--strictness-level', '10', '--timeout-ms', '600000', '--output-dir', $logs, '--validate', $bundle.Path) $log
+        if ($code -ne 0) { throw "pluginval failed on $($bundle.Name) - see $log" }
+    }
 }
 
 # --- Installer + zip + checksums -------------------------------------------

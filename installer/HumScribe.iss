@@ -58,7 +58,8 @@ Name: "plugin"; Description: "VST3 plugin only"
 Name: "custom"; Description: "Custom"; Flags: iscustom
 
 [Components]
-Name: "vst3"; Description: "VST3 plugin (FL Studio, Ableton Live, Cubase, REAPER, ...)"; Types: full plugin custom; Flags: fixed
+Name: "vst3"; Description: "VST3 plugin (FL Studio, Ableton Live, Cubase, Studio One, REAPER, Bitwig, Cakewalk, ...)"; Types: full plugin custom; Flags: fixed
+Name: "lv2"; Description: "LV2 plugin (Ardour, Mixbus, Carla, Qtractor, ...)"; Types: full plugin custom
 Name: "standalone"; Description: "Standalone app (record and convert without a DAW)"; Types: full custom
 
 [Tasks]
@@ -67,6 +68,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut for the standalone 
 [Files]
 ; VST3 bundle: copied as a whole folder into the chosen VST3 directory.
 Source: "{#StageDir}\VST3\HumScribe.vst3\*"; DestDir: "{code:GetVst3Dir}\HumScribe.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+; LV2 bundle (standard Windows LV2 folder)
+Source: "{#StageDir}\LV2\HumScribe.lv2\*"; DestDir: "{code:GetLv2Dir}\HumScribe.lv2"; Components: lv2; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Standalone
 Source: "{#StageDir}\Standalone\*"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Documentation is always installed
@@ -84,6 +87,7 @@ Filename: "{app}\Docs\User-Manual.html"; Description: "Read the quick start guid
 [UninstallDelete]
 ; Only the folders setup created. %APPDATA%\HumScribe (your settings) is kept on purpose.
 Type: filesandordirs; Name: "{code:GetVst3Dir}\HumScribe.vst3"
+Type: filesandordirs; Name: "{code:GetLv2Dir}\HumScribe.lv2"
 
 [Registry]
 ; Listed first on purpose: uninstall undoes these entries in reverse order, so the publisher key
@@ -106,6 +110,15 @@ begin
     Result := ExpandConstant('{commoncf64}\VST3')
   else
     Result := ExpandConstant('{localappdata}\Programs\Common\VST3');
+end;
+
+function GetLv2Dir(Param: String): String;
+begin
+  // The LV2 specification's default search paths on Windows.
+  if IsAdminInstallMode() then
+    Result := ExpandConstant('{commoncf64}\LV2')
+  else
+    Result := ExpandConstant('{userappdata}\LV2');
 end;
 
 function SettingsRoot(): Integer;
@@ -232,6 +245,8 @@ begin
     if FL <> '' then
       WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + 'Found on this PC: ' + FL + '.' + #13#10#13#10;
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption +
-      'Other DAWs (Ableton Live, Cubase, REAPER, ...): rescan your VST3 plugins.';
+      'Other DAWs (Ableton Live, Cubase, Studio One, REAPER, Bitwig, Cakewalk, ...): rescan your VST3 plugins. ' +
+      'LV2 hosts (Ardour, Mixbus, Carla, ...): rescan LV2 plugins. Software that cannot load plugins: use the ' +
+      'HumScribe app from the Start menu and export a MIDI file.';
   end;
 end;

@@ -1379,6 +1379,13 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
         //---------------------------------------------------------------- monitor
         const float monitorTarget = pMonitor->load() > 0.5f ? 1.0f : 0.0f;
+        const int numOutputs = std::min (owner.getTotalNumOutputChannels(), numChannels);
+        if (numInputs == 2 && numOutputs == 1)
+        {
+            // Stereo in, mono out: monitor the mix rather than only the left channel.
+            buffer.addFrom (0, 0, buffer, 1, 0, numSamples);
+            buffer.applyGain (0, 0, numSamples, 0.5f);
+        }
         for (int ch = 0; ch < numChannels; ++ch)
         {
             if (ch < numInputs)
@@ -1386,6 +1393,9 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             else
                 buffer.clear (ch, 0, numSamples);
         }
+        if (numInputs == 1)
+            for (int ch = 1; ch < numOutputs; ++ch)   // mono in, stereo out: same signal on both sides
+                buffer.copyFrom (ch, 0, buffer, 0, 0, numSamples);
         rt.monitorGain = monitorTarget;
 
         //---------------------------------------------------------------- transport
@@ -1955,9 +1965,11 @@ void HumScribeProcessor::releaseResources()
 
 bool HumScribeProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
+    // Any mono/stereo pairing: hosts differ (a mono microphone track feeding a stereo bus is common).
     const auto in = layouts.getMainInputChannelSet();
     const auto out = layouts.getMainOutputChannelSet();
-    return in == out && (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo());
+    auto ok = [] (const juce::AudioChannelSet& s) { return s == juce::AudioChannelSet::mono() || s == juce::AudioChannelSet::stereo(); };
+    return ok (in) && ok (out);
 }
 
 void HumScribeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)

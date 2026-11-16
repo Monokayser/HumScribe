@@ -1,7 +1,10 @@
 # HumScribe plugin: VST3 + Standalone (+ AU on macOS).
 # Sources are globbed so new files under Source/ are picked up automatically.
 
-set(HS_PLUGIN_FORMATS VST3 Standalone)
+# VST3: FL Studio, Ableton Live, Cubase/Nuendo, Studio One, REAPER, Bitwig, Cakewalk, Reason, Mixcraft,
+#       Waveform, Audacity 3.2+ and most other Windows hosts.  LV2: Ardour, Mixbus, Carla, Qtractor, ...
+# (CLAP is not in JUCE 9.0.5; VST2 needs Steinberg's withdrawn SDK; AAX needs an Avid agreement.)
+set(HS_PLUGIN_FORMATS VST3 LV2 Standalone)
 if(APPLE)
     list(APPEND HS_PLUGIN_FORMATS AU)
 endif()
@@ -20,6 +23,8 @@ juce_add_plugin(HumScribe
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Fx Tools
+    LV2URI "urn:humscribe:plugin:humscribe"
+    LV2_PLUGIN_CLASS AnalyserPlugin
     AU_MAIN_TYPE kAudioUnitType_MusicEffect
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "HumScribe records your voice or instrument so it can turn it into MIDI notes."
