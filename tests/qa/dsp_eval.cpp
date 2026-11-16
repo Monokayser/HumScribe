@@ -91,13 +91,6 @@ std::vector<RefNote> readIdmtXml (const fs::path& p)
     return notes;
 }
 
-std::string fmtS (double v)
-{
-    char b[32];
-    std::snprintf (b, sizeof (b), "%.2f", v);
-    return b;
-}
-
 double meanOf (const std::vector<double>& v)
 {
     double s = 0.0;
@@ -465,7 +458,9 @@ HS_TEST (dsp_debug_voice)
 
 //==============================================================================
 // Feature dump for classifier design: one CSV row per candidate onset with the reference
-// instruments within +-30 ms. Run explicitly: hs_tests_qa dsp_dump_drum_features
+// instruments within +-30 ms, read by core/src/dsp/tools/train_drum_model.py. Only runs when
+// HS_DSP_DUMP is set (it re-analyses every IDMT file):
+//   set HS_DSP_DUMP=1 && hs_tests_qa dsp_dump_drum_features
 namespace
 {
 void dumpOnsets (std::ofstream& csv, const std::string& name, const std::string& split, const std::vector<RefNote>& ref,
@@ -486,39 +481,13 @@ void dumpOnsets (std::ofstream& csv, const std::string& name, const std::string&
 }
 } // namespace
 
-HS_TEST (dsp_debug_synth_open_hat)
-{
-    using K = hs_test::DrumKind;
-    std::vector<hs_test::RefHit> h;
-    const double step = 60.0 / 110.0 / 4.0;
-    for (int i = 0; i < 64; ++i)
-    {
-        const double t = 0.25 + i * step;
-        if (i % 16 == 0 || i % 16 == 8) h.push_back ({ t, K::Kick, 0.9f });
-        if (i % 16 == 4 || i % 16 == 12) h.push_back ({ t, K::Snare, 0.9f });
-        if (i % 4 == 2) h.push_back ({ t, K::OpenHat, 0.6f });
-    }
-    const double bar = 4 * 60.0 / 110.0;
-    h.push_back ({ 0.25, K::Crash, 0.9f });
-    h.push_back ({ 0.25 + 2 * bar, K::Crash, 0.9f });
-    const auto audio = hs_test::synthDrums (h, 44100.0, 0.25 + 64 * step + 1.6);
-    std::vector<hs::dsp::DrumOnsetInfo> onsets;
-    const auto a = hs::dsp::analyzeDrumsDetailed ({ audio.data(), audio.size(), 44100.0 }, {}, &onsets);
-    for (const auto& o : onsets)
-    {
-        std::string lab;
-        for (const auto& r : h)
-            if (std::abs (r.time - o.time) < 0.03) lab += std::to_string (hs::drumClassToMidi (hs_test::toDrumClass (r.kind))) + " ";
-        std::string out;
-        for (const auto& hit : a.hits)
-            if (std::abs (hit.time - o.time) < 0.001) out += std::to_string (hs::drumClassToMidi (hit.cls)) + "(" + fmtS (hit.strength) + ") ";
-        std::printf ("    t %.3f sal %.2f p %.2f %.2f %.2f rate %6.0f | ref %-10s | out %s\n", o.time, o.salience, o.prob[0], o.prob[1], o.prob[2],
-                     o.highDecayDbPerSec, lab.c_str(), out.c_str());
-    }
-}
-
 HS_TEST (dsp_dump_drum_features)
 {
+    if (std::getenv ("HS_DSP_DUMP") == nullptr)
+    {
+        std::printf ("    SKIP: set HS_DSP_DUMP=1 to write the drum feature table\n");
+        return;
+    }
     const fs::path out = fs::path (HS_TEST_OUTPUT_DIR) / "dsp_drum_features.csv";
     std::ofstream csv (out);
     csv << "file,split,time,salience,labels";
