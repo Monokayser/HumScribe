@@ -50,6 +50,7 @@ public:
     bool add (const NoteEvent& e) noexcept;        // false when full
     void sortByTime() noexcept;                    // stable: offs added first stay first
     int size() const noexcept { return count; }
+    int freeSlots() const noexcept { return kCapacity - count; }
     const NoteEvent& operator[] (int i) const noexcept { return events[(size_t) i]; }
     int getNumDropped() const noexcept { return dropped; }
 

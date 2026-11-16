@@ -132,7 +132,7 @@ HS_TEST (import_rejections_have_plain_messages_and_keep_the_session)
 
     const auto zeroBytes = importDir().getChildFile ("zero_bytes.wav");
     zeroBytes.replaceWithText ({});
-    expectFailure (zeroBytes, "could not be opened");
+    expectFailure (zeroBytes, "is empty");   // specific message since the QA-007 fix
 
     // 601 s at 8 kHz mono 16-bit (about 9.6 MB): over the 10-minute limit.
     const auto longFile = importDir().getChildFile ("too_long.wav");

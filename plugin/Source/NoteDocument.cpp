@@ -8,8 +8,17 @@ namespace humscribe
 
 void NoteDocument::sanitise (std::vector<hs::Note>& notes)
 {
+    // Nothing HumScribe records or imports is longer than ten minutes. Notes from damaged or
+    // hostile project data that start beyond an hour are dropped; longer ones are clipped, so
+    // timeline, playback positions and MIDI ticks stay in range.
+    static constexpr double kMaxSeconds = 3600.0;
+    notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                 [] (const hs::Note& n) { return ! std::isfinite (n.start) || n.start >= kMaxSeconds; }),
+                 notes.end());
+
     for (auto& n : notes)
     {
+        if (std::isfinite (n.end) && n.end > kMaxSeconds) n.end = kMaxSeconds;
         if (! std::isfinite (n.start) || n.start < 0.0) n.start = 0.0;
         if (! std::isfinite (n.end) || n.end < n.start + 0.005) n.end = n.start + 0.005;
         n.pitch = juce::jlimit (0, 127, n.pitch);

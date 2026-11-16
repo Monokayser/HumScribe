@@ -18,38 +18,32 @@ struct WavData
     std::vector<float> mono;  // channels averaged
 };
 
-inline bool readWavFile (const std::string& path, WavData& out, std::string* error = nullptr)
+/** Parses a complete RIFF or RF64 WAVE file held in memory. */
+inline bool readWavBytes (const std::vector<uint8_t>& bytes, WavData& out, std::string* error = nullptr)
 {
     auto fail = [&] (const char* message) { if (error) *error = message; return false; };
-
-    std::FILE* f = std::fopen (path.c_str(), "rb");
-    if (f == nullptr)
-        return fail ("cannot open file");
-
-    std::vector<uint8_t> bytes;
-    {
-        uint8_t buffer[65536];
-        size_t n;
-        while ((n = std::fread (buffer, 1, sizeof (buffer), f)) > 0)
-            bytes.insert (bytes.end(), buffer, buffer + n);
-        std::fclose (f);
-    }
 
     auto u16 = [&] (size_t o) { return (uint32_t) bytes[o] | ((uint32_t) bytes[o + 1] << 8); };
     auto u32 = [&] (size_t o) { return u16 (o) | (u16 (o + 2) << 16); };
 
-    if (bytes.size() < 44 || std::memcmp (bytes.data(), "RIFF", 4) != 0 || std::memcmp (bytes.data() + 8, "WAVE", 4) != 0)
-        return fail ("not a RIFF/WAVE file");
+    const bool isRf64 = bytes.size() >= 12 && std::memcmp (bytes.data(), "RF64", 4) == 0;
+    if (bytes.size() < 44 || (! isRf64 && std::memcmp (bytes.data(), "RIFF", 4) != 0) || std::memcmp (bytes.data() + 8, "WAVE", 4) != 0)
+        return fail ("not a RIFF/RF64 WAVE file");
 
     uint32_t format = 0, channels = 0, sampleRate = 0, bits = 0;
     size_t dataOffset = 0, dataSize = 0;
+    uint64_t ds64DataSize = 0;   // RF64: the real data size lives in the ds64 chunk
 
     for (size_t pos = 12; pos + 8 <= bytes.size();)
     {
         const uint32_t size = u32 (pos + 4);
         const size_t body = pos + 8;
 
-        if (std::memcmp (bytes.data() + pos, "fmt ", 4) == 0 && body + 16 <= bytes.size())
+        if (std::memcmp (bytes.data() + pos, "ds64", 4) == 0 && body + 16 <= bytes.size())
+        {
+            ds64DataSize = (uint64_t) u32 (body + 8) | ((uint64_t) u32 (body + 12) << 32);
+        }
+        else if (std::memcmp (bytes.data() + pos, "fmt ", 4) == 0 && body + 16 <= bytes.size())
         {
             format = u16 (body);
             channels = u16 (body + 2);
@@ -61,7 +55,7 @@ inline bool readWavFile (const std::string& path, WavData& out, std::string* err
         else if (std::memcmp (bytes.data() + pos, "data", 4) == 0)
         {
             dataOffset = body;
-            dataSize = (size_t) size;
+            dataSize = (isRf64 && size == 0xffffffffu && ds64DataSize > 0) ? (size_t) ds64DataSize : (size_t) size;
             if (dataOffset + dataSize > bytes.size())
                 dataSize = bytes.size() - dataOffset;
             break;
@@ -106,6 +100,24 @@ inline bool readWavFile (const std::string& path, WavData& out, std::string* err
     }
 
     return true;
+}
+
+inline bool readWavFile (const std::string& path, WavData& out, std::string* error = nullptr)
+{
+    std::FILE* f = std::fopen (path.c_str(), "rb");
+    if (f == nullptr)
+    {
+        if (error) *error = "cannot open file";
+        return false;
+    }
+
+    std::vector<uint8_t> bytes;
+    uint8_t buffer[65536];
+    size_t n;
+    while ((n = std::fread (buffer, 1, sizeof (buffer), f)) > 0)
+        bytes.insert (bytes.end(), buffer, buffer + n);
+    std::fclose (f);
+    return readWavBytes (bytes, out, error);
 }
 
 /** Writes 16-bit PCM mono. */

@@ -10,6 +10,7 @@
 
 #include "HumScribeData.h"
 
+#include "engine/AudioImport.h"
 #include "engine/ClipData.h"
 #include "engine/NotePlayer.h"
 #include "engine/PreviewSynth.h"
@@ -19,11 +20,13 @@
 
 #include "hs/Engine.h"
 #include "hs/MidiFile.h"
+#include "hs/WavIO.h"
 #include "hs/NoteOps.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <mutex>
 #include <optional>
 
@@ -865,14 +868,23 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         if (file == juce::File() || ! file.existsAsFile())
             return fail ("The file \"" + name + "\" could not be found.");
 
+        if (file.getSize() == 0)
+            return fail ("\"" + name + "\" is empty (0 bytes).");
+
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+
+        // RF64 (64-bit WAV): JUCE's reader can report no audio for some writers' headers, so fall
+        // back to HumScribe's own WAV reader, which understands the ds64 chunk.
+        if ((reader == nullptr || reader->lengthInSamples <= 0) && isRf64File (file))
+            return loadRf64 (file, name, fail);
+
         if (reader == nullptr)
             return fail ("\"" + name + "\" could not be opened. It may be damaged or in a format HumScribe cannot read. "
                          "Use WAV, AIFF, FLAC, OGG or MP3.");
 
         const double rate = reader->sampleRate;
         const auto numChannels = (int) reader->numChannels;
-        const auto length = reader->lengthInSamples;
+        auto length = reader->lengthInSamples;
 
         if (length <= 0 || numChannels <= 0 || ! (rate > 0.0))
             return fail ("\"" + name + "\" contains no audio.");
@@ -889,6 +901,25 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         engine::AudioClip loaded;
         loaded.sampleRate = rate;
 
+        // MP3: remove the encoder delay + decoder delay at the start and the padding at the end,
+        // so notes line up with the original audio (otherwise everything is ~25 ms late).
+        juce::int64 skip = 0;
+        if (file.hasFileExtension ("mp3"))
+        {
+            const auto gapless = engine::readMp3Gapless (file);
+            if (gapless.found)
+            {
+                skip = gapless.encoderDelay + engine::kMp3DecoderDelay;
+                length = std::max<juce::int64> (0, length - skip - std::max (0, gapless.padding - engine::kMp3DecoderDelay));
+                if (gapless.validSamples > 0)
+                    length = std::min (length, gapless.validSamples);   // the reader's estimate can be too long
+                if (length <= 0)
+                    return fail ("\"" + name + "\" contains no audio.");
+            }
+        }
+
+        bool truncated = false;
+
         try
         {
             loaded.samples.assign ((size_t) length, 0.0f);
@@ -901,8 +932,35 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             {
                 const int n = (int) std::min<juce::int64> (kChunk, length - pos);
                 chunk.clear();
-                if (! reader->read (chunk.getArrayOfWritePointers(), numChannels, pos, n))
-                    return fail ("\"" + name + "\" could not be read completely. The file may be damaged.");
+                if (! reader->read (chunk.getArrayOfWritePointers(), numChannels, skip + pos, n))
+                {
+                    // A damaged or cut-off file, or a reader that over-estimated the length (some MP3
+                    // variants): read on in small steps and keep everything that decodes.
+                    constexpr int kStep = 4096;
+                    juce::int64 good = pos;
+                    for (; good < length; good += kStep)
+                    {
+                        const int m = (int) std::min<juce::int64> (kStep, length - good);
+                        chunk.clear();
+                        if (! reader->read (chunk.getArrayOfWritePointers(), numChannels, skip + good, m))
+                            break;
+                        float* d = loaded.samples.data() + good;
+                        for (int ch = 0; ch < numChannels; ++ch)
+                        {
+                            const float* src = chunk.getReadPointer (ch);
+                            for (int i = 0; i < m; ++i)
+                                d[i] += src[i] * gain;
+                        }
+                    }
+                    pos = good;
+
+                    if (pos < (juce::int64) (0.3 * rate))
+                        return fail ("\"" + name + "\" could not be read. The file may be damaged, or it uses an MP3 "
+                                     "variant HumScribe cannot decode. Convert it to WAV and try again.");
+                    loaded.samples.resize ((size_t) pos);
+                    truncated = true;
+                    break;
+                }
 
                 float* dest = loaded.samples.data() + pos;
                 for (int ch = 0; ch < numChannels; ++ch)
@@ -918,12 +976,18 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             return fail ("There is not enough memory to load \"" + name + "\". Try a shorter file.");
         }
 
+        return finishLoad (std::move (loaded), name, truncated);
+    }
+
+    juce::Result finishLoad (engine::AudioClip loaded, const juce::String& name, bool truncated)
+    {
         for (auto& s : loaded.samples)
             if (! std::isfinite (s))
                 s = 0.0f;
 
         engine::rebuildPeaks (loaded);
         const bool silent = loaded.absolutePeak() < (float) kSilentPeak;
+        const double seconds = loaded.lengthSeconds();
 
         discardSession();
         installClip (std::move (loaded), name);
@@ -931,11 +995,48 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
         if (silent)
             setStatus ("\"" + name + "\" is silent, so there are no notes to find.", true);
+        else if (truncated)
+            setStatus ("\"" + name + "\" ends early (the file may be damaged); loaded the first "
+                       + formatDuration (seconds) + ".", true);
         else
             setStatus ("Loaded \"" + name + "\" (" + formatDuration (seconds) + ").", false);
 
         broadcast();
         return juce::Result::ok();
+    }
+
+    static bool isRf64File (const juce::File& file)
+    {
+        juce::FileInputStream in (file);
+        char magic[4] = {};
+        return in.openedOk() && in.read (magic, 4) == 4 && std::memcmp (magic, "RF64", 4) == 0;
+    }
+
+    template <typename FailFn>
+    juce::Result loadRf64 (const juce::File& file, const juce::String& name, FailFn& fail)
+    {
+        // Under the 10-minute import limit an RF64 file is at most a few hundred MB.
+        if (file.getSize() > ((juce::int64) 1 << 31))
+            return fail ("\"" + name + "\" is too large to import. Files up to "
+                         + formatDuration (kMaxImportSeconds) + " can be imported.");
+
+        juce::MemoryBlock data;
+        if (! file.loadFileAsData (data))
+            return fail ("\"" + name + "\" could not be read.");
+
+        hs::WavData wav;
+        std::string error;
+        const auto* bytes = static_cast<const uint8_t*> (data.getData());
+        if (! hs::readWavBytes (std::vector<uint8_t> (bytes, bytes + data.getSize()), wav, &error) || wav.mono.empty())
+            return fail ("\"" + name + "\" could not be read (" + juce::String (error) + ").");
+
+        if ((double) wav.mono.size() / wav.sampleRate > kMaxImportSeconds)
+            return fail ("\"" + name + "\" is longer than " + formatDuration (kMaxImportSeconds) + ". Trim it and try again.");
+
+        engine::AudioClip loaded;
+        loaded.sampleRate = wav.sampleRate;
+        loaded.samples = std::move (wav.mono);
+        return finishLoad (std::move (loaded), name, false);
     }
 
     //==========================================================================

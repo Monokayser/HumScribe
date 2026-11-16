@@ -146,8 +146,9 @@ void NotePlayer::process (int64_t blockStart, int numSamples, NoteEventBuffer& o
             if (a.endSample < blockEnd)
             {
                 const auto offset = (int) std::clamp<int64_t> (a.endSample - blockStart, 0, numSamples - 1);
-                out.add ({ offset, false, a.channel, a.pitch, 0.0f, a.drum });
-                removeActive (i);
+                // Never forget a sounding note: if the off cannot be queued it is retried next block.
+                if (out.add ({ offset, false, a.channel, a.pitch, 0.0f, a.drum }))
+                    removeActive (i);
             }
         }
     };
@@ -178,12 +179,16 @@ void NotePlayer::process (int64_t blockStart, int numSamples, NoteEventBuffer& o
             const int existing = findActive (list->midiChannel, it->pitch);
             if (existing >= 0)
             {
-                out.add ({ offset, false, list->midiChannel, it->pitch, 0.0f, list->drums });
+                if (! out.add ({ offset, false, list->midiChannel, it->pitch, 0.0f, list->drums }))
+                    continue;   // keep the sounding note; it ends normally later
                 removeActive (existing);
             }
 
-            if (numActive >= kMaxActive)
-                continue;   // never started, so it can never get stuck
+            // A note is only started when there is room left in this block for the note-offs of
+            // every sounding note including itself, so a dense block can drop note-ons (they are
+            // simply not played) but can never leave a key stuck.
+            if (numActive >= kMaxActive || out.freeSlots() < numActive + 2)
+                continue;
 
             if (! out.add ({ offset, true, list->midiChannel, it->pitch, it->velocity, list->drums }))
                 continue;

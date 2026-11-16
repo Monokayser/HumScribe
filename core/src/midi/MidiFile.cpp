@@ -58,8 +58,13 @@ std::vector<uint8_t> buildMidiFile (const std::vector<Note>& notes, const MidiWr
         if (! (n.end > n.start) || n.end <= 0.0)
             continue;
 
-        const auto on = (uint32_t) std::llround (std::max (0.0, n.start) * ticksPerSecond);
-        auto off = (uint32_t) std::llround (std::max (0.0, n.end) * ticksPerSecond);
+        // Skip anything whose tick would not fit in 32 bits rather than writing a wrapped time.
+        const double onTicks = std::max (0.0, n.start) * ticksPerSecond;
+        const double offTicks = std::max (0.0, n.end) * ticksPerSecond;
+        if (! std::isfinite (offTicks) || offTicks >= 4.0e9)
+            continue;
+        const auto on = (uint32_t) std::llround (onTicks);
+        auto off = (uint32_t) std::llround (offTicks);
         if (off <= on)
             off = on + 1;
 

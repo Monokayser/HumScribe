@@ -85,6 +85,8 @@ Type: filesandordirs; Name: "{code:GetVst3Dir}\HumScribe.vst3"
 ; Remember the VST3 folder so updates and uninstall use the same place.
 Root: HKA; Subkey: "Software\{#AppPublisher}\{#AppName}"; ValueType: string; ValueName: "Vst3Dir"; ValueData: "{code:GetVst3Dir}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\{#AppPublisher}\{#AppName}"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"
+; Remove the publisher key too when nothing else of ours is left in it (QA-010).
+Root: HKA; Subkey: "Software\{#AppPublisher}"; Flags: uninsdeletekeyifempty
 
 [Code]
 var
