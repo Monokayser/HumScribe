@@ -69,6 +69,37 @@ Open items it raised, for the QA phase:
 - A re-detect gesture and an editor drag gesture can fold into one undo step. The UI agent
   was told to guard against this.
 
+**UI merged.** The lead re-ran the snapshot tool: 66/66 checks pass. Paint takes 7.8 ms
+with 2,000 notes over 10 minutes. Real-processor screens (`20_real_loaded`, `21_real_analyzed`)
+were reviewed. pluginval strictness 10 passes with the real editor. Host bypass now releases
+sounding notes immediately (`processBlockBypassed`, test `bypass_during_playback_...`).
+
+**QA pass 1** (independent agent, real recordings) verdict: not ready.
+Real-data F1 values:
+- singing (CSD): 0.56
+- piano (MAESTRO): 0.72
+- drum kit-class (IDMT): 0.35; onsets alone 0.97
+
+Defects found: 2 High, 2 Medium, 7 Low.
+
+Lead fixes:
+- QA-002/009: the shared resampler is now polyphase for integer rate pairs and cancellable,
+  and DSP sanitize is cancellable. Worst cancel latency went from 4.6 s to 17 ms at 48 kHz and
+  from 14.2 s to 50 ms at 192 kHz; 192 kHz analysis is 1.2 to 2.2x faster.
+- QA-003: MP3 gapless tag (LAME/Lavc). Encoder delay plus the 529-sample decoder delay and the
+  padding are trimmed, and the Xing frame count caps the length. MP3s are now sample-aligned
+  with the WAV.
+- QA-005: a note-on is only started when every sounding note can still get its note-off in
+  the block, and an off that cannot be queued is retried.
+- QA-006: notes starting after 1 h are dropped and longer ones clipped; MIDI ticks that would
+  overflow 32 bits are skipped.
+- QA-007: RF64 fallback reader; short or over-estimated reads keep what decodes (truncated
+  files and 8 kHz MPEG-2.5 MP3 now load); empty files get a specific message.
+- QA-008: the manual is now shipped. QA-010: the publisher registry key is removed if empty.
+
+Open: QA-001/004 and voice accuracy on real singing (DSP agent), QA-011 (defaults, pending
+that agent's recommendation).
+
 ## Task checklist
 
 - [x] Reference video analysis
