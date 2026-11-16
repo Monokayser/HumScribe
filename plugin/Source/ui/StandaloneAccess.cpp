@@ -58,4 +58,13 @@ void showAudioSettings()
    #endif
 }
 
+void unmuteInput()
+{
+   #if JucePlugin_Build_Standalone
+    if (auto* h = holder())
+        if ((bool) h->getMuteInputValue().getValue())
+            h->getMuteInputValue().setValue (false);
+   #endif
+}
+
 } // namespace humscribe::ui::standalone

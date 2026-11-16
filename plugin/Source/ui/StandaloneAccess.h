@@ -19,4 +19,9 @@ int getActiveInputChannelCount();
 /** Opens JUCE's audio settings window (does nothing outside the Standalone app). */
 void showAudioSettings();
 
+/** JUCE's standalone wrapper mutes the input by default to avoid a speaker-to-mic feedback loop,
+    which would make Record capture silence. HumScribe does its own monitoring (off by default in
+    the Standalone app), so the wrapper's mute is switched off. Does nothing outside the Standalone app. */
+void unmuteInput();
+
 } // namespace humscribe::ui::standalone

@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "ui/StandaloneAccess.h"
 
 namespace humscribe
 {
@@ -108,6 +109,11 @@ HumScribeEditor::HumScribeEditor (HumScribeProcessor& p, std::unique_ptr<Session
     processor.getDocument().addChangeListener (this);
 
     lastState = source.getSessionState();
+
+    // Standalone app: JUCE mutes the microphone by default ("feedback loop" protection), which
+    // would make Record capture silence. Our own Monitor input is off by default there.
+    if (processor.isStandalone())
+        standalone::unmuteInput();
 
     // Restore the user's window size and panel state.
     const int w = juce::jlimit (kMinW, kMaxW, (int) processor.getUiPreference ("windowWidth", kDefaultW));

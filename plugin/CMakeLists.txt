@@ -46,6 +46,9 @@ target_compile_definitions(HumScribe PUBLIC
     JUCE_USE_FLAC=1
     JUCE_USE_OGGVORBIS=1
     JUCE_REPORT_APP_USAGE=0
+    # Standalone: Windows Audio (WASAPI) covers every device on Windows 10/11; skipping the
+    # legacy DirectSound scan shortens app start-up.
+    JUCE_DIRECTSOUND=0
     HS_ORT_RUNTIME_NAME="${HS_ORT_RUNTIME_NAME}"
     HS_VERSION_STRING="${PROJECT_VERSION}")
 
