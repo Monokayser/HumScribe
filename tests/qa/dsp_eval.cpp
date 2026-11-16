@@ -399,6 +399,67 @@ HS_TEST (dsp_real_voice_split)
                      cands[i].tune.f1, cands[i].tune.f100, cands[i].val.f1, cands[i].val.f100);
 }
 
+// Diagnostics: signed onset error of same-pitch matches within 150 ms, per file, and a
+// side-by-side listing of the file named by HS_DSP_VOICE_FILE (e.g. ND_bass).
+HS_TEST (dsp_debug_voice)
+{
+    const auto files = loadVoice();
+    const char* which = std::getenv ("HS_DSP_VOICE_FILE");
+    for (const auto& f : files)
+    {
+        const auto est = hs::decodeVoice (f.analysis, {});
+        std::vector<double> errs;
+        int voicedInRef = 0, framesInRef = 0;
+        for (const auto& r : f.ref)
+        {
+            double best = 1.0;
+            for (const auto& e : est)
+                if (e.pitch == r.pitch && std::abs (e.start - r.start) < std::abs (best))
+                    best = e.start - r.start;
+            if (std::abs (best) <= 0.15)
+                errs.push_back (best);
+            for (size_t k = (size_t) (r.start * f.analysis.frameRate); k < (size_t) (r.end * f.analysis.frameRate) && k < f.analysis.numFrames(); ++k)
+            {
+                ++framesInRef;
+                voicedInRef += f.analysis.midiPitch[k] > 0.0f && f.analysis.voicedProb[k] > 0.35f;
+            }
+        }
+        std::sort (errs.begin(), errs.end());
+        std::printf ("    %-11s onset err (est - ref) of %zu same-pitch matches: median %+.0f ms, q25 %+.0f, q75 %+.0f; voiced frames inside ref notes %.0f%%\n",
+                     f.name.c_str(), errs.size(), errs.empty() ? 0.0 : 1000 * errs[errs.size() / 2], errs.empty() ? 0.0 : 1000 * errs[errs.size() / 4],
+                     errs.empty() ? 0.0 : 1000 * errs[errs.size() * 3 / 4], framesInRef > 0 ? 100.0 * voicedInRef / framesInRef : 0.0);
+        const char* range = std::getenv ("HS_DSP_VOICE_RANGE");
+        if (which != nullptr && f.name == which && range != nullptr)
+        {
+            double t0 = 0, t1 = 0;
+            std::sscanf (range, "%lf,%lf", &t0, &t1);
+            const auto& a = f.analysis;
+            for (size_t k = (size_t) (t0 * a.frameRate); k < (size_t) (t1 * a.frameRate) && k < a.numFrames(); ++k)
+                std::printf ("      t %.3f  pitch %6.2f  prob %.2f  level %6.1f  onset %.2f\n", k / a.frameRate, a.midiPitch[k], a.voicedProb[k],
+                             a.levelDb[k], a.onsetStrength[k]);
+        }
+        if (which != nullptr && f.name == which)
+        {
+            size_t j = 0;
+            for (const auto& r : f.ref)
+            {
+                while (j < est.size() && est[j].start < r.start - 0.15)
+                {
+                    std::printf ("        %26s | est %7.3f-%7.3f p%3d\n", "", est[j].start, est[j].end, est[j].pitch);
+                    ++j;
+                }
+                std::printf ("      ref %7.3f-%7.3f p%3d |", r.start, r.end, r.pitch);
+                if (j < est.size() && est[j].start <= r.start + 0.15)
+                {
+                    std::printf (" est %7.3f-%7.3f p%3d", est[j].start, est[j].end, est[j].pitch);
+                    ++j;
+                }
+                std::printf ("\n");
+            }
+        }
+    }
+}
+
 //==============================================================================
 // Feature dump for classifier design: one CSV row per candidate onset with the reference
 // instruments within +-30 ms. Run explicitly: hs_tests_qa dsp_dump_drum_features

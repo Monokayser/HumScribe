@@ -205,6 +205,27 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     for (size_t f = 0; f < n; ++f)
         voiced[f] = pitchAt (f) > 0.0f && probAt (f) >= probThreshold && levelAt (f) >= floorDb;
 
+    // Pitch-stability voicing. pYIN's voicing probability collapses on some real voices (low
+    // male voices, breathy or reverberant takes) while its pitch track stays steady, so a frame
+    // also counts as pitched when the track moves smoothly for ~70 ms around it and the level
+    // is well above the take's floor. Noise and breath give a wandering track.
+    {
+        const int r = std::max (2, (int) std::lround (0.035 * fr));
+        const float stableFloorDb = std::max (refDb - (16.0f + 20.0f * sens), -50.0f - 20.0f * sens);
+        std::vector<char> extra (n, 0);
+        for (size_t f = (size_t) r; f + (size_t) r < n; ++f)
+        {
+            if (voiced[f] || pitchAt (f) <= 0.0f || levelAt (f) < stableFloorDb)
+                continue;
+            bool steady = true;
+            for (size_t g = f - (size_t) r + 1; g <= f + (size_t) r && steady; ++g)
+                steady = pitchAt (g) > 0.0f && pitchAt (g - 1) > 0.0f && std::abs (pitchAt (g) - pitchAt (g - 1)) < 0.5f;
+            extra[f] = steady;
+        }
+        for (size_t f = 0; f < n; ++f)
+            voiced[f] = voiced[f] || extra[f];
+    }
+
     // Runs shorter than ~35 ms are clicks or glitches, not notes.
     const int minRun = std::max (2, (int) std::lround (0.035 * fr));
     for (size_t f = 0; f < n;)
@@ -483,6 +504,46 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
 
     if (segs.empty())
         return {};
+
+    // Scoops and sags: real singers often attack a note from a neighbouring semitone or let
+    // it droop at the end. A short segment attached (no re-attack) to a much longer one a
+    // semitone or two away, whose pitch is gliding rather than resting on its own semitone,
+    // belongs to the longer note.
+    {
+        const int maxGlide = (int) std::lround ((0.12 + 0.16 * smooth) * fr);
+        auto isPlateau = [&] (const Seg& sg)
+        {
+            const int len = sg.e - sg.s + 1;
+            int near = 0;
+            for (int g = sg.s; g <= sg.e; ++g)
+                near += std::abs (q[(size_t) g] - (float) sg.pitch) < 0.35f;
+            const int third = std::max (1, len / 3);
+            std::vector<float> head, tail;
+            for (int g = sg.s; g < sg.s + third; ++g) head.push_back (q[(size_t) g]);
+            for (int g = sg.e - third + 1; g <= sg.e; ++g) tail.push_back (q[(size_t) g]);
+            const float slope = medianOf (tail) - medianOf (head);
+            return near >= (int) std::ceil (0.6 * len) && std::abs (slope) < 0.5f;
+        };
+        auto attached = [&] (size_t a, size_t b)  // b directly follows a without a re-attack
+        { return segs[b].s - segs[a].e - 1 <= touchFrames && ! segs[b].articulated && std::abs (segs[a].pitch - segs[b].pitch) <= 2; };
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            for (size_t i = 0; i < segs.size() && ! changed; ++i)
+            {
+                const int len = segs[i].e - segs[i].s + 1;
+                if (len > maxGlide || isPlateau (segs[i]))
+                    continue;
+                const bool intoNext = i + 1 < segs.size() && attached (i, i + 1) && segs[i + 1].e - segs[i + 1].s + 1 >= 2 * len;
+                const bool intoPrev = i > 0 && attached (i - 1, i) && segs[i - 1].e - segs[i - 1].s + 1 >= 2 * len;
+                if (intoNext)
+                    mergeInto (segs, i + 1, i);
+                else if (intoPrev)
+                    mergeInto (segs, i - 1, i);
+                changed = intoNext || intoPrev;
+            }
+        }
+    }
 
     // Legato pitch changes: the minimum-cost path switches near the middle of the glide
     // (and a fast leap may leave a few unvoiced frames). The note really starts where
