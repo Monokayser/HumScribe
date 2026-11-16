@@ -267,6 +267,11 @@ plus `4318962`.
   | HumScribe-1.0.0-Windows-x64-Setup.exe | 18,421,982 | `62b0ff0d70f598a925c1320e21181e00abab2ce94785c1500f46875e25d57c96` |
   | HumScribe-1.0.0-Windows-x64.zip | 24,758,008 | `923c29a0c0d6e327ae75a644c4eb1e98287609a3640376130a347229c9692bc3` |
 
+  **These checksums are for `4318962`.** `main` has since gained `a9bc5da`, a docs-only commit: README, release
+  notes, performance and DAW reports, VERSION, and a one-line manual change about Shortest note (QA-011). The
+  script stages `docs/Release-Notes.md` and the manual into the installer, so the final installer's checksums will
+  differ. The product sources are unchanged by that commit. QA did not rebuild or review it.
+
   The plugin binary is identical in the build output, the stage and the installed bundle (SHA-256 `3de0fc5c…`).
   The installed `HumScribe.exe` matches the stage (`6364d59d…`). The installer and binaries are **not
   code-signed**, so Windows SmartScreen will warn.
