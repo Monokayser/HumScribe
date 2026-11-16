@@ -140,7 +140,13 @@ if (-not $SkipPluginval) {
     foreach ($bundle in @(@{ Name = 'VST3'; Path = "$stage\VST3\HumScribe.vst3" }, @{ Name = 'LV2'; Path = "$stage\LV2\HumScribe.lv2" })) {
         Write-Host "Running pluginval on $($bundle.Name) (strictness 10)"
         $log = Join-Path $logs "pluginval-$($bundle.Name).txt"
-        $code = Invoke-Native $pv @('--strictness-level', '10', '--timeout-ms', '600000', '--output-dir', $logs, '--validate', $bundle.Path) $log
+        # LV2 hosts (lilv) also scan the system LV2 folders; an installed HumScribe there has the same
+        # plugin URI and would shadow the staged bundle. Restrict the search to the staged folder.
+        $savedLv2Path = $env:LV2_PATH
+        if ($bundle.Name -eq 'LV2') { $env:LV2_PATH = Split-Path -Parent $bundle.Path }
+        try {
+            $code = Invoke-Native $pv @('--strictness-level', '10', '--timeout-ms', '600000', '--output-dir', $logs, '--validate', $bundle.Path) $log
+        } finally { $env:LV2_PATH = $savedLv2Path }
         if ($code -ne 0) { throw "pluginval failed on $($bundle.Name) - see $log" }
     }
 }
