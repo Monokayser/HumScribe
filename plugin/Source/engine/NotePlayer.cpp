@@ -15,8 +15,8 @@ std::unique_ptr<NoteList> NoteList::fromNotes (const std::vector<hs::Note>& note
 
     for (const auto& n : notes)
     {
-        if (! std::isfinite (n.start) || ! std::isfinite (n.end) || n.end <= n.start)
-            continue;
+        if (n.muted || ! std::isfinite (n.start) || ! std::isfinite (n.end) || n.end <= n.start)
+            continue;   // muted notes are never played
 
         Item item;
         item.start = std::max (0.0, n.start);

@@ -12,9 +12,11 @@ struct MidiWriteOptions
     int ppq = 480;            // ticks per quarter note
     int channel = 0;          // 0-based; use 9 for General MIDI drums
     std::string trackName = "HumScribe";
+    int program = -1;         // General MIDI program (0..127) written at the start, or -1 for none
 };
 
-/** Builds a format-0 Standard MIDI File (tempo + track name + notes). */
+/** Builds a format-0 Standard MIDI File (tempo + track name + optional program + notes).
+    Muted notes are not written. */
 std::vector<uint8_t> buildMidiFile (const std::vector<Note>& notes, const MidiWriteOptions& options);
 
 /** Writes the file to disk. Path is UTF-8. */

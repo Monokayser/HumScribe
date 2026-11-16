@@ -55,7 +55,7 @@ std::vector<uint8_t> buildMidiFile (const std::vector<Note>& notes, const MidiWr
 
     for (const auto& n : notes)
     {
-        if (! (n.end > n.start) || n.end <= 0.0)
+        if (n.muted || ! (n.end > n.start) || n.end <= 0.0)
             continue;
 
         // Skip anything whose tick would not fit in 32 bits rather than writing a wrapped time.
@@ -94,6 +94,14 @@ std::vector<uint8_t> buildMidiFile (const std::vector<Note>& notes, const MidiWr
     // Time signature 4/4
     track.push_back (0x00); track.push_back (0xff); track.push_back (0x58); track.push_back (0x04);
     track.push_back (4); track.push_back (2); track.push_back (24); track.push_back (8);
+
+    // General MIDI program change, so players that honour it pick a similar sound.
+    if (options.program >= 0 && options.program <= 127)
+    {
+        track.push_back (0x00);
+        track.push_back ((uint8_t) (0xc0 | channel));
+        track.push_back ((uint8_t) options.program);
+    }
 
     uint32_t lastTick = 0;
     for (const auto& e : events)

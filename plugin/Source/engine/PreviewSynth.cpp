@@ -275,4 +275,7 @@ void PreviewSynth::renderDrum (Voice& v, float* out, int numSamples) noexcept
     }
 }
 
+// Placeholder until the instrument engine lands: every instrument uses the original tone.
+void PreviewSynth::setInstrument (int) noexcept {}
+
 } // namespace humscribe::engine

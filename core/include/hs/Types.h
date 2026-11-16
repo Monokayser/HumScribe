@@ -28,6 +28,7 @@ struct Note
     int pitch = 60;           // MIDI note number 0..127
     float velocity = 0.8f;    // 0..1
     float confidence = 1.0f;  // 0..1, how sure the detector is (drums: of the class)
+    bool muted = false;       // muted by the user: kept for editing, never played or exported
 
     double length() const { return end - start; }
 };

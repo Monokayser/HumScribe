@@ -37,10 +37,13 @@ target_sources(HumScribe PRIVATE ${HS_PLUGIN_SOURCES})
 target_include_directories(HumScribe PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Source")
 
 # The Basic Pitch model (230 KB) is embedded, so the plugin works fully offline.
+# Sound samples for the realistic preview instruments (plugin/Resources/samples/*) are embedded too.
+file(GLOB_RECURSE HS_SAMPLE_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/samples/*")
+list(FILTER HS_SAMPLE_FILES EXCLUDE REGEX "(README|LICENSE|[.]md|[.]txt)$")
 juce_add_binary_data(HumScribeData
     HEADER_NAME "HumScribeData.h"
     NAMESPACE HumScribeData
-    SOURCES "${HS_MODEL_FILE}")
+    SOURCES "${HS_MODEL_FILE}" ${HS_SAMPLE_FILES})
 set_target_properties(HumScribeData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_compile_definitions(HumScribe PUBLIC

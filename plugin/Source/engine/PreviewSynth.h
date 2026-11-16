@@ -26,6 +26,10 @@ public:
     /** Releases every sounding pitched note (drums finish their natural decay). */
     void allNotesOff() noexcept;
 
+    /** Chooses the sound for pitched notes (humscribe::Instrument). Notes already sounding keep
+        their instrument; new notes use the new one. Audio thread; no allocation. */
+    void setInstrument (int instrumentIndex) noexcept;
+
     /** Adds numSamples of output to `out`. */
     void render (float* out, int numSamples) noexcept;
 

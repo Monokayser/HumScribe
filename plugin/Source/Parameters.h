@@ -44,6 +44,7 @@ namespace ParamID
     inline constexpr const char* playAudio        = "playAudio";         // bool: play the recording during playback
     inline constexpr const char* playNotes        = "playNotes";         // bool: play detected notes during playback
     inline constexpr const char* previewLevel     = "previewLevel";      // 0..1 level of the built-in note preview synth
+    inline constexpr const char* instrument       = "instrument";        // choice: Instrument (engine/Instruments.h)
 }
 
 /** Quantize choice index -> grid. division == 0 means Off. */
@@ -55,6 +56,7 @@ juce::StringArray importContentNames();
 juce::StringArray quantizeNames();
 juce::StringArray keyNames();
 juce::StringArray scaleNames();
+juce::StringArray instrumentNames();
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 

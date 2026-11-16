@@ -1,5 +1,6 @@
 #include "Parameters.h"
 
+#include "engine/Instruments.h"
 #include "hs/NoteOps.h"
 
 namespace humscribe
@@ -29,6 +30,14 @@ juce::StringArray scaleNames()
     juce::StringArray names;
     for (int i = 0; i < (int) hs::Scale::Count; ++i)
         names.add (hs::scaleName ((hs::Scale) i));
+    return names;
+}
+
+juce::StringArray instrumentNames()
+{
+    juce::StringArray names;
+    for (int i = 0; i < kNumInstruments; ++i)
+        names.add (instrumentName ((Instrument) i));
     return names;
 }
 
@@ -75,6 +84,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamID::playAudio, 1 }, "Play recording", true));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamID::playNotes, 1 }, "Play notes", true));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::previewLevel, 1 }, "Note preview level", unit, 0.7f, percent));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::instrument, 1 }, "Note sound", instrumentNames(), 0));
 
     return layout;
 }
