@@ -75,7 +75,13 @@
 </ol>
 <div class="tip">HumScribe passes the track's sound through while <i>Monitor input</i> is on (Advanced). If you hear yourself twice, turn monitoring off in HumScribe or in FL Studio.</div>
 <p>Tempo: when the DAW supplies a tempo, HumScribe uses it for the grid and for the exported file, so the notes line up with your project. Otherwise it uses the tempo it detects in your recording, or the value you set under <i>Advanced → Tempo</i>.</p>
-<p>Other DAWs (Ableton Live, Cubase, REAPER, Studio One, Bitwig) work the same way: put HumScribe on an audio track that receives your microphone or plays the audio you want to convert.</p>
+<h3>Other DAWs and music software</h3>
+<ul>
+  <li><b>Ableton Live, Cubase, Studio One, REAPER, Bitwig, Cakewalk, Reason, Mixcraft, Waveform, Audacity</b> and most other Windows DAWs: rescan your <b>VST3</b> plugins, then put HumScribe on an audio track that receives your microphone or plays the audio you want to convert.</li>
+  <li><b>Ardour, Mixbus, Carla, Qtractor</b>: use the <b>LV2</b> version (installed automatically) or VST3.</li>
+  <li><b>Software that cannot load plugins</b> (notation programs such as MuseScore, Sibelius or Dorico, music apps, older DAWs): open the <b>HumScribe app</b> from the Start menu, record or open a file, then click <b>Export MIDI</b> and import the <code>.mid</code> file.</li>
+  <li><b>Hardware mixers and audio interfaces</b> (for example Soundcraft or Focusrite): connect them to the computer and choose them as the input of your DAW track, or of the HumScribe app under <i>Audio settings</i>.</li>
+</ul>
 
 <h2 id="standalone">The standalone app</h2>
 <p>Start <b>HumScribe</b> from the Start menu to use it without a DAW. On first start the <b>setup guide</b> checks the AI engine, lets you pick your microphone (<b>Audio settings…</b>) and shows a live level meter so you can see your voice arriving. Reopen the guide any time with the <b>?</b> button.</p>

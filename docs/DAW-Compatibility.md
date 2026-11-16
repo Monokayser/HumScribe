@@ -9,24 +9,54 @@ two is the case.
 
 | Check | Tool | Result |
 |---|---|---|
-| VST3 loads, scans and passes host-behaviour tests at the strictest level (10): parameters, state save/restore, editor open/close while processing, automation, fuzzed parameters, buses, sample rates 44.1–192 kHz, block sizes 1–8192, threading | Tracktion **pluginval 1.0.4**, `--strictness-level 10` | **SUCCESS** on the built bundle (2026-11-16), and on the installed bundle in QA pass 1 |
+| VST3 **and LV2** load, scan and pass host-behaviour tests at the strictest level (10): parameters, state save/restore, editor open/close while processing, automation, fuzzed parameters, buses, sample rates 44.1–192 kHz, block sizes 1–8192, threading | Tracktion **pluginval 1.0.4**, `--strictness-level 10` | **SUCCESS** on the built bundle (2026-11-16), and on the installed bundle in QA pass 1 |
 | Steinberg's own `validator` | — | Not run (not shipped with JUCE; no SDK validator binary on this machine) |
 | Mono and stereo buses, MIDI output, no latency, bypass releases notes | `HumScribeProcessorTests` | Pass |
 | Project state restore, including damaged or hostile data | `HumScribeProcessorTests`, QA tests | Pass |
 | Standalone app starts, shows its window, records from the default input, closes cleanly | Manual and QA | Pass (window after about 4.5 s, exit code 0) |
 | Install / uninstall (per user) | QA pass 1, lead | Pass |
 
-## Target hosts (untested)
+## How HumScribe reaches each kind of software
 
-| Host | Format | Expected integration | Status |
-|---|---|---|---|
-| **FL Studio 21/2024/2025** (Windows) | VST3 effect on a Mixer insert | Audio from the mixer track's input; drag MIDI from **Export MIDI** onto the Playlist, a Channel's piano roll or the Channel rack; or save a `.mid` file and drag it in from Explorer | **Untested** |
-| Ableton Live 11/12 | VST3 audio effect | Audio track input, monitoring *In*; drag into a MIDI clip slot | Untested |
-| Cubase / Nuendo 12+ | VST3 insert | Audio track; drag MIDI onto a MIDI or instrument track | Untested |
-| REAPER 6/7 | VST3 FX | Audio track; drag MIDI into the arrange view | Untested |
-| Studio One, Bitwig, Reason 12+ | VST3 | Same pattern | Untested |
-| Logic Pro / GarageBand | AU (macOS build) | — | **Not built or tested** (macOS) |
-| Pro Tools | AAX | — | **Not supported** (AAX not built) |
+| Kind of software | Use | Format |
+|---|---|---|
+| DAWs that load VST3 (nearly all current Windows DAWs) | Insert HumScribe on an audio track | **VST3** |
+| DAWs that load LV2 | Insert HumScribe on an audio track | **LV2** |
+| Software with no plugin support: notation programs (MuseScore, Sibelius, Dorico), music apps, older DAWs, hardware workflows | Run the **standalone app** (Start menu), then **Export MIDI** to a `.mid` file and import it | Standalone + Standard MIDI File |
+| Hardware mixers and audio interfaces (Soundcraft, Behringer, Focusrite, ...) | Not plugin hosts. Connect the mixer or interface to the computer and pick it as the input of the DAW track (or of the standalone app) | — |
+
+## Target hosts (untested in the host itself)
+
+pluginval strictness 10 passes for both VST3 and LV2. A host-specific session has not been run for
+any host below.
+
+| Host | Format to use | How HumScribe fits |
+|---|---|---|
+| **FL Studio 20, 21, 2024, 2025** | VST3 | Mixer insert; drag MIDI to the Playlist or a Channel's piano roll |
+| Ableton Live 11, 12 | VST3 | Audio track insert; drag into a MIDI clip slot |
+| Cubase / Nuendo 12+ | VST3 | Audio track insert; drag onto a MIDI/instrument track |
+| Studio One 5, 6, 7 | VST3 | Audio track insert; drag onto an instrument track |
+| REAPER 6, 7 | VST3 (or LV2) | Track FX; drag into the arrange view |
+| Bitwig Studio 4, 5 | VST3 | Audio track device; drag into a clip |
+| Cakewalk / Sonar | VST3 | Audio track FX; drag onto a MIDI track |
+| Reason 12+ (rack plugin) | VST3 | Audio effect; export a MIDI file and import it |
+| Mixcraft 9, 10, Waveform (Tracktion) 11+, Acid Pro 10+, Samplitude/Sequoia, MAGIX Music Maker | VST3 | Audio effect; export or drag a MIDI file |
+| Audacity 3.2+ | VST3 | Real-time effect; use **Export MIDI** (Audacity has no MIDI tracks) |
+| Ardour, Harrison Mixbus, Carla, Qtractor | LV2 (or VST3) | Audio track plugin |
+| Logic Pro, GarageBand | AU (macOS) | **Not built** (macOS build not made yet) |
+| Pro Tools | AAX | **Not supported** (needs an Avid developer agreement and PACE signing) |
+
+### Formats not provided, and why
+* **CLAP:** JUCE 9.0.5 has no CLAP target, and the community add-on officially supports JUCE 6–8.
+  Every CLAP host on Windows (Bitwig, REAPER, Studio One) also loads VST3.
+* **VST2:** Steinberg withdrew the VST2 SDK; it cannot be legally obtained for new products. Hosts that
+  load only VST2 are now rare; use the standalone app with them.
+* **AAX:** see Pro Tools above.
+
+### Audio channel layouts
+HumScribe accepts any mono/stereo input and output pairing: mono→mono, stereo→stereo, mono→stereo
+(monitored on both sides) and stereo→mono (monitored as the mix). It always analyses a mono mix of
+the input.
 
 ## Known integration notes and risks
 

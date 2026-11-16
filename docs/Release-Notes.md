@@ -1,6 +1,6 @@
 # HumScribe 1.0.0 — release notes
 
-First release. Windows 10/11 x64: VST3 plugin and standalone app.
+First release. Windows 10/11 x64: VST3 and LV2 plugins and a standalone app.
 
 ## What it does
 Records or imports audio and turns it into editable MIDI in three steps:
@@ -27,7 +27,7 @@ Also included:
 ## Verification summary
 - 121 automated tests pass on the release build: 10 core, 23 DSP, 30 AI, 13 QA and 45 processor.
 - The headless UI snapshot tool passes 66 checks.
-- pluginval at strictness 10: SUCCESS.
+- pluginval at strictness 10: SUCCESS for VST3 and LV2.
 - Two independent QA passes; all their defects are fixed. See `docs/qa/Final-QA-Summary.md`.
 
 ## Known limitations
@@ -43,7 +43,7 @@ Also included:
 - Analysis runs after recording, not live.
 - The recorded audio is not stored in the DAW project; the notes and settings are.
 - The standalone app takes about 4–5 s to open while Windows audio devices are scanned.
-- No macOS, AU, CLAP or AAX builds in this release. macOS is configured in CMake/CI but has not
+- No macOS/AU, CLAP, VST2 or AAX builds in this release (see `DAW-Compatibility.md` for why). macOS is configured in CMake/CI but has not
   been built or tested.
 - Opus-in-Ogg files are not supported; convert them to WAV.
 
