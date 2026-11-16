@@ -33,6 +33,7 @@ namespace ParamID
     inline constexpr const char* quantizeStrength = "quantizeStrength";  // 0..1
     inline constexpr const char* scaleKey         = "scaleKey";          // choice: C..B
     inline constexpr const char* scaleType        = "scaleType";         // choice: Off, Major, Minor, ... (hs::Scale)
+    inline constexpr const char* autoScale        = "autoScale";         // bool: detect the key and snap notes to it
     inline constexpr const char* octave           = "octave";            // int -3..3
 
     // Tempo

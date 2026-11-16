@@ -28,7 +28,10 @@ juce_add_plugin(HumScribe
     AU_MAIN_TYPE kAudioUnitType_MusicEffect
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "HumScribe records your voice or instrument so it can turn it into MIDI notes."
-    DESCRIPTION "Turn humming, singing, drums and instruments into editable MIDI")
+    DESCRIPTION "Turn humming, singing, drums and instruments into editable MIDI"
+    # App icon (window, taskbar, Start menu); regenerate with scripts/make-icon.py
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon/icon_1024.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon/icon_256.png")
 
 file(GLOB_RECURSE HS_PLUGIN_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp"

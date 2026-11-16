@@ -12,6 +12,7 @@
 
 #include "engine/AudioImport.h"
 #include "engine/ClipData.h"
+#include "engine/Instruments.h"
 #include "engine/NotePlayer.h"
 #include "engine/PreviewSynth.h"
 #include "engine/RtHandoff.h"
@@ -52,7 +53,7 @@ namespace
     const char* const kRedetectParams[] = {
         ParamID::sensitivity, ParamID::minNoteMs, ParamID::smoothing, ParamID::splitRepeated,
         ParamID::monophonic, ParamID::quantize, ParamID::quantizeStrength, ParamID::scaleKey,
-        ParamID::scaleType, ParamID::octave, ParamID::tempoMode, ParamID::tempo
+        ParamID::scaleType, ParamID::octave, ParamID::tempoMode, ParamID::tempo, ParamID::autoScale
     };
 
     juce::String formatDuration (double seconds)
@@ -282,6 +283,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         pPlayAudio     = vts.getRawParameterValue (ParamID::playAudio);
         pPlayNotes     = vts.getRawParameterValue (ParamID::playNotes);
         pPreviewLevel  = vts.getRawParameterValue (ParamID::previewLevel);
+        pAutoScale     = vts.getRawParameterValue (ParamID::autoScale);
+        pInstrument    = vts.getRawParameterValue (ParamID::instrument);
 
         for (auto* id : kRedetectParams)
             vts.addParameterListener (id, this);
@@ -340,6 +343,11 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     juce::AudioFormatManager formats;
 
     std::atomic<float>* pMode = nullptr;
+    std::atomic<float>* pAutoScale = nullptr;
+    std::atomic<float>* pInstrument = nullptr;
+    // Key found by the last detection (written on the message thread, read from anywhere).
+    mutable std::atomic<int> detectedRoot { 0 }, detectedScale { 0 };
+    mutable std::atomic<float> detectedConfidence { 0.0f };
     std::atomic<float>* pImportContent = nullptr;
     std::atomic<float>* pSensitivity = nullptr;
     std::atomic<float>* pMinNoteMs = nullptr;
@@ -410,6 +418,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         engine::NotePlayer player;
         engine::PreviewSynth synth;
         engine::NoteEventBuffer events;
+        int instrument = -1;   // last value passed to synth.setInstrument
         juce::SmoothedValue<float> previewGain;
         std::vector<float> mono, work, synthOut;
     } rt;
@@ -523,13 +532,32 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     {
         if (mode != hs::Mode::Drums)
         {
+            // Key detection runs on the notes as detected, before any correction, so the display
+            // always shows what was actually performed.
+            const auto guess = hs::detectScale (notes);
+            detectedRoot.store (guess.root);
+            detectedScale.store ((int) guess.scale);
+            detectedConfidence.store (guess.confidence);
+
             const int octave = juce::roundToInt (pOctave->load());
             if (octave != 0)
                 hs::transpose (notes, octave * 12);
 
-            const auto scale = (hs::Scale) juce::jlimit (0, (int) hs::Scale::Count - 1, juce::roundToInt (pScaleType->load()));
-            if (scale != hs::Scale::Chromatic)
-                hs::snapToScale (notes, juce::jlimit (0, 11, juce::roundToInt (pScaleKey->load())), scale);
+            if (pAutoScale->load() > 0.5f)
+            {
+                if (guess.scale != hs::Scale::Chromatic)
+                    hs::snapToScale (notes, guess.root, guess.scale);
+            }
+            else
+            {
+                const auto scale = (hs::Scale) juce::jlimit (0, (int) hs::Scale::Count - 1, juce::roundToInt (pScaleType->load()));
+                if (scale != hs::Scale::Chromatic)
+                    hs::snapToScale (notes, juce::jlimit (0, 11, juce::roundToInt (pScaleKey->load())), scale);
+            }
+        }
+        else
+        {
+            detectedScale.store ((int) hs::Scale::Chromatic);
         }
 
         const auto q = quantizeChoiceFromIndex (juce::roundToInt (pQuantize->load()));
@@ -1455,6 +1483,14 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         const bool playAudio = pPlayAudio->load() > 0.5f;
         const bool playNotes = pPlayNotes->load() > 0.5f;
         rt.previewGain.setTargetValue (juce::jlimit (0.0f, 1.0f, pPreviewLevel->load()));
+        {
+            const int instrument = juce::jlimit (0, kNumInstruments - 1, juce::roundToInt (pInstrument->load()));
+            if (instrument != rt.instrument)
+            {
+                rt.instrument = instrument;
+                rt.synth.setInstrument (instrument);
+            }
+        }
 
         // Auditions start at the top of the block.
         {
@@ -1885,6 +1921,9 @@ juce::Result HumScribeProcessor::exportMidi (const juce::File& destination) cons
     options.bpm = getEffectiveTempo();
     options.channel = document.getKind() == hs::Mode::Drums ? 9 : 0;
     options.trackName = getSuggestedMidiName().toStdString();
+    if (document.getKind() != hs::Mode::Drums)
+        options.program = instrumentGmProgram ((Instrument) juce::jlimit (0, kNumInstruments - 1,
+                                                juce::roundToInt (impl->pInstrument->load())));
 
     if (! hs::writeMidiFile (destination.getFullPathName().toStdString(), notes, options))
         return fail ("\"" + destination.getFileName() + "\" could not be written. The folder may be read-only "
@@ -1923,6 +1962,85 @@ juce::File HumScribeProcessor::createTempMidiFile() const
         return {};
 
     return target;
+}
+
+juce::File HumScribeProcessor::createTempMidiFileForNotes (const std::vector<hs::Note>& notes, const juce::String& nameSuffix) const
+{
+    std::vector<hs::Note> chosen;
+    for (const auto& n : notes)
+        if (! n.muted && n.end > n.start)
+            chosen.push_back (n);
+
+    if (chosen.empty())
+    {
+        impl->setStatus ("Select some notes that are not muted first.", true);
+        return {};
+    }
+
+    // Start the file at the bar that holds the first note, so a dropped selection keeps its place
+    // in the bar (beat 3 stays beat 3).
+    double first = chosen.front().start;
+    for (const auto& n : chosen)
+        first = std::min (first, n.start);
+    const double bar = 240.0 / juce::jmax (1.0, getEffectiveTempo());
+    const double offset = std::floor (first / bar + 1.0e-9) * bar;
+    for (auto& n : chosen)
+    {
+        n.start -= offset;
+        n.end -= offset;
+    }
+
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("HumScribe");
+    if (! folder.isDirectory() && ! folder.createDirectory().wasOk())
+    {
+        impl->setStatus ("The temporary folder for MIDI files could not be created.", true);
+        return {};
+    }
+
+    const auto name = juce::File::createLegalFileName (getSuggestedMidiName() + " " + nameSuffix).trim();
+    auto target = folder.getChildFile (name + ".mid");
+    if (target.exists() && ! target.deleteFile())
+        target = folder.getNonexistentChildFile (name, ".mid", false);
+
+    hs::MidiWriteOptions options;
+    options.bpm = getEffectiveTempo();
+    options.channel = document.getKind() == hs::Mode::Drums ? 9 : 0;
+    options.trackName = name.toStdString();
+    if (document.getKind() != hs::Mode::Drums)
+        options.program = instrumentGmProgram ((Instrument) juce::jlimit (0, kNumInstruments - 1,
+                                                juce::roundToInt (impl->pInstrument->load())));
+
+    if (! hs::writeMidiFile (target.getFullPathName().toStdString(), chosen, options))
+    {
+        impl->setStatus ("The MIDI file for the selection could not be written.", true);
+        return {};
+    }
+    return target;
+}
+
+HumScribeProcessor::DetectedScale HumScribeProcessor::getDetectedScale() const
+{
+    DetectedScale d;
+    d.scale = impl->detectedScale.load();
+    d.valid = d.scale != (int) hs::Scale::Chromatic && hasAnalysis();
+    d.root = impl->detectedRoot.load();
+    d.confidence = impl->detectedConfidence.load();
+    return d;
+}
+
+void HumScribeProcessor::applyDetectedScale()
+{
+    const auto d = getDetectedScale();
+    if (! d.valid)
+        return;
+    auto set = [this] (const char* id, float plainValue)
+    {
+        if (auto* p = apvts.getParameter (id))
+            p->setValueNotifyingHost (p->convertTo0to1 (plainValue));
+    };
+    set (ParamID::autoScale, 0.0f);
+    set (ParamID::scaleKey, (float) d.root);
+    set (ParamID::scaleType, (float) d.scale);
 }
 
 juce::String HumScribeProcessor::getSuggestedMidiName() const

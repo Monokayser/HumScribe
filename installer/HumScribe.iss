@@ -47,6 +47,7 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#AppName} {#AppVersion}
 UninstallDisplayIcon={app}\HumScribe.exe
+SetupIconFile=HumScribe.ico
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
@@ -76,9 +77,9 @@ Source: "{#StageDir}\Standalone\*"; DestDir: "{app}"; Components: standalone; Fl
 Source: "{#StageDir}\Docs\*"; DestDir: "{app}\Docs"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\HumScribe.exe"; Components: standalone
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\HumScribe.exe"; IconFilename: "{app}\HumScribe.exe"; Components: standalone
 Name: "{autoprograms}\{#AppName} User Manual"; Filename: "{app}\Docs\User-Manual.html"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\HumScribe.exe"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\HumScribe.exe"; IconFilename: "{app}\HumScribe.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\HumScribe.exe"; Description: "Open HumScribe now"; Components: standalone; Flags: postinstall nowait skipifsilent unchecked

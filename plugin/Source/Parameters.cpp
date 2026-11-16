@@ -74,6 +74,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::quantizeStrength, 1 }, "Quantize strength", unit, 1.0f, percent));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::scaleKey, 1 }, "Key", keyNames(), 0));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::scaleType, 1 }, "Scale", scaleNames(), 0));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamID::autoScale, 1 }, "Auto scale correction", false));
     layout.add (std::make_unique<AudioParameterInt> (ParameterID { ParamID::octave, 1 }, "Octave shift", -3, 3, 0));
 
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::tempoMode, 1 }, "Tempo", StringArray { "Auto", "Manual" }, 0));

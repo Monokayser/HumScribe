@@ -96,6 +96,72 @@ void quantize (std::vector<Note>& notes, const QuantizeOptions& options)
     removeOverlaps (notes);
 }
 
+ScaleGuess detectScale (const std::vector<Note>& notes)
+{
+    // Krumhansl & Kessler (1982) probe-tone profiles.
+    static constexpr double kMajor[12] = { 6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88 };
+    static constexpr double kMinor[12] = { 6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17 };
+
+    double histogram[12] = {};
+    int count = 0, classes = 0;
+    for (const auto& n : notes)
+    {
+        if (n.muted || ! (n.end > n.start))
+            continue;
+        // Long, loud notes say most about the key; very long ones are capped so a single drone
+        // cannot decide it alone.
+        const double weight = std::min (n.end - n.start, 2.0) * (0.3 + n.velocity);
+        histogram[((n.pitch % 12) + 12) % 12] += weight;
+        ++count;
+    }
+    for (double h : histogram)
+        classes += h > 0.0 ? 1 : 0;
+
+    ScaleGuess guess;
+    if (count < 4 || classes < 3)
+        return guess;
+
+    auto correlate = [&histogram] (const double* profile, int root)
+    {
+        double mx = 0.0, my = 0.0;
+        for (int i = 0; i < 12; ++i) { mx += histogram[i]; my += profile[i]; }
+        mx /= 12.0; my /= 12.0;
+        double sxy = 0.0, sxx = 0.0, syy = 0.0;
+        for (int i = 0; i < 12; ++i)
+        {
+            const double x = histogram[(i + root) % 12] - mx, y = profile[i] - my;
+            sxy += x * y; sxx += x * x; syy += y * y;
+        }
+        return sxx > 0.0 && syy > 0.0 ? sxy / std::sqrt (sxx * syy) : 0.0;
+    };
+
+    double best = -2.0, second = -2.0;
+    for (int root = 0; root < 12; ++root)
+    {
+        for (int m = 0; m < 2; ++m)
+        {
+            const double r = correlate (m == 0 ? kMajor : kMinor, root);
+            if (r > best)
+            {
+                second = best;
+                best = r;
+                guess.root = root;
+                guess.scale = m == 0 ? Scale::Major : Scale::Minor;
+            }
+            else if (r > second)
+            {
+                second = r;
+            }
+        }
+    }
+
+    // Confidence: correlation strength, scaled down when the runner-up (often the relative
+    // major/minor) is nearly as good.
+    const double margin = std::clamp ((best - second) / 0.15, 0.0, 1.0);
+    guess.confidence = (float) std::clamp (best, 0.0, 1.0) * (float) (0.5 + 0.5 * margin);
+    return guess;
+}
+
 void snapToScale (std::vector<Note>& notes, int rootPitchClass, Scale scale)
 {
     if (scale == Scale::Chromatic || scale == Scale::Count)

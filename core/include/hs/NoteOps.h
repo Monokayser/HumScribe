@@ -40,6 +40,19 @@ void sortNotes (std::vector<Note>& notes);
 /** Moves note starts (and optionally ends) toward the tempo grid. */
 void quantize (std::vector<Note>& notes, const QuantizeOptions& options);
 
+/** Result of automatic key detection. */
+struct ScaleGuess
+{
+    int root = 0;                     // pitch class 0..11 (0 = C)
+    Scale scale = Scale::Chromatic;   // Major or Minor; Chromatic when there is too little material
+    float confidence = 0.0f;          // 0..1: how clearly this key beats the next best one
+};
+
+/** Detects the key of a melody or chord progression (Krumhansl–Kessler key profiles correlated with
+    a duration- and velocity-weighted pitch-class histogram; major and natural minor). Muted notes
+    are ignored. Returns Scale::Chromatic when fewer than 4 notes or 3 pitch classes are present. */
+ScaleGuess detectScale (const std::vector<Note>& notes);
+
 /** Moves every pitch to the nearest pitch of the scale (ties resolve downward). */
 void snapToScale (std::vector<Note>& notes, int rootPitchClass, Scale scale);
 

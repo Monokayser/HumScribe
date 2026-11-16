@@ -157,6 +157,13 @@ public:
     /** Applies the current quantize grid to the document (all notes, or only the given indices). */
     void quantizeNotes (const std::vector<int>* noteIndices = nullptr);
 
+    /** Key and scale found in the current notes (before any correction). Any thread. */
+    struct DetectedScale { bool valid = false; int root = 0; int scale = 0; float confidence = 0.0f; };
+    DetectedScale getDetectedScale() const;
+
+    /** Copies the detected key into the manual Key/Scale settings and turns Auto scale correction off. */
+    void applyDetectedScale();
+
     /** Seconds per grid step for snapping in the piano roll (uses the quantize choice,
         or 1/16 when quantize is Off). */
     double getGridSeconds() const;
@@ -168,6 +175,11 @@ public:
     /** Writes a temp .mid for drag-and-drop into the DAW. Returns an invalid File on failure. */
     juce::File createTempMidiFile() const;
     juce::String getSuggestedMidiName() const;      // without extension
+
+    /** Writes the given notes (e.g. the piano-roll selection) to a temp .mid for drag-and-drop or the
+        clipboard. Times are shifted so the file starts at the bar holding the first note, so the
+        rhythm lands on the grid where it is dropped. Muted notes are skipped. Invalid File on failure. */
+    juce::File createTempMidiFileForNotes (const std::vector<hs::Note>& notes, const juce::String& nameSuffix) const;
 
     //==========================================================================
     // Environment
