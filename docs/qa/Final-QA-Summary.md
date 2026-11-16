@@ -12,22 +12,33 @@ still open** because no DAW is installed on the build machine.
 
 | Check | Result |
 |---|---|
-| Test suites run by the packaging script on the release build | **121 tests, 0 failed**: core 10, DSP 23, AI 30, QA 13 (real-data tests skipped without `HS_QA_DATA`), processor 45 |
+| Test suites run by the packaging script on the release build | **126 tests, 0 failed**: core 10, DSP 23, AI 30, QA 13 (real-data tests skipped without `HS_QA_DATA`), processor 50 |
 | Real-recording suite with data (dev build, same code) | 13/13 pass |
 | UI snapshot checks | 66/66 |
-| pluginval strictness 10 on the staged bundle | SUCCESS |
+| pluginval strictness 10 on the staged VST3 and LV2 bundles | SUCCESS (both) |
 | SHA-256 checksums | Both files match `SHA256SUMS.txt` |
 | Zip uses forward-slash paths | Yes (18 entries) |
 | Silent per-user install | Exit 0; bundle, `onnxruntime.dll` and four VC runtime DLLs, app and manual in place |
-| pluginval strictness 10 on the **installed** VST3 | SUCCESS |
+| pluginval strictness 10 on the **installed** VST3 and LV2 | SUCCESS (both) |
 | Installed standalone app | Window after 4.2 s; WM_CLOSE gives exit 0 |
 | Silent uninstall | Exit 0; plugin, app and both registry keys removed; `%APPDATA%\HumScribe` kept |
 
 ### Checksums
 ```
-489cbaed9af2fe977f8690752901340c12b107ef45828807a5b7cd27d1ba1cd3  HumScribe-1.0.0-Windows-x64-Setup.exe
-990e254832d152a3cae67208af9efe892c1391f54dfef548499c24f6ebb3d4f7  HumScribe-1.0.0-Windows-x64.zip
+6d5a30275ee9538c5fcac12ac3e73e8379430043877cd0fa93d5df0d2757dcc7  HumScribe-1.0.0-Windows-x64-Setup.exe
+7fc34382b5a4913cf1dd0f044761cf1b1572ea21f4c1a5bb0cd5e2abb1acabb2  HumScribe-1.0.0-Windows-x64.zip
 ```
+
+## First real-host test: SoundCraft 0.20.1 (2026-11-17)
+SoundCraft found the VST3, inserted it, rendered audio bit-identically, reopened the saved session, showed all
+parameters, and opened the HumScribe editor. The full Record → Play → Stop → Analyze workflow found the 4
+test notes exactly.
+
+**Defect found:** SoundCraft calls plugins only while its transport plays. Pressing Record in HumScribe with
+SoundCraft stopped captured nothing, and HumScribe only showed a generic "Nothing was recorded" message.
+**Fixed:** HumScribe now shows "Waiting for audio from your DAW, press Play…" while recording without audio,
+and gives specific empty-take messages. Regression tests: `recording_while_host_sends_no_audio_explains_what_to_do`,
+`recording_while_host_processes_is_not_flagged`. Verified live in SoundCraft.
 
 ## Defect status
 
@@ -64,7 +75,7 @@ QA pass 2 caveat: the drum model's held-out files come from the same physical re
 its training files. With that set left out entirely, snare precision drops to 0.60–0.64.
 
 ## Not tested
-* Any DAW, FL Studio included: plugin scan, Smart Disable, MIDI routing, drag-and-drop into the
+* Any DAW except SoundCraft, FL Studio included: plugin scan, Smart Disable, MIDI routing, drag-and-drop into the
   Playlist or piano roll, project reload. A checklist is in `docs/DAW-Compatibility.md`.
 * Real mouse, keyboard and DPI interaction; recording through an audio interface; real humming
   (no annotated humming set could be downloaded); beatboxing; a second real drum kit.
