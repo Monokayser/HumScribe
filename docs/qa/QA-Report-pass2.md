@@ -53,9 +53,9 @@ longer an independent check of the classifier.
 | QA-005 stuck notes when the event buffer is full | Low | **Fixed** | 1024 events emitted, 0 keys held (`qa_playback_dense_notes_never_leave_stuck_notes`). Code reviewed: offs are retried, a note-on needs room for every pending off. |
 | QA-006 hostile huge note times | Low | **Fixed** | A note at 1e12 s is dropped; timeline 1 s; export intact (`qa_state_hostile_huge_times_are_clamped`). |
 | QA-007 import edge cases and messages | Low | **Partially fixed** | Fixed: RF64 loads, 8 kHz MPEG-2.5 MP3 loads, a 50 %-truncated MP3 loads its first 3.0 s with an "ends early" message, a real 0-byte WAV/MP3/FLAC says "is empty (0 bytes)" (`qa_import_real_zero_byte_files_say_empty`). **Not fixed: a truncated WAV is still rejected as "contains no audio" even when cut at 95 %** (2.4 / 4.2 / 5.7 s present, 0 loaded; `qa_import_truncated_wav_keeps_the_audio_that_is_there` fails). The DEVLOG claim "truncated files now load" holds for MP3, not WAV. Correction to pass 1: its "0-byte file says could not be found" case was a QA test artefact. `File::replaceWithData (…, 0)` deletes the file, so that case tested a missing file. |
-| QA-008 broken Start-menu manual shortcut | Low (blocks release) | SECTION PENDING | |
+| QA-008 broken Start-menu manual shortcut | Low (blocks release) | **Fixed** | After the silent per-user install, "HumScribe User Manual.lnk" points to `…\Programs\HumScribe\Docs\User-Manual.html`, which exists. The manual is self-contained: no external `src`/`href`, no scripts. |
 | QA-009 voice/drum cancel up to 0.4 s at 192 kHz | Low | **Fixed** (63 ms worst) | 192 kHz worst: voice 0.40 s → 63 ms, drums 0.42 s → 50 ms. The 63 ms (voice, cancel 50 ms after start) is slightly above the ~50 ms brief rule but well inside the test's 250 ms limit. |
-| QA-010 uninstall leftovers | Low | SECTION PENDING | |
+| QA-010 uninstall leftovers | Low | **Not fixed** | `HKCU\Software\HumScribe Audio` is still left behind (0 values, 0 subkeys). The uninstall log shows why: Inno Setup undoes `[Registry]` entries in reverse order, so the new `uninsdeletekeyifempty` line, which is listed last, runs first. `21:41:06.214 Deleting empty registry key: HKEY_CURRENT_USER\Software\HumScribe Audio` comes **before** `Deleting registry key: …\HumScribe Audio\HumScribe`, so at that moment the key is not empty. Fix: move the publisher line above the two `HumScribe` lines in `installer/HumScribe.iss`. The key already existed (empty) before this test, left by an earlier run. Check: `results2/uninstall.log`. |
 | QA-011 Shortest-note default 110 ms (engine/CLI) vs 90 ms (plugin) | Low (docs) | **Not fixed** | `InstrumentSettings::minNoteMs` is still 110 ms, the plugin parameter still defaults to 90 ms. MAESTRO still prefers 50 ms (F1 0.778 at sens 0.40 / 50 ms vs 0.724 at defaults); CSD prefers 150 ms (0.704 vs 0.688). The DEVLOG lists it as open. |
 
 ## 5. New defects
@@ -65,10 +65,10 @@ Severity scale as in pass 1. Every listed regression test fails on this release 
 | ID | Sev. | Component | Reproduction | Expected | Actual | Regression test |
 |---|---|---|---|---|---|---|
 | QA-101 | **Medium** | Piano roll selection (`ui/PianoRoll.cpp`) | Select the last notes; the document is then replaced with fewer notes by a re-detect. The processor does this from its timer whenever a detection parameter changes, including host automation. A key press or velocity drag is handled before the document's async change message. | The selection is re-mapped or cleared before any edit uses it | The selection keeps indices past the end: **3 of 3 indices point past the 5 remaining notes.** `deleteSelected`, `nudgeSelection`, `markSelectionChecked`, `getSelectedVelocity` and `setSelectedVelocityLive` index `notes[(size_t) i]` without a bounds check. That is an out-of-bounds read or **write** (heap corruption, so a host crash) if an edit lands in that window. It needs automation or a knob move racing a key or mouse edit, so it is unlikely, but the consequence is a DAW crash. | `HumScribeProcessorTests qa_ui_selection_never_points_past_the_document` |
-| QA-102 | Low | Release script (`scripts/package-windows.ps1`) | SECTION PENDING | | | |
+| QA-102 | **Medium** | Release script (`scripts/package-windows.ps1`) | `powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1`, the documented command, without `-SkipTests` | Builds, runs the suites, runs pluginval, packages | **Aborts on the first test suite every time on this machine**, whatever the test results. `hs_tests_ai`'s test `failure_other_onnxruntime_versions` deliberately loads `C:\Windows\System32\onnxruntime.dll`, which Windows 11 ships as ORT 1.17.1. That ORT writes "The requested API version [..] Current ORT Version is: 1.17.1" to stderr. Under Windows PowerShell 5.1 with `$ErrorActionPreference = 'Stop'`, native stderr redirected with `*>` becomes a terminating `NativeCommandError` (`results2/package_run1.log`). The release can only be built with `-SkipTests`, which also skips the test gate. Smaller issues: (1) the script does not pass `HS_THIRD_PARTY_DIR` and looks for pluginval and Inno Setup under the checkout, so in a worktree or clean clone it fails until you pre-configure and copy or link `tools/` (QA did both); (2) it runs `hs_tests_qa` unfiltered (cancel-latency tests about 2.5 min; with `HS_QA_DATA` set, the whole real-data evaluation); (3) the test logs are UTF-16; (4) `Compress-Archive` (PS 5.1) writes `\` path separators into the zip, which non-Windows unzip tools turn into file names like `Docs\User-Manual.html`. | `results2/package_run1.log` (manual) |
 | QA-103 | Low | Test harness (`tests/plugin/PluginTestUtils.h`, lead-owned) | Any `HumScribeProcessorTests` test that creates the editor | Clean exit | The process ends with **STATUS_HEAP_CORRUPTION (0xC0000374)** after all tests passed. `HeapValidate` shows the heap is intact after every editor and processor lifecycle step (`qa_ui_editor_lifecycle_keeps_the_heap_valid`). The corruption happens only in static teardown: `pt::initJuce()` keeps JUCE in a function-local static, so JUCE shuts down after the statics JUCE created later have already been destroyed. Registering `shutdownJuce_GUI` with `atexit` after the first editor exists removes it (exit 0); with the env var `HS_QA_NO_ATEXIT_SHUTDOWN=1` it comes back. This is a harness issue, not a product one: the snapshot tool and the Standalone use a scoped initialiser and exit cleanly. The QA tests carry the workaround; any future editor test written by the authors will hit it. | `qa_ui_editor_lifecycle_keeps_the_heap_valid` with `HS_QA_NO_ATEXIT_SHUTDOWN=1` (exit code) |
 | QA-104 | Low | Build (`core/include/hs/WavIO.h`) | Release build | `/W4`-clean (brief rule) | 2 × C4996 `fopen` in the plugin target, since the plugin now includes WavIO.h | Build log |
-| QA-105 | Low (judgement) | Standalone input unmute (`4318962`) | SECTION PENDING | | | |
+| QA-105 | Low (judgement) | Standalone input unmute (`4318962`, `ui/StandaloneAccess::unmuteInput`) | Open JUCE's audio settings in the Standalone, tick "Mute audio input" (shown under "Feedback Loop:"), restart | The user's choice is either respected or the checkbox is not offered | Every editor construction resets `shouldMuteInput` to 0. Verified on the installed app: with a fresh settings file, and with `shouldMuteInput` preset to 1, the value is 0 after a clean WM_CLOSE in all 3 launches. The checkbox therefore stays visible but is silently undone on the next launch. **Judgement: unmuting is the right call.** With JUCE's mute on, Record captures silence, and the feedback protection is really HumScribe's own Monitor parameter, off by default in the Standalone; `monitor_on_passes_input_and_off_mutes_it` confirms that with Monitor off the input does not reach the output. Remaining risks: (a) the JUCE checkbox contradicts the behaviour (hide it, or explain it in the manual); (b) a user who turns Monitor on with speakers next to the mic gets feedback. That is the user's choice, and the tooltip warns about it. | Manual (settings file after launch) |
 
 ## 6. Real-recording accuracy, pass 1 vs pass 2
 
@@ -206,12 +206,60 @@ plus `4318962`.
   O(n²) in segments in the worst case; for 10-minute takes that is negligible.
 * **Editor and threads.** UI state is read on the message thread. File-chooser callbacks use `SafePointer`. Timer
   at 30 Hz. No audio-thread work in the UI. The one real issue is QA-101.
-* **`4318962` Standalone unmute.** See QA-105 (SECTION PENDING).
-* **Packaging script.** See QA-102 (SECTION PENDING).
+* **`4318962` Standalone unmute and `JUCE_DIRECTSOUND=0`.** `unmuteInput()` only acts when a
+  `StandalonePluginHolder` exists, so it is a no-op in the VST3. It runs on the message thread in the editor
+  constructor; `Value::setValue` triggers the holder's `valueChanged`, which writes the atomic `muteInput`. That is
+  thread-safe. Judgement in QA-105. `JUCE_DIRECTSOUND=0` leaves the Standalone with WASAPI only (no ASIO in this
+  build either). That is fine on Windows 10/11, but users of old DirectSound-only drivers lose them. Untested: no
+  such hardware.
+* **Installer.** The `[Registry]` ordering bug behind the remaining QA-010 leftover is described in section 4.
+* **Packaging script.** See QA-102.
 
 ## 10. Release build, checksums, installer
 
-SECTION PENDING
+* **Package script.**
+  * Run 1, as documented: aborted at `hs_tests_ai` (QA-102), in 236 s including the build.
+  * Run 2, `-SkipTests`: exit 0 in 43 s. It ran pluginval strictness 10 on the staged bundle (**SUCCESS**,
+    `results2/pluginval_staged.txt`) and built the installer with ISCC (19.3 s) plus the zip.
+  * Preparation: `build\release` was pre-configured with `HS_THIRD_PARTY_DIR`, and `tools\pluginval` and
+    `tools\innosetup` were linked (git-ignored junctions) to the main checkout's copies.
+* **Release-build suites, run by QA without the script's PowerShell wrapper**
+  (`results2/release/*.txt`): core 10/10, dsp 23/23, ai 30/30, HumScribeProcessorTests: see
+  section 11/appendix (same 2 QA failures as the dev build).
+* **Checksums.** `dist\SHA256SUMS.txt` verified independently with `sha256sum -c` (after stripping CRLF): both
+  **OK**.
+
+  | File | Size | SHA-256 |
+  |---|---|---|
+  | HumScribe-1.0.0-Windows-x64-Setup.exe | 18,421,982 | `62b0ff0d70f598a925c1320e21181e00abab2ce94785c1500f46875e25d57c96` |
+  | HumScribe-1.0.0-Windows-x64.zip | 24,758,008 | `923c29a0c0d6e327ae75a644c4eb1e98287609a3640376130a347229c9692bc3` |
+
+  The plugin binary is identical in the build output, the stage and the installed bundle (SHA-256 `3de0fc5c…`).
+  The installed `HumScribe.exe` matches the stage (`6364d59d…`). The installer and binaries are **not
+  code-signed**, so Windows SmartScreen will warn.
+* **Per-user silent install** (`/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /TASKS=desktopicon`, no admin):
+  exit 0 in 4.8 s.
+  * VST3 bundle installed to `%LOCALAPPDATA%\Programs\Common\VST3\HumScribe.vst3`, with `onnxruntime.dll` and the
+    4 VC runtime DLLs in `x86_64-win` and `moduleinfo.json`.
+  * App, DLLs and `Docs` (manual, install guide, licences) installed to `%LOCALAPPDATA%\Programs\HumScribe`.
+  * Registry: `HKCU\Software\HumScribe Audio\HumScribe` (Vst3Dir, Version) and an HKCU uninstall entry
+    "HumScribe 1.0.0".
+  * Shortcuts: Start-menu "HumScribe" and "HumScribe User Manual", and the desktop shortcut (OneDrive desktop).
+    All 3 targets exist (QA-008 fixed).
+* **pluginval on the installed VST3:** strictness 10, in-process, **SUCCESS**, exit 0 in 18 s, 25 test groups. The
+  Steinberg validator group is skipped because no validator path is available (`results2/pluginval_installed/`).
+* **Installed Standalone, 3 launches:**
+  * Main window after 5.7 / 5.1 / 5.0 s. A release-build test run was using the CPU at the same time, so these
+    times are pessimistic. The lead measured 4.1–4.9 s.
+  * Responding after 5 s; private memory 89–92 MB.
+  * `CloseMainWindow` (WM_CLOSE) exits in 0.18–0.19 s with **exit code 0**.
+  * `shouldMuteInput` = 0 after every clean close, including when it was preset to 1 (QA-105).
+  * The user's `%APPDATA%\HumScribe\HumScribe.settings` was backed up before these runs and restored after.
+* **Silent uninstall:** exit 0 in 2.3 s.
+  * Removed: the app folder, the VST3 bundle, all 3 shortcuts, the uninstall entry and the `HumScribe` key.
+  * Kept, as designed: `%APPDATA%\HumScribe`.
+  * **Left over:** `HKCU\Software\HumScribe Audio` (QA-010 not fixed, ordering bug), and the empty shared
+    `%LOCALAPPDATA%\Programs\Common\VST3`, which existed before the test.
 
 ## 11. Performance and leaks
 
