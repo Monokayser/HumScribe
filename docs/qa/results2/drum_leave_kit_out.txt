@@ -1,0 +1,29 @@
+onsets per kit: {np.str_('RealDrum01'): 2062, np.str_('WaveDrum01'): 1782, np.str_('WaveDrum02'): 6821, np.str_('synth'): 1035}
+
+A. Authors' split (train: WaveDrum01+02, RealDrum 00-06, synth). 07-13 = same kit as training.
+  test set          n(on) | low P/R/F1        | snare P/R/F1      | hat P/R/F1
+  RealDrum 00-06      563 | 0.89/0.84/0.86 | 0.78/0.87/0.82 | 0.99/0.95/0.97
+  RealDrum 07-13      520 | 0.98/0.83/0.90 | 0.79/0.95/0.86 | 0.97/0.96/0.97
+  WaveDrum01          967 | 0.99/0.87/0.92 | 0.97/0.90/0.93 | 0.96/0.90/0.93
+  WaveDrum02         3536 | 1.00/0.86/0.92 | 0.82/0.90/0.86 | 0.96/0.95/0.96
+
+B. RealDrum01 kit held out entirely (train: WaveDrum01+02, synth).
+  test set          n(on) | low P/R/F1        | snare P/R/F1      | hat P/R/F1
+  RealDrum 00-06      563 | 0.86/0.87/0.87 | 0.60/0.91/0.72 | 0.99/0.88/0.93
+  RealDrum 07-13      520 | 0.98/0.87/0.93 | 0.64/0.98/0.77 | 0.98/0.86/0.92
+  WaveDrum01          967 | 0.98/0.88/0.93 | 0.89/0.95/0.92 | 0.97/0.86/0.91
+  WaveDrum02         3536 | 1.00/0.87/0.93 | 0.80/0.90/0.85 | 0.97/0.95/0.96
+
+C. WaveDrum01 held out (train: WaveDrum02, RealDrum 00-06, synth).
+  test set          n(on) | low P/R/F1        | snare P/R/F1      | hat P/R/F1
+  RealDrum 00-06      563 | 0.87/0.83/0.85 | 0.76/0.87/0.81 | 0.99/0.94/0.96
+  RealDrum 07-13      520 | 0.98/0.83/0.90 | 0.75/0.95/0.84 | 0.99/0.95/0.97
+  WaveDrum01          967 | 0.99/0.86/0.92 | 0.95/0.90/0.93 | 0.95/0.87/0.91
+  WaveDrum02         3536 | 1.00/0.86/0.93 | 0.83/0.90/0.86 | 0.96/0.95/0.96
+
+D. WaveDrum02 held out (train: WaveDrum01, RealDrum 00-06, synth).
+  test set          n(on) | low P/R/F1        | snare P/R/F1      | hat P/R/F1
+  RealDrum 00-06      563 | 0.90/0.79/0.84 | 0.77/0.88/0.82 | 0.99/0.96/0.97
+  RealDrum 07-13      520 | 0.98/0.79/0.88 | 0.76/0.96/0.85 | 0.97/0.95/0.96
+  WaveDrum01          967 | 1.00/0.85/0.92 | 0.90/0.90/0.90 | 0.96/0.89/0.92
+  WaveDrum02         3536 | 1.00/0.78/0.87 | 0.74/0.95/0.83 | 0.95/0.95/0.95
