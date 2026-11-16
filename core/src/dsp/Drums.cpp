@@ -14,6 +14,7 @@
 // decodeDrums: GM notes, ~100 ms long, filtered by sensitivity and a per-class minimum gap.
 #include "hs/Drums.h"
 
+#include "DrumFeatures.h"
 #include "DspCommon.h"
 
 #include <algorithm>
@@ -33,6 +34,10 @@ namespace
     constexpr double kBandEdges[NumBands + 1] = { 30.0, 105.0, 250.0, 500.0, 2000.0, 5000.0, 10000.0, 20000.0 };
 
     int frameOf (double seconds) { return (int) std::lround (seconds * kFrameRate); }
+
+    // Candidate onsets are picked down to this fraction of the adaptive threshold; the weaker
+    // ones (ghost notes, soft hats) only survive at high sensitivity.
+    constexpr float kMinSalience = 0.6f;
 
     struct Spectrogram
     {
@@ -130,17 +135,19 @@ namespace
         return true;
     }
 
-    std::vector<int> pickPeaks (const std::vector<float>& odf)
+    struct Peak { int frame; float salience; };
+
+    std::vector<Peak> pickPeaks (const std::vector<float>& odf)
     {
         const int n = (int) odf.size();
         const int localRadius = (int) std::lround (0.025 * kFrameRate);
         const int medianRadius = (int) std::lround (0.12 * kFrameRate);
-        std::vector<int> peaks;
+        std::vector<Peak> peaks;
         std::vector<float> win;
         for (int f = 1; f + 1 < n; ++f)
         {
             const float v = odf[(size_t) f];
-            if (v < 0.12f)
+            if (v < 0.12f * kMinSalience)
                 continue;
             bool isMax = true;
             for (int g = std::max (0, f - localRadius); g <= std::min (n - 1, f + localRadius) && isMax; ++g)
@@ -149,8 +156,9 @@ namespace
                 continue;
             win.assign (odf.begin() + std::max (0, f - medianRadius), odf.begin() + std::min (n, f + medianRadius + 1));
             const float med = dsp::quantile (win, 0.5f);
-            if (v >= med * 1.3f + 0.1f)
-                peaks.push_back (f);
+            const float threshold = std::max (0.12f, med * 1.3f + 0.1f);
+            if (v >= kMinSalience * threshold)
+                peaks.push_back ({ f, v / threshold });
         }
         return peaks;
     }
@@ -235,6 +243,35 @@ namespace
         return count > 0 ? sum / (double) count : 0.0;
     }
 
+    /** Decay rate (dB/s) of the > 5 kHz power after an onset at `t`: the lowest 10 ms slice
+        between 100 ms and min(250 ms, next onset - 5 ms) against the first 12 ms. Raw powers:
+        subtracting the level before the hit fails under a decaying cymbal, which then looks
+        like a fast decay. Returns -1 when there is not enough free time before the next onset
+        or the hit does not rise well above what was sounding (`pre`). */
+    double highDecayRate (const Envelopes& env, double t, double gapSec, double pre)
+    {
+        const long long j0 = (long long) std::lround (t * kRate / kEnvBlock);
+        const auto blocks = [] (double m) { return (long long) std::lround (m * 0.001 * kRate / kEnvBlock); };
+        const double end = std::min (250.0, gapSec * 1000.0 - 5.0);
+        if (end < 110.0)
+            return -1.0;
+        const double e0 = meanOver (env.high, j0, j0 + blocks (12));
+        if (! (e0 > 4.0 * pre) || ! (e0 > 0.0))
+            return -1.0;
+        double lowest = 1e30, at = 0.0;
+        for (double m = 100.0; m + 10.0 <= end; m += 10.0)
+        {
+            const double p = meanOver (env.high, j0 + blocks (m), j0 + blocks (m + 10.0));
+            if (p < lowest)
+            {
+                lowest = p;
+                at = m + 5.0;
+            }
+        }
+        const double dropDb = 10.0 * std::log10 (std::max (lowest, e0 * 1e-6) / e0);
+        return -dropDb / (at * 0.001);
+    }
+
     struct Features
     {
         // STFT (energy):
@@ -295,7 +332,9 @@ namespace
     struct Component
     {
         double time;
-        double energy;  // linear energy of the component's bands
+        double energy;   // linear energy increase in the component's bands
+        float prob;      // detector probability
+        float salience;  // onset-function peak / adaptive threshold
         std::array<float, kNumDrumClasses> scores {};
     };
 
@@ -350,7 +389,94 @@ namespace
 }
 
 //==============================================================================
+namespace
+{
+    constexpr int kBandFft = 1024;  // 23 ms: short enough to separate a hat from the next hit
+
+    struct BandMeter
+    {
+        dsp::Fft fft { kBandFft };
+        std::vector<float> window = dsp::hannWindow (kBandFft);
+        std::array<int, dsp::kDrumBands + 1> edge {};
+        std::vector<float> re = std::vector<float> (kBandFft), im = std::vector<float> (kBandFft);
+        float scale = 1.0f;
+
+        BandMeter()
+        {
+            double wsum = 0.0;
+            for (float w : window)
+                wsum += w;
+            scale = (float) (2.0 / wsum);
+            for (int b = 0; b <= dsp::kDrumBands; ++b)
+                edge[(size_t) b] = std::min (kBandFft / 2 + 1, (int) std::lround (dsp::kDrumBandEdges[b] * kBandFft / kRate));
+        }
+
+        /** Band powers of the windows starting at sample a (into ea) and b (into eb). */
+        void measure (const std::vector<float>& y, long long a, long long b, std::array<float, dsp::kDrumBands>& ea,
+                      std::array<float, dsp::kDrumBands>& eb)
+        {
+            for (int j = 0; j < kBandFft; ++j)
+            {
+                const long long ia = a + j, ib = b + j;
+                re[(size_t) j] = (ia >= 0 && ia < (long long) y.size()) ? y[(size_t) ia] * window[(size_t) j] : 0.0f;
+                im[(size_t) j] = (ib >= 0 && ib < (long long) y.size()) ? y[(size_t) ib] * window[(size_t) j] : 0.0f;
+            }
+            fft.transform (re.data(), im.data(), false);
+            ea.fill (0.0f);
+            eb.fill (0.0f);
+            for (int bd = 0; bd < dsp::kDrumBands; ++bd)
+                for (int k = edge[(size_t) bd]; k < edge[(size_t) bd + 1]; ++k)
+                {
+                    // Two real signals in one complex FFT (X = A + iB): separate the spectra.
+                    const int m = (kBandFft - k) % kBandFft;
+                    const float ar = 0.5f * (re[(size_t) k] + re[(size_t) m]), ai = 0.5f * (im[(size_t) k] - im[(size_t) m]);
+                    const float br = 0.5f * (im[(size_t) k] + im[(size_t) m]), bi = -0.5f * (re[(size_t) k] - re[(size_t) m]);
+                    ea[(size_t) bd] += (ar * ar + ai * ai) * scale * scale;
+                    eb[(size_t) bd] += (br * br + bi * bi) * scale * scale;
+                }
+        }
+    };
+
+    void measureOnsetBands (BandMeter& meter, const std::vector<float>& y, dsp::DrumOnsetInfo& info)
+    {
+        const auto at = [&] (double ms) { return (long long) std::lround ((info.time + ms * 0.001) * kRate); };
+        meter.measure (y, at (-3.0) - kBandFft, at (-2.0), info.pre, info.post);
+        meter.measure (y, at (25.0), at (70.0), info.late1, info.late2);
+    }
+
+    // Detector outputs below this probability are not kept at all (strength 0.1 = sensitivity 1).
+    constexpr float kMinComponentProb = 0.18f;
+
+    struct Detection
+    {
+        std::array<float, 3> prob {};     // low drum, snare, hat family
+        std::array<double, 3> energy {};  // energy increase in each component's bands
+    };
+
+    Detection detectComponents (const dsp::DrumOnsetInfo& o)
+    {
+        Detection d;
+        if (dsp::drumDetectorProbabilities (o, d.prob))
+        {
+            const auto incSum = [&] (int a, int b)
+            {
+                double e = 0.0;
+                for (int k = a; k < b; ++k)
+                    e += std::max (0.0f, o.post[(size_t) k] - o.pre[(size_t) k]);
+                return e;
+            };
+            d.energy = { incSum (0, 3), incSum (3, 10), incSum (10, dsp::kDrumBands) };
+        }
+        return d;
+    }
+}
+
 DrumAnalysis analyzeDrums (AudioView audio, const RunContext& ctx)
+{
+    return dsp::analyzeDrumsDetailed (audio, ctx, nullptr);
+}
+
+DrumAnalysis dsp::analyzeDrumsDetailed (AudioView audio, const RunContext& ctx, std::vector<DrumOnsetInfo>* onsetsOut)
 {
     DrumAnalysis out;
     auto x = dsp::sanitize (audio, ctx);
@@ -377,84 +503,102 @@ DrumAnalysis analyzeDrums (AudioView audio, const RunContext& ctx)
     const auto peaks = pickPeaks (s.odf);
     std::vector<Features> feats;
     std::vector<double> times;
-    double maxLow = 0.0, maxMid = 0.0, maxHigh = 0.0;
-    for (int p : peaks)
+    BandMeter meter;
+    std::vector<dsp::DrumOnsetInfo> onsets;
+    for (const auto& pk : peaks)
     {
+        const int p = pk.frame;
         const double t = refineTime (y, env, p);
         feats.push_back (measure (s, env, p, t));
         times.push_back (t);
-        const auto& ft = feats.back();
-        maxLow = std::max (maxLow, ft.lowSub + ft.lowHigh);
-        maxMid = std::max (maxMid, ft.midB);
-        maxHigh = std::max (maxHigh, ft.highE);
+        dsp::DrumOnsetInfo info;
+        info.time = t;
+        info.salience = pk.salience;
+        measureOnsetBands (meter, y, info);
+        onsets.push_back (info);
     }
     if (ctx.cancelled())
         return {};
 
-    std::vector<float> lowFrames (s.numFrames);
+    // Clip noise floor per band group (quiet 20 % of STFT frames): a component must stand
+    // well clear of it, so steady noise never produces hits at any sensitivity.
+    std::array<std::vector<float>, 3> floorFrames;
+    for (auto& v : floorFrames)
+        v.resize (s.numFrames);
     for (size_t f = 0; f < s.numFrames; ++f)
-        lowFrames[f] = s.band[f][Sub] + s.band[f][Low];
-    const double floorLow = dsp::quantile (lowFrames, 0.2f);
-    const double floorMid = dsp::quantile (env.mid, 0.2f);
-    const double floorHigh = dsp::quantile (env.high, 0.2f);
+    {
+        floorFrames[0][f] = s.band[f][Sub] + s.band[f][Low];
+        floorFrames[1][f] = s.band[f][LowMid] + s.band[f][Mid] + s.band[f][HighMid];
+        floorFrames[2][f] = s.band[f][High] + s.band[f][Air];
+    }
+    std::array<double, 3> noiseFloor {};
+    for (size_t g = 0; g < 3; ++g)
+        noiseFloor[g] = dsp::quantile (floorFrames[g], 0.2f) + 1e-12;
 
-    // Component decomposition per onset. Every test is a ratio: against the background
-    // just before the hit (rise), against the clip's strongest hit of that kind
-    // (significance), or between bands of the same hit (spectral shape).
+    // Component decomposition per onset: three independent detectors (low drum, snare, hat
+    // family) on the onset's spectral shape, rise and decay (DrumModel.h), so a kick and a hat
+    // struck together give two hits. Sub-classes come from ratios of the same hit: low-band
+    // centroid for kick / tom, high-band decay for closed / open hat / cymbal.
     std::vector<Component> comps;
     const double tiny = 1e-12;
+    std::vector<Detection> detections;
+    for (const auto& o : onsets)
+        detections.push_back (detectComponents (o));
+    std::vector<double> nextOnset (times.size(), 1e9);
+    {
+        // Only clear hits end the free decay time: weak or unclassifiable candidates are often
+        // the ring itself.
+        std::vector<double> sorted;
+        for (size_t i = 0; i < times.size(); ++i)
+            if (onsets[i].salience >= 1.0f && *std::max_element (detections[i].prob.begin(), detections[i].prob.end()) >= 0.5f)
+                sorted.push_back (times[i]);
+        std::sort (sorted.begin(), sorted.end());
+        for (size_t i = 0; i < times.size(); ++i)
+        {
+            const auto it = std::upper_bound (sorted.begin(), sorted.end(), times[i] + 0.02);
+            if (it != sorted.end())
+                nextOnset[i] = *it;
+        }
+    }
     for (size_t i = 0; i < feats.size(); ++i)
     {
         const auto& ft = feats[i];
-        const double lowTotal = ft.lowSub + ft.lowHigh;
-        const double midToLow = ft.midStft / std::max (tiny, ft.lowEarly + ft.lowMid);
-        // Flat (white-ish) noise has equal power density in the mid and high bands; hats and
-        // cymbals put far more above 5 kHz. Measured after the first 6 ms in B so a beater
-        // click does not count, and over 0-12 ms in E for a hat under a snare.
-        const double flatB = (ft.highB / kHighBandwidth) / std::max (tiny, ft.midB / kMidBandwidth);
-        const double flatE = (ft.highE / kHighBandwidth) / std::max (tiny, ft.midE / kMidBandwidth);
-        const double midSustain = ft.midB / std::max (tiny, ft.midA);
-        const double highSustain = ft.highB / std::max (tiny, ft.highA);
-
-        // Background: a component must stand well clear of the clip's own noise floor.
+        const auto& det = detections[i];
+        onsets[i].prob = det.prob;
         const double floorFactor = 6.0;
-        const bool snare = ft.midB > 1e-3 * maxMid && ft.midB > floorFactor * floorMid && ft.midB > 1.0 * ft.midPre
-                           && midSustain > 0.25 && midToLow > 0.03 && flatB < 2.5;
-        // High-band energy not explained by flat noise from the snare.
-        const double highExcess = snare ? ft.highE - 1.5 * ft.midE * (kHighBandwidth / kMidBandwidth) : ft.highE;
-        const bool high = highExcess > 3e-4 * maxHigh && ft.highE > floorFactor * floorHigh && ft.highE > 1.0 * ft.highPre
-                          && highSustain > 0.06 && (snare ? flatE > 1.5 : flatB > 1.5);
-        const bool low = lowTotal > 1e-3 * maxLow && lowTotal > floorFactor * floorLow && ft.lowEarly > 2.0 * ft.lowPre
-                         && (! snare || ft.lowSub > 2.0 * ft.lowHigh);
 
-        if (low)
+        if (det.energy[0] > floorFactor * noiseFloor[0] && det.prob[0] >= kMinComponentProb)
         {
-            Component c { times[i], lowTotal, {} };
-            const double subShare = ft.lowSub / std::max (tiny, lowTotal);
-            const float kick = smoothStep (subShare, 0.25, 0.6);
-            const float noisy = smoothStep (midToLow, 0.02, 0.15);
+            Component c { times[i], det.energy[0], det.prob[0], onsets[i].salience, {} };
+            // Kick vs tom: ring below 100 Hz against 100-250 Hz, 25-93 ms after the strike (after
+            // the beater click and the pitch glide). Real kicks carry a lot of shell / room energy
+            // at 100-250 Hz, so only a clearly higher-pitched body counts as a tom.
+            const auto& o = onsets[i];
+            const double sub = std::log10 ((o.late1[0] + o.late1[1] + tiny) / (o.late1[2] + o.late1[3] + tiny))
+                             + std::log10 ((o.late2[0] + o.late2[1] + tiny) / (o.late2[2] + o.late2[3] + tiny));
+            const float kick = smoothStep (sub, -4.2, -3.0);
             c.scores[(size_t) DrumClass::Kick] = kick;
-            c.scores[(size_t) DrumClass::Tom] = (1.0f - kick) * (1.0f - noisy);
-            c.scores[(size_t) DrumClass::Snare] = (1.0f - kick) * noisy * 0.7f;
+            c.scores[(size_t) DrumClass::Tom] = 1.0f - kick;
             c.scores[(size_t) DrumClass::Perc] = 0.05f;
             comps.push_back (c);
         }
-        if (snare)
+        if (det.energy[1] > floorFactor * noiseFloor[1] && det.prob[1] >= kMinComponentProb)
         {
-            Component c { times[i], ft.midLong, {} };
+            Component c { times[i], det.energy[1], det.prob[1], onsets[i].salience, {} };
             c.scores[(size_t) DrumClass::Snare] = 1.0f;
-            c.scores[(size_t) DrumClass::Tom] = 0.25f * smoothStep (midToLow, 0.5, 0.05);  // body-heavy snare
-            c.scores[(size_t) DrumClass::ClosedHat] = 0.3f * smoothStep (flatB, 2.0, 6.0);
             c.scores[(size_t) DrumClass::Perc] = 0.1f;
             comps.push_back (c);
         }
-        if (high)
+        if (det.energy[2] > floorFactor * noiseFloor[2] && det.prob[2] >= kMinComponentProb)
         {
-            Component c { times[i], std::max (highExcess, tiny), {} };
-            const double decay = ft.highLate / std::max (tiny, ft.highE);
-            const double decayLong = ft.highLong / std::max (tiny, ft.highE);
-            const float sustained = smoothStep (decay, 0.04, 0.15);
-            const float washy = smoothStep (decayLong, 0.1, 0.25);  // still ringing after 120-250 ms
+            Component c { times[i], det.energy[2], det.prob[2], onsets[i].salience, {} };
+            // Closed / open hat / cymbal from the decay rate above 5 kHz, measured up to the
+            // next onset. Real closed hats with room sound still lose ~120 dB/s; open hats and
+            // cymbals ring far longer. Too little free time to tell -> closed (the common case).
+            const double rate = highDecayRate (env, times[i], nextOnset[i] - times[i], ft.highPre);
+            onsets[i].highDecayDbPerSec = (float) rate;
+            const float sustained = rate < 0.0 ? 0.0f : smoothStep (rate, 95.0, 65.0);
+            const float washy = rate < 0.0 ? 0.0f : smoothStep (rate, 40.0, 25.0);
             c.scores[(size_t) DrumClass::ClosedHat] = 1.0f - sustained;
             c.scores[(size_t) DrumClass::OpenHat] = sustained * (1.0f - washy);
             c.scores[(size_t) DrumClass::Cymbal] = sustained * washy;
@@ -463,8 +607,7 @@ DrumAnalysis analyzeDrums (AudioView audio, const RunContext& ctx)
         }
     }
 
-    // Strength / velocity relative to the loudest hit of the same class; drop components
-    // far below it (decay ripples of a louder hit, bleed).
+    // Level relative to the loudest hit of the same class.
     std::array<double, kNumDrumClasses> loudest {};
     for (auto& c : comps)
     {
@@ -484,20 +627,31 @@ DrumAnalysis analyzeDrums (AudioView audio, const RunContext& ctx)
         std::sort (order.begin(), order.end(), std::greater<float>());
         const auto cls = (size_t) (std::max_element (c.scores.begin(), c.scores.end()) - c.scores.begin());
         const double relDb = 10.0 * std::log10 (std::max (1e-20, c.energy) / std::max (1e-20, loudest[cls]));
-        if (relDb < -45.0)
+
+        // Strength is the weakest of three cues, each mapped so 0.5 is the default operating
+        // point: detector probability (0.5), level against the loudest hit of the class
+        // (-30 dB) and onset salience (the adaptive peak-picking threshold). Sensitivity is a
+        // single threshold on it, so the hit count is monotonic in the knob.
+        const float probTerm = dsp::clamp01 ((c.prob - 0.1f) / 0.8f);
+        const float levelTerm = dsp::clamp01 ((float) (1.0 + relDb / 60.0));
+        const float salTerm = dsp::clamp01 ((c.salience - kMinSalience) / (2.0f * (1.0f - kMinSalience)));
+        const float strength = std::min (probTerm, std::min (levelTerm, salTerm));
+        if (strength <= 0.0f)
             continue;
 
         DrumHit h;
         h.time = c.time;
         h.cls = (DrumClass) cls;
         h.scores = c.scores;
-        h.confidence = dsp::clamp01 (order[0] - order[1]);
-        h.strength = dsp::clamp01 ((float) (1.0 + relDb / 45.0));
+        h.confidence = dsp::clamp01 (std::min (order[0] - order[1], 2.0f * std::abs (c.prob - 0.5f)));
+        h.strength = strength;
         h.velocity = std::max (0.1f, std::min (1.0f, (float) (0.95 + 0.022 * relDb)));
         out.hits.push_back (h);
     }
 
     std::stable_sort (out.hits.begin(), out.hits.end(), [] (const DrumHit& a, const DrumHit& b) { return a.time < b.time; });
+    if (onsetsOut != nullptr)
+        *onsetsOut = std::move (onsets);
     ctx.report (1.0f);
     return out;
 }
@@ -506,8 +660,9 @@ std::vector<Note> decodeDrums (const DrumAnalysis& analysis, const DrumSettings&
 {
     const float sens = dsp::clamp01 (std::isfinite (settings.sensitivity) ? settings.sensitivity : 0.5f);
     const double minGap = std::max (0.0, std::isfinite (settings.minGapMs) ? (double) settings.minGapMs : 40.0) * 0.001;
-    // sensitivity 0.5 keeps hits within ~25 dB of the loudest of their class; 1.0 keeps all.
-    const float minStrength = 0.75f - 0.75f * sens;
+    // Strength 0.5 is the default operating point (see analyzeDrums); sensitivity 1 keeps every
+    // stored hit, 0 keeps only near-certain hits close to the loudest of their class.
+    const float minStrength = 0.8f - 0.8f * sens;
 
     std::array<std::vector<const DrumHit*>, kNumDrumClasses> perClass;
     for (const auto& h : analysis.hits)

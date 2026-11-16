@@ -3,11 +3,12 @@
 // analyzeVoice: resample to 22.05 kHz, high-pass, pYIN pitch track, RMS level and a
 // spectral-flux onset strength, all on one ~11.6 ms frame grid.
 //
-// decodeVoice: voicing gate (sensitivity) -> global tuning offset (circular mean of the
-// fractional pitch) -> per voiced region, a minimum-cost integer-note path whose switch
-// penalty grows with `smoothing` (vibrato and scoops never pay for two switches, real
-// steps do) -> re-articulation splits on level dips / onsets -> note pitch from the median
-// of the stable part -> gap merging and short-fragment absorption.
+// decodeVoice: voicing gate (sensitivity; pYIN probability or a steady pitch track) ->
+// global tuning offset (circular mean of the fractional pitch) -> per voiced region, a
+// minimum-cost integer-note path whose switch penalty grows with `smoothing` (vibrato and
+// scoops never pay for two switches, real steps do) -> re-articulation splits on clear level
+// dips / onsets -> note pitch from the median of the stable part -> gap merging,
+// short-fragment absorption, scoop / sag absorption and intonation-drift rejoining.
 #include "hs/Voice.h"
 
 #include "DspCommon.h"
@@ -205,6 +206,27 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     for (size_t f = 0; f < n; ++f)
         voiced[f] = pitchAt (f) > 0.0f && probAt (f) >= probThreshold && levelAt (f) >= floorDb;
 
+    // Pitch-stability voicing. pYIN's voicing probability collapses on some real voices (low
+    // male voices, breathy or reverberant takes) while its pitch track stays steady, so a frame
+    // also counts as pitched when the track moves smoothly for ~70 ms around it and the level
+    // is well above the take's floor. Noise and breath give a wandering track.
+    {
+        const int r = std::max (2, (int) std::lround (0.035 * fr));
+        const float stableFloorDb = std::max (refDb - (16.0f + 20.0f * sens), -50.0f - 20.0f * sens);
+        std::vector<char> extra (n, 0);
+        for (size_t f = (size_t) r; f + (size_t) r < n; ++f)
+        {
+            if (voiced[f] || pitchAt (f) <= 0.0f || levelAt (f) < stableFloorDb)
+                continue;
+            bool steady = true;
+            for (size_t g = f - (size_t) r + 1; g <= f + (size_t) r && steady; ++g)
+                steady = pitchAt (g) > 0.0f && pitchAt (g - 1) > 0.0f && std::abs (pitchAt (g) - pitchAt (g - 1)) < 0.5f;
+            extra[f] = steady;
+        }
+        for (size_t f = 0; f < n; ++f)
+            voiced[f] = voiced[f] || extra[f];
+    }
+
     // Runs shorter than ~35 ms are clicks or glitches, not notes.
     const int minRun = std::max (2, (int) std::lround (0.035 * fr));
     for (size_t f = 0; f < n;)
@@ -240,7 +262,11 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     for (size_t f = 0; f < n; ++f)
         q[f] = pitchAt (f) > 0.0f ? (float) (pitchAt (f) - tuning) : 0.0f;
 
-    const float dipThreshold = 9.0f - 6.0f * sens;  // dB
+    // Re-articulation of one pitch needs a clear level dip: real singing (vibrato, vowel
+    // colour, choir room) moves the level by several dB inside one note. Measured on CSD
+    // (tuning split): 12 dB at sensitivity 0 (9 dB at the default), or 6 dB with an onset.
+    const float dipThreshold = 12.0f - 6.0f * sens;  // dB
+    const float onsetDipMin = 6.0f, onsetMin = 0.6f;
     const int dipWindow = std::max (2, (int) std::lround (0.12 * fr));
     const double switchPenalty = (0.014 + 0.035 * smooth) * fr;  // in "semitone-frames"
 
@@ -265,7 +291,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
     auto isArticulated = [&] (int endPrev, int startNext)
     {
         const float dip = boundaryDip (endPrev, startNext);
-        return dip >= dipThreshold || (dip >= 3.0f && onsetNear (startNext) >= 0.6f);
+        return dip >= dipThreshold || (dip >= onsetDipMin && onsetNear (startNext) >= onsetMin);
     };
 
     std::vector<Seg> segs;
@@ -356,7 +382,7 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
                     for (int k = std::max (sg.s, g - dipWindow); k <= g; ++k) left = std::max (left, levelAt ((size_t) k));
                     for (int k = g; k <= std::min (sg.e, g + dipWindow); ++k) right = std::max (right, levelAt ((size_t) k));
                     const float dip = std::min (left, right) - l;
-                    if (dip >= dipThreshold || (dip >= 3.0f && onsetNear (g) >= 0.6f))
+                    if (dip >= dipThreshold || (dip >= onsetDipMin && onsetNear (g) >= onsetMin))
                         dips.push_back ({ dip, g });
                 }
                 std::sort (dips.begin(), dips.end(), [] (auto x, auto y) { return x.first > y.first; });
@@ -483,6 +509,79 @@ std::vector<Note> decodeVoice (const VoiceAnalysis& a, const VoiceSettings& sett
 
     if (segs.empty())
         return {};
+
+    // Scoops and sags: real singers often attack a note from a neighbouring semitone or let
+    // it droop at the end. A short segment attached (no re-attack) to a much longer one a
+    // semitone or two away, whose pitch is gliding rather than resting on its own semitone,
+    // belongs to the longer note.
+    {
+        const int maxGlide = (int) std::lround ((0.12 + 0.16 * smooth) * fr);
+        auto isPlateau = [&] (const Seg& sg)
+        {
+            const int len = sg.e - sg.s + 1;
+            int near = 0;
+            for (int g = sg.s; g <= sg.e; ++g)
+                near += std::abs (q[(size_t) g] - (float) sg.pitch) < 0.35f;
+            const int third = std::max (1, len / 3);
+            std::vector<float> head, tail;
+            for (int g = sg.s; g < sg.s + third; ++g) head.push_back (q[(size_t) g]);
+            for (int g = sg.e - third + 1; g <= sg.e; ++g) tail.push_back (q[(size_t) g]);
+            const float slope = medianOf (tail) - medianOf (head);
+            return near >= (int) std::ceil (0.6 * len) && std::abs (slope) < 0.5f;
+        };
+        auto attached = [&] (size_t a, size_t b)  // b directly follows a without a re-attack
+        { return segs[b].s - segs[a].e - 1 <= touchFrames && ! segs[b].articulated && std::abs (segs[a].pitch - segs[b].pitch) <= 2; };
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            for (size_t i = 0; i < segs.size() && ! changed; ++i)
+            {
+                const int len = segs[i].e - segs[i].s + 1;
+                if (len > maxGlide || isPlateau (segs[i]))
+                    continue;
+                const bool intoNext = i + 1 < segs.size() && attached (i, i + 1) && segs[i + 1].e - segs[i + 1].s + 1 >= 2 * len;
+                const bool intoPrev = i > 0 && attached (i - 1, i) && segs[i - 1].e - segs[i - 1].s + 1 >= 2 * len;
+                if (intoNext)
+                    mergeInto (segs, i + 1, i);
+                else if (intoPrev)
+                    mergeInto (segs, i - 1, i);
+                changed = intoNext || intoPrev;
+            }
+        }
+    }
+
+    // Intonation drift: a held note whose pitch wanders across a semitone boundary is cut in
+    // two by the integer path, with the two parts' median pitches well under a semitone apart.
+    // A real legato step sits on two plateaus about a semitone apart. Rejoin drift and give the
+    // note the median of all its frames.
+    {
+        const float maxDrift = 0.7f;
+        auto medianQ = [&] (int s, int e)
+        {
+            std::vector<float> v;
+            for (int g = s; g <= e; ++g)
+                if (q[(size_t) g] > 0.0f)
+                    v.push_back (q[(size_t) g]);
+            return v.empty() ? 0.0f : medianOf (std::move (v));
+        };
+        for (size_t i = 1; i < segs.size();)
+        {
+            const Seg first = segs[i - 1], second = segs[i];
+            const bool attachedPair = second.s - first.e - 1 <= touchFrames && ! second.articulated && std::abs (first.pitch - second.pitch) == 1;
+            if (attachedPair && std::abs (medianQ (first.s, first.e) - medianQ (second.s, second.e)) < maxDrift)
+            {
+                const int s = first.s, e = second.e;
+                const bool keepFirst = first.e - first.s >= second.e - second.s;
+                mergeInto (segs, keepFirst ? i - 1 : i, keepFirst ? i : i - 1);
+                auto& m = segs[i - 1];
+                m.s = s;
+                m.e = e;
+                m.pitch = (int) std::lround (medianQ (s, e));
+                continue;  // the merged note may drift into the next one too
+            }
+            ++i;
+        }
+    }
 
     // Legato pitch changes: the minimum-cost path switches near the middle of the glide
     // (and a fast leap may leave a few unvoiced frames). The note really starts where

@@ -223,14 +223,22 @@ HS_TEST (drums_velocity_ramp_is_monotonic)
     hs::DrumSettings all;
     all.sensitivity = 1.0f;
     const auto run = runDrums ("velocity_ramp_snare", ref, 44100.0, nullptr, all);
-    HS_REQUIRE (run.notes.size() == ref.size());
-    std::printf ("      velocities:");
+    // Only the snare notes are checked. This synthetic snare is full-band white noise up to
+    // 22 kHz, which is spectrally the same as a real snare plus a closed hat (real snare wires
+    // roll off above ~5 kHz), so at sensitivity 1.0 the engine may add a hat on top. Every
+    // snare must still be found once, with rising velocity.
+    std::vector<hs::Note> snares;
     for (const auto& n : run.notes)
+        if (n.pitch == hs::drumClassToMidi (hs::DrumClass::Snare))
+            snares.push_back (n);
+    HS_REQUIRE (snares.size() == ref.size());
+    std::printf ("      velocities:");
+    for (const auto& n : snares)
         std::printf (" %.2f", n.velocity);
     std::printf ("\n");
-    for (size_t i = 1; i < run.notes.size(); ++i)
-        HS_CHECK (run.notes[i].velocity > run.notes[i - 1].velocity);
-    HS_CHECK (run.notes.back().velocity - run.notes.front().velocity > 0.4f);
+    for (size_t i = 1; i < snares.size(); ++i)
+        HS_CHECK (snares[i].velocity > snares[i - 1].velocity);
+    HS_CHECK (snares.back().velocity - snares.front().velocity > 0.4f);
 }
 
 HS_TEST (drums_sensitivity_monotonic_and_scores_valid)
