@@ -122,10 +122,18 @@ HS_TEST (robust_sample_rates_8k_to_192k)
 
         std::vector<RefHit> hits = { { 0.25, DrumKind::Kick }, { 0.75, DrumKind::Snare }, { 1.25, DrumKind::Kick }, { 1.75, DrumKind::Snare } };
         const auto drums = synthDrums (hits, sr, 2.5);
-        const auto dn = hs::decodeDrums (hs::analyzeDrums ({ drums.data(), drums.size(), sr }), {});
+        const auto all = hs::decodeDrums (hs::analyzeDrums ({ drums.data(), drums.size(), sr }), {});
+        // Kick and snare notes only: the synthetic snare is white noise up to the Nyquist
+        // frequency, spectrally a real snare plus a closed hat, so where the rate keeps content
+        // above 5 kHz the engine may add a hat on each snare. That is reported, not failed.
+        std::vector<hs::Note> dn;
+        for (const auto& n : all)
+            if (n.pitch == hs::drumClassToMidi (hs::DrumClass::Kick) || n.pitch == hs::drumClassToMidi (hs::DrumClass::Snare))
+                dn.push_back (n);
         const auto dm = matchNotes (hitsToRefNotes (hits), dn, 0.03);
-        std::printf ("    drums @ %6.0f Hz: F1 %.3f\n", sr, dm.f1());
+        std::printf ("    drums @ %6.0f Hz: kick/snare F1 %.3f, %zu other notes\n", sr, dm.f1(), all.size() - dn.size());
         HS_CHECK (dm.f1() >= 0.99);
+        HS_CHECK (all.size() - dn.size() <= 2);
     }
 }
 

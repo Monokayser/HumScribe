@@ -12,6 +12,8 @@
 #include "hs/Voice.h"
 #include "hs/WavIO.h"
 
+#include "../../core/src/dsp/DrumFeatures.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -87,6 +89,13 @@ std::vector<RefNote> readIdmtXml (const fs::path& p)
     }
     std::sort (notes.begin(), notes.end(), [] (const RefNote& a, const RefNote& b) { return a.start < b.start; });
     return notes;
+}
+
+std::string fmtS (double v)
+{
+    char b[32];
+    std::snprintf (b, sizeof (b), "%.2f", v);
+    return b;
 }
 
 double meanOf (const std::vector<double>& v)
@@ -388,4 +397,151 @@ HS_TEST (dsp_real_voice_split)
     for (size_t i = 0; i < std::min<size_t> (6, cands.size()); ++i)
         std::printf ("      %.2f %4.0f  %.2f | %.3f %.3f | %.3f %.3f\n", cands[i].vs.sensitivity, cands[i].vs.minNoteMs, cands[i].vs.smoothing,
                      cands[i].tune.f1, cands[i].tune.f100, cands[i].val.f1, cands[i].val.f100);
+}
+
+//==============================================================================
+// Feature dump for classifier design: one CSV row per candidate onset with the reference
+// instruments within +-30 ms. Run explicitly: hs_tests_qa dsp_dump_drum_features
+namespace
+{
+void dumpOnsets (std::ofstream& csv, const std::string& name, const std::string& split, const std::vector<RefNote>& ref,
+                 const std::vector<hs::dsp::DrumOnsetInfo>& onsets)
+{
+    for (const auto& o : onsets)
+    {
+        std::string labels;
+        for (const auto& r : ref)
+            if (std::abs (r.start - o.time) <= 0.03)
+                labels += std::to_string (r.pitch) + ";";
+        csv << name << ',' << split << ',' << o.time << ',' << o.salience << ',' << (labels.empty() ? "-" : labels);
+        for (const auto* arr : { &o.pre, &o.post, &o.late1, &o.late2 })
+            for (float v : *arr)
+                csv << ',' << v;
+        csv << '\n';
+    }
+}
+} // namespace
+
+HS_TEST (dsp_debug_synth_open_hat)
+{
+    using K = hs_test::DrumKind;
+    std::vector<hs_test::RefHit> h;
+    const double step = 60.0 / 110.0 / 4.0;
+    for (int i = 0; i < 64; ++i)
+    {
+        const double t = 0.25 + i * step;
+        if (i % 16 == 0 || i % 16 == 8) h.push_back ({ t, K::Kick, 0.9f });
+        if (i % 16 == 4 || i % 16 == 12) h.push_back ({ t, K::Snare, 0.9f });
+        if (i % 4 == 2) h.push_back ({ t, K::OpenHat, 0.6f });
+    }
+    const double bar = 4 * 60.0 / 110.0;
+    h.push_back ({ 0.25, K::Crash, 0.9f });
+    h.push_back ({ 0.25 + 2 * bar, K::Crash, 0.9f });
+    const auto audio = hs_test::synthDrums (h, 44100.0, 0.25 + 64 * step + 1.6);
+    std::vector<hs::dsp::DrumOnsetInfo> onsets;
+    const auto a = hs::dsp::analyzeDrumsDetailed ({ audio.data(), audio.size(), 44100.0 }, {}, &onsets);
+    for (const auto& o : onsets)
+    {
+        std::string lab;
+        for (const auto& r : h)
+            if (std::abs (r.time - o.time) < 0.03) lab += std::to_string (hs::drumClassToMidi (hs_test::toDrumClass (r.kind))) + " ";
+        std::string out;
+        for (const auto& hit : a.hits)
+            if (std::abs (hit.time - o.time) < 0.001) out += std::to_string (hs::drumClassToMidi (hit.cls)) + "(" + fmtS (hit.strength) + ") ";
+        std::printf ("    t %.3f sal %.2f p %.2f %.2f %.2f rate %6.0f | ref %-10s | out %s\n", o.time, o.salience, o.prob[0], o.prob[1], o.prob[2],
+                     o.highDecayDbPerSec, lab.c_str(), out.c_str());
+    }
+}
+
+HS_TEST (dsp_dump_drum_features)
+{
+    const fs::path out = fs::path (HS_TEST_OUTPUT_DIR) / "dsp_drum_features.csv";
+    std::ofstream csv (out);
+    csv << "file,split,time,salience,labels";
+    for (const char* w : { "pre", "post", "late1", "late2" })
+        for (int b = 0; b < hs::dsp::kDrumBands; ++b)
+            csv << ',' << w << b;
+    csv << '\n';
+
+    // Synthetic kit (tests/harness/TestSignals.h), GM pitches as labels: single sounds and
+    // pairs at several velocities, then grooves at tempos the synthetic tests do not use.
+    {
+        using K = hs_test::DrumKind;
+        std::vector<std::vector<hs_test::RefHit>> clips;
+        {
+            std::vector<hs_test::RefHit> hits;
+            const std::vector<std::vector<K>> combos = { { K::Kick }, { K::Snare }, { K::ClosedHat }, { K::OpenHat }, { K::Tom }, { K::Crash },
+                                                         { K::Kick, K::ClosedHat }, { K::Snare, K::ClosedHat }, { K::Kick, K::OpenHat },
+                                                         { K::Kick, K::Crash }, { K::Snare, K::OpenHat }, { K::Kick, K::Snare } };
+            double t = 0.3;
+            for (const auto& combo : combos)
+                for (float vel : { 0.2f, 0.45f, 0.7f, 0.95f })
+                {
+                    for (auto k : combo)
+                        hits.push_back ({ t, k, vel });
+                    t += combo[0] == K::Crash || (combo.size() > 1 && combo[1] == K::Crash) ? 1.5 : 0.6;
+                }
+            clips.push_back (hits);
+        }
+        for (double bpm : { 90.0, 132.0, 150.0 })
+        {
+            std::vector<hs_test::RefHit> hits;
+            const double step = 60.0 / bpm / 4.0;
+            for (int i = 0; i < 96; ++i)
+            {
+                const double t = 0.25 + i * step;
+                const int bar = i / 16, s = i % 16;
+                if (bar == 0 && (s == 0 || s == 8 || s == 10)) hits.push_back ({ t, K::Kick, 0.9f });
+                if (bar == 0 && (s == 4 || s == 12)) hits.push_back ({ t, K::Snare, 0.85f });
+                if (bar == 0 && s % 2 == 0) hits.push_back ({ t, K::ClosedHat, 0.6f });
+                if (bar == 1 && s % 4 == 0) hits.push_back ({ t, K::Kick, 0.9f });
+                if (bar == 1 && s % 4 == 2) hits.push_back ({ t, K::ClosedHat, 0.7f });
+                if (bar == 1 && (s == 4 || s == 12)) hits.push_back ({ t, K::Snare, 0.8f });
+                if (bar == 2) hits.push_back ({ t, K::ClosedHat, s % 4 == 0 ? 1.0f : 0.5f });
+                if (bar == 2 && (s == 0 || s == 6)) hits.push_back ({ t, K::Kick, 0.9f });
+                if (bar == 2 && (s == 4 || s == 12)) hits.push_back ({ t, K::Snare, 0.9f });
+                if (bar == 3 && s % 8 == 0) hits.push_back ({ t, K::Kick, 0.9f });
+                if (bar == 3 && s % 8 == 4) hits.push_back ({ t, K::Snare, 0.9f });
+                if (bar == 3 && s % 4 == 2) hits.push_back ({ t, K::OpenHat, 0.6f });
+                if (bar == 4 && s < 8 && s % 2 == 0) hits.push_back ({ t, K::Tom, 0.9f });
+                if (bar == 4 && s >= 8) hits.push_back ({ t, K::Snare, 0.1f + 0.1f * (float) (s - 8) });
+                if (bar == 5 && s == 0) { hits.push_back ({ t, K::Crash, 0.9f }); hits.push_back ({ t, K::Kick, 0.9f }); }
+                if (bar == 5 && s == 8) hits.push_back ({ t, K::Snare, 0.3f });
+            }
+            clips.push_back (hits);
+        }
+        int index = 0;
+        for (const auto& hits : clips)
+            for (double sr : { 44100.0, 48000.0 })
+            {
+                double end = 0.0;
+                for (const auto& h : hits)
+                    end = std::max (end, h.time);
+                const auto audio = hs_test::synthDrums (hits, sr, end + 1.6, sr == 48000.0 ? -50.0 : -60.0, 11u + (uint32_t) index);
+                std::vector<hs::dsp::DrumOnsetInfo> onsets;
+                hs::dsp::analyzeDrumsDetailed ({ audio.data(), audio.size(), sr }, {}, &onsets);
+                dumpOnsets (csv, "synth_" + std::to_string (index++), "synth", hs_test::hitsToRefNotes (hits), onsets);
+            }
+    }
+
+    const auto dir = dataDir() / "idmt_smt_drums";
+    if (! haveData (dir))
+        return;
+    for (const auto& entry : fs::directory_iterator (dir / "audio"))
+    {
+        const auto stem = entry.path().stem().string();
+        const auto xml = dir / "annotation_xml" / (stem + ".xml");
+        if (! fs::exists (xml))
+            continue;
+        const std::string split = stem.rfind ("RealDrum01_", 0) == 0
+                                      ? (std::atoi (stem.substr (11, 2).c_str()) <= 6 ? "real_tune" : "real_val")
+                                      : "wave_tune";
+        hs::WavData wav;
+        if (! hs::readWavFile (entry.path().string(), wav))
+            continue;
+        std::vector<hs::dsp::DrumOnsetInfo> onsets;
+        hs::dsp::analyzeDrumsDetailed ({ wav.mono.data(), wav.mono.size(), wav.sampleRate }, {}, &onsets);
+        dumpOnsets (csv, stem, split, readIdmtXml (xml), onsets);
+    }
+    std::printf ("    wrote %s\n", out.string().c_str());
 }
