@@ -1029,8 +1029,11 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         hs::WavData wav;
         std::string error;
         const auto* bytes = static_cast<const uint8_t*> (data.getData());
-        if (! hs::readWavBytes (std::vector<uint8_t> (bytes, bytes + data.getSize()), wav, &error) || wav.mono.empty())
-            return fail ("\"" + name + "\" could not be read (" + juce::String (error) + ").");
+        if (! hs::readWavBytes (std::vector<uint8_t> (bytes, bytes + data.getSize()), wav, &error))
+            return fail ("\"" + name + "\" could not be opened. It may be damaged or in a format HumScribe cannot read ("
+                         + juce::String (error) + ").");
+        if (wav.mono.empty())
+            return fail ("\"" + name + "\" contains no audio.");
 
         if ((double) wav.mono.size() / wav.sampleRate > kMaxImportSeconds)
             return fail ("\"" + name + "\" is longer than " + formatDuration (kMaxImportSeconds) + ". Trim it and try again.");

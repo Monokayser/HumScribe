@@ -30,7 +30,13 @@ public:
 
     //==========================================================================
     // Selection and edits (also used by the Advanced panel and keyboard shortcuts)
-    const std::vector<int>& getSelection() const noexcept { return selection; }
+    /** Always valid indices into the document: re-syncs first if the document changed since the
+        last (asynchronous) change message. Message thread only. */
+    const std::vector<int>& getSelection() const
+    {
+        const_cast<PianoRoll*> (this)->syncSelection();
+        return selection;
+    }
     void setSelection (std::vector<int> indices);
     void selectAll();
     void clearSelection();
