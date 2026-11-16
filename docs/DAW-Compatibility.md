@@ -43,8 +43,32 @@ any host below.
 | Mixcraft 9, 10, Waveform (Tracktion) 11+, Acid Pro 10+, Samplitude/Sequoia, MAGIX Music Maker | VST3 | Audio effect; export or drag a MIDI file |
 | Audacity 3.2+ | VST3 | Real-time effect; use **Export MIDI** (Audacity has no MIDI tracks) |
 | Ardour, Harrison Mixbus, Carla, Qtractor | LV2 (or VST3) | Audio track plugin |
+| **SoundCraft** (Rust DAW, pre-alpha) | VST3 | Insert on an audio track that has audio on it; Export MIDI, then *Standard MIDI File import* in SoundCraft (see below) |
 | Logic Pro, GarageBand | AU (macOS) | **Not built** (macOS build not made yet) |
 | Pro Tools | AAX | **Not supported** (needs an Avid developer agreement and PACE signing) |
+
+
+## SoundCraft (storytold/soundcraft)
+
+Not the Soundcraft mixer brand: this is the open-source DAW written in Rust. Its README (checked
+2026-11-17) says it hosts **CLAP, VST3 and Audio Units** "with their own editors", runs on Windows
+x64/arm64/x86, and has **Standard MIDI File import and export**. It is marked **pre-alpha**. Choosing
+an audio interface and recording MIDI from a controller are listed as missing, and the README does not
+say which folders it scans for plugins.
+
+**Expected to work:** the HumScribe **VST3** in `C:\Program Files\Common Files\VST3` (the standard
+folder). **Not tested:** SoundCraft is not installed on the build machine.
+
+Recommended workflow while SoundCraft is pre-alpha:
+1. Put the audio on a SoundCraft audio track (record it, or import a WAV/MP3).
+2. Insert **HumScribe** on that track; press HumScribe's **Record**, play the track, press **Stop**.
+   (Or skip steps 1–2: drag the audio file straight into the HumScribe window, which uses Audio Import.)
+3. **Analyze**, fix notes, then click **Export MIDI** and save the `.mid` file.
+4. In SoundCraft use **Standard MIDI File import** to bring the notes onto a MIDI/instrument track.
+
+If SoundCraft does not list HumScribe, check its plugin settings for a VST3 folder and point it at
+`C:\Program Files\Common Files\VST3`. The HumScribe standalone app plus MIDI export always works,
+whatever the host supports.
 
 ### Formats not provided, and why
 * **CLAP:** JUCE 9.0.5 has no CLAP target, and the community add-on officially supports JUCE 6–8.
