@@ -61,10 +61,11 @@ void SampledPianoVoice::start (const InstrumentSetup& s, const PianoSampleBank& 
     const float v127 = velocity * 127.0f;
     const float hard = std::clamp ((v127 - 72.0f) / 16.0f, 0.0f, 1.0f);
 
-    // Each layer was recorded at one dynamic; scale it relative to the velocity it represents
-    // (soft ~ 0.45, hard ~ 0.85) so loudness follows velocity continuously.
-    const float curve = 0.15f + 0.85f * velocity;
-    const float layerGain[2] = { curve / (0.15f + 0.85f * 0.45f), curve / (0.15f + 0.85f * 0.85f) };
+    // The set's soft and hard samples are normalised to about the same level (measured: within
+    // ~2 dB on most keys), so the layer only sets the timbre and loudness follows the same
+    // velocity curve as the soft piano.
+    const float curve = 0.2f + 0.8f * velocity;
+    const float layerGain[2] = { curve, curve };
     const float layerWeight[2] = { 1.0f - hard, hard };
 
     numReaders = 0;
@@ -189,7 +190,10 @@ void GuitarVoice::start (const InstrumentSetup& s, float* memoryA, float* memory
 
     // Nylon string: long sustain in the bass, shorter in the treble.
     const double t60 = std::clamp (4.5 * std::pow (110.0 / hz, 0.55), 0.6, 7.0);
-    const double bright = std::max (1500.0 + 2000.0 * velocity, hz * (6.0 + 8.0 * velocity));
+    // Loop low-pass corner: high enough that upper partials ring for a while (they still die
+    // faster than the fundamental). High notes pass the filter more often per second, so their
+    // corner is raised to keep some brightness.
+    const double bright = (6000.0 + 8000.0 * velocity) * std::sqrt (std::max (1.0, hz / 220.0));
 
     strings[0].line = memoryA;
     strings[1].line = memoryB;
@@ -434,7 +438,7 @@ void FluteVoice::start (const InstrumentSetup& s, double hz, float velocity) noe
     const double q = 3.0;
     breathBand = BiquadCoefs::bandPass (fs, hz, q);
     const double bandwidth = std::max (10.0, std::min (hz, 0.45 * fs) / q);
-    breath = (float) ((0.11 - 0.05 * velocity) * std::sqrt (0.5 * fs / bandwidth) * 0.35);
+    breath = (float) ((0.11 - 0.05 * velocity) * std::sqrt (0.5 * fs / bandwidth) * 0.55);
     toneK = onePoleK (std::min (0.45 * fs, hz * (3.0 + 4.0 * velocity)), fs);
     tone = 0.0f;
     breathFilter = Biquad {};
@@ -473,7 +477,7 @@ bool FluteVoice::render (const InstrumentSetup& s, float* out, int numSamples, f
         const float air = airFilter.process (s.fluteAirHigh, n);
         const float y = tone
                       + breath * breathFilter.process (breathBand, n)
-                      + (0.02f + 0.25f * chiff) * air;
+                      + (0.045f + 0.25f * chiff) * air;
 
         // Flute vibrato is largely a breath-pressure (amplitude) modulation.
         out[i] += gain * amp * (1.0f + 0.10f * lfo) * y;

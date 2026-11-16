@@ -310,6 +310,20 @@ HS_TEST (instruments_loudness_matches)
     }
 }
 
+HS_TEST (instruments_velocity_changes_level)
+{
+    // Soft (0.3) vs loud (0.9) notes: every instrument responds like the soft piano (about 6 dB).
+    const auto bank = readyBank();   // keep the shared samples alive for the whole test
+    for (int inst = 0; inst < humscribe::kNumInstruments; ++inst)
+    {
+        const auto soft = renderNote (inst, 60, 0.3f, 48000.0, 1.0, 1.0);
+        const auto loud = renderNote (inst, 60, 0.9f, 48000.0, 1.0, 1.0);
+        const double db = 20.0 * std::log10 (rmsOf (loud.audio, 0, loud.audio.size()) / rmsOf (soft.audio, 0, soft.audio.size()));
+        HS_METRIC (("velocity_range_db_" + nameOf (inst)).c_str(), db);
+        HS_CHECK_MSG (db > 4.0 && db < 12.0, nameOf (inst) + " " + std::to_string (db) + " dB");
+    }
+}
+
 HS_TEST (instruments_cpu_16_voices)
 {
     const auto bank = readyBank();   // keep the shared samples alive for the whole test

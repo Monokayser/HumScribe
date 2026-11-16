@@ -26,11 +26,11 @@ namespace
     // Output gain per instrument, calibrated so that a held note at the same velocity has about the
     // same RMS level as the soft piano (measured by test_instruments: loudness_matches).
     constexpr float kInstrumentGain[kNumInstruments] = {
-        0.49f,    // Acoustic Piano
+        0.555f,   // Acoustic Piano
         0.16f,    // Soft Piano (the original value)
-        0.30f,    // Guitar
+        0.245f,   // Guitar
         0.124f,   // Violin
-        0.16f,    // Flute
+        0.131f,   // Flute
         0.48f,    // Harmonium
     };
 
