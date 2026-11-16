@@ -31,8 +31,7 @@ existing files (`tests/qa/qa_*.cpp`) or anything else.
    octave errors, and **no notes on silence/noise**. Re-check the plugin default settings: if a
    different default `smoothing` / shortest-note is clearly better on real data, report the
    values (parameter defaults are lead-owned; do not change `Parameters.cpp`).
-4. **QA-009 — cancellation** of `analyzeVoice` / `analyzeDrums` within ~50 ms even at 192 kHz
-   on 600 s clips (QA's `qa_cancel_latency_600s_192k` reports these numbers).
+4. ~~QA-009~~ fixed by the lead (shared polyphase resampler, cancellable sanitize). Keep `qa_cancel_latency_*` passing.
 
 ## Avoid over-fitting (required)
 Split each dataset: tune on one part, report on the other, and report both numbers.

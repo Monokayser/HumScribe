@@ -132,7 +132,7 @@ namespace
 VoiceAnalysis analyzeVoice (AudioView audio, const RunContext& ctx)
 {
     VoiceAnalysis out;
-    auto x = dsp::sanitize (audio);
+    auto x = dsp::sanitize (audio, ctx);
     if (x.empty() || ctx.cancelled())
         return out;
     ctx.report (0.0f);

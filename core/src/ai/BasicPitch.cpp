@@ -359,6 +359,11 @@ bool BasicPitchModel::analyze (AudioView audio, PolyAnalysis& out, std::string& 
         const float* source = audio.data;
         for (size_t i = 0; i < audio.size; ++i)
         {
+            if ((i & 0xfffff) == 0 && ctx.cancelled())   // ~1 M samples between checks
+            {
+                error = "cancelled";
+                return false;
+            }
             if (! std::isfinite (audio.data[i]))
             {
                 sanitised.assign (audio.data, audio.data + audio.size);
@@ -370,7 +375,12 @@ bool BasicPitchModel::analyze (AudioView audio, PolyAnalysis& out, std::string& 
             }
         }
 
-        std::vector<float> x = resample (source, audio.size, audio.sampleRate, bp::kSampleRate);
+        std::vector<float> x;
+        if (! resample (source, audio.size, audio.sampleRate, bp::kSampleRate, x, ctx, 0.0f, 0.03f))
+        {
+            error = ctx.cancelled() ? "cancelled" : "The audio could not be converted for analysis.";
+            return false;
+        }
         std::vector<float>().swap (sanitised);
         ctx.report (0.03f);
 

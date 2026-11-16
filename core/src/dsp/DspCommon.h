@@ -37,8 +37,9 @@ private:
 std::vector<float> hannWindow (int size);
 
 /** Copies the view with NaN / Inf replaced by silence and extreme values clamped, so every
-    later stage can trust its input. Returns empty for an empty view or an unusable rate. */
-std::vector<float> sanitize (AudioView audio);
+    later stage can trust its input. Returns empty for an empty view, an unusable rate, or
+    when ctx is cancelled (polled every ~1 M samples, so long high-rate clips stay cancellable). */
+std::vector<float> sanitize (AudioView audio, const RunContext& ctx = {});
 
 /** Removes DC and sub-sonic rumble (second-order Butterworth high-pass, applied in place). */
 void highPass (std::vector<float>& x, double sampleRate, double cutoffHz);

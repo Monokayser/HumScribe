@@ -84,7 +84,7 @@ namespace
 
 double estimateTempo (AudioView audio, const RunContext& ctx)
 {
-    auto x = dsp::sanitize (audio);
+    auto x = dsp::sanitize (audio, ctx);
     if (x.empty() || audio.duration() < 3.0 || ctx.cancelled())
         return 0.0;
 

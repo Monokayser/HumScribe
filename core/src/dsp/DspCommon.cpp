@@ -1,4 +1,5 @@
 #include "DspCommon.h"
+#include "hs/Resampler.h"
 
 #include <algorithm>
 #include <utility>
@@ -88,18 +89,24 @@ std::vector<float> hannWindow (int size)
     return w;
 }
 
-std::vector<float> sanitize (AudioView audio)
+std::vector<float> sanitize (AudioView audio, const RunContext& ctx)
 {
     if (audio.empty() || ! usableSampleRate (audio.sampleRate))
         return {};
 
-    std::vector<float> out (audio.data, audio.data + audio.size);
-    for (auto& s : out)
+    std::vector<float> out (audio.size);
+    constexpr size_t kChunk = size_t (1) << 20;
+    for (size_t start = 0; start < audio.size; start += kChunk)
     {
-        if (! std::isfinite (s))
-            s = 0.0f;
-        // Anything far beyond full scale is a broken stream, not music.
-        s = std::max (-4.0f, std::min (4.0f, s));
+        if (ctx.cancelled())
+            return {};
+        const size_t end = std::min (audio.size, start + kChunk);
+        for (size_t i = start; i < end; ++i)
+        {
+            const float s = audio.data[i];
+            // Anything far beyond full scale is a broken stream, not music.
+            out[i] = std::isfinite (s) ? std::max (-4.0f, std::min (4.0f, s)) : 0.0f;
+        }
     }
     return out;
 }
@@ -129,98 +136,14 @@ void highPass (std::vector<float>& x, double sampleRate, double cutoffHz)
     }
 }
 
-namespace
-{
-    constexpr int kZeroCrossings = 12;
-    constexpr int kTableResolution = 256;
-    constexpr double kKaiserBeta = 7.5;
-
-    double besselI0 (double x)
-    {
-        double sum = 1.0, term = 1.0;
-        const double half = x * 0.5;
-        for (int k = 1; k < 50; ++k)
-        {
-            term *= (half / k) * (half / k);
-            sum += term;
-            if (term < 1e-12 * sum)
-                break;
-        }
-        return sum;
-    }
-
-    const std::vector<float>& kernelTable()
-    {
-        static const std::vector<float> table = []
-        {
-            const int n = kZeroCrossings * kTableResolution;
-            std::vector<float> t ((size_t) n + 2, 0.0f);
-            const double i0Beta = besselI0 (kKaiserBeta);
-            for (int i = 0; i <= n; ++i)
-            {
-                const double x = (double) i / kTableResolution;
-                const double sinc = x == 0.0 ? 1.0 : std::sin (kPi * x) / (kPi * x);
-                const double r = x / kZeroCrossings;
-                t[(size_t) i] = (float) (sinc * besselI0 (kKaiserBeta * std::sqrt (std::max (0.0, 1.0 - r * r))) / i0Beta);
-            }
-            return t;
-        }();
-        return table;
-    }
-}
-
 bool resample (const std::vector<float>& in, double inRate, double outRate, std::vector<float>& out,
                const RunContext& ctx, float progressStart, float progressEnd)
 {
+    // Shared Kaiser-sinc resampler: polyphase for integer rate pairs, cancellable throughout.
     out.clear();
     if (in.empty())
         return ! ctx.cancelled();
-
-    if (std::abs (inRate - outRate) < 1e-6)
-    {
-        out = in;
-        return ! ctx.cancelled();
-    }
-
-    const double ratio = outRate / inRate;
-    const double cutoff = std::min (1.0, ratio) * 0.92;
-    const double halfWidth = kZeroCrossings / cutoff;
-    const size_t outSize = (size_t) std::max (1.0, std::floor ((double) in.size() * ratio + 0.5));
-    const auto& table = kernelTable();
-    const double tableScale = cutoff * kTableResolution;
-    const long long last = (long long) in.size() - 1;
-    out.resize (outSize);
-
-    constexpr size_t kBlock = 8192;
-    for (size_t blockStart = 0; blockStart < outSize; blockStart += kBlock)
-    {
-        if (ctx.cancelled())
-        {
-            out.clear();
-            return false;
-        }
-        ctx.report (progressStart + (progressEnd - progressStart) * (float) blockStart / (float) outSize);
-
-        const size_t blockEnd = std::min (outSize, blockStart + kBlock);
-        for (size_t i = blockStart; i < blockEnd; ++i)
-        {
-            const double centre = (double) i / ratio;
-            const long long left = std::max (0LL, (long long) std::ceil (centre - halfWidth));
-            const long long right = std::min (last, (long long) std::floor (centre + halfWidth));
-            double sum = 0.0;
-            for (long long j = left; j <= right; ++j)
-            {
-                const double pos = std::abs (centre - (double) j) * tableScale;
-                const size_t index = (size_t) pos;
-                const float frac = (float) (pos - (double) index);
-                sum += in[(size_t) j] * (table[index] + (table[index + 1] - table[index]) * frac);
-            }
-            out[i] = (float) (sum * cutoff);
-        }
-    }
-
-    ctx.report (progressEnd);
-    return true;
+    return hs::resample (in.data(), in.size(), inRate, outRate, out, ctx, progressStart, progressEnd);
 }
 
 float quantile (std::vector<float> values, float q)
