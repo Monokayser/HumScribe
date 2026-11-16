@@ -105,19 +105,16 @@ that agent's recommendation).
 - [x] Reference video analysis
 - [x] Skill discovery and research report
 - [x] Architecture and frozen contracts
-- [x] Build skeleton compiles (engine + tests)
-- [ ] Voice engine (pYIN) with accuracy tests
-- [ ] Drum engine with accuracy tests
-- [ ] Basic Pitch inference with Python parity test
-- [ ] Processor: capture, import, analysis thread, playback, state, export
-- [ ] Editor: workflow buttons, modes, waveform, piano roll, advanced panel, setup guide
-- [ ] Integration build: VST3 + Standalone
-- [ ] pluginval
-- [ ] Independent QA pass and fix cycle
-- [ ] Profiling and optimisation
-- [x] Installer script, packaging script, CI workflow (verified with placeholder build)
-- [ ] Installer built from the release build, with checksums
-- [ ] User manual, install guide, build instructions, reports, release notes
+- [x] Voice engine (pYIN), drum engine, Basic Pitch inference, with accuracy tests
+- [x] Processor: capture, import, analysis thread, playback, state, export
+- [x] Editor: workflow, modes, waveform, piano roll, advanced panel, setup guide
+- [x] pluginval strictness 10 (built and installed bundles)
+- [x] Independent QA pass 1, fixes, real-recording accuracy work
+- [x] Independent QA pass 2, fixes
+- [x] Profiling and optimisation (Performance-Report.md)
+- [x] Installer, release package, checksums, install/uninstall verified
+- [x] User manual, install guide, build instructions, reports, release notes
+- [ ] Manual smoke test inside FL Studio (no DAW on the build machine)
 
 **QA pass 2 and release.** Verdict: release with known limitations, after QA-101, QA-010 and an FL Studio check. Fixed QA-101 (document revision plus selection re-sync), QA-102 (packaging script), QA-103 (harness shutdown), QA-104, QA-007 (truncated WAV), QA-009, QA-010 (registry order) and QA-011 (90 ms default). The release was built with the packaging script: 121 tests pass, pluginval SUCCESS on the staged and installed bundles, checksums verified, and per-user install, launch and uninstall verified. See `docs/qa/Final-QA-Summary.md`. Still open: a manual FL Studio check.
 
