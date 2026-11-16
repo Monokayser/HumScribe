@@ -1,0 +1,19 @@
+﻿[ RUN  ] qa_ui_every_visible_control_is_bound
+    480 control checks: 0 unbound, 0 without accessible name, 0 outside parent, 0 overlaps, 0 placeholder texts
+[  OK  ] qa_ui_every_visible_control_is_bound (11319 ms)
+[ RUN  ] qa_ui_real_workflow_through_the_editor
+    [real_drums_RealDrum01_07] after import: "Loaded "RealDrum01_07#MIX.wav" (18.5 s)."
+    [real_drums_RealDrum01_07] after Analyze: 111 notes, status "Found 111 notes."
+    [real_drums_RealDrum01_07] double-click on empty grid: 111 -> 112 notes
+    [real_drums_RealDrum01_07] drag note 0 (pitch 36 -> 38) one row down: moved, start shift 0.057 s
+    [real_drums_RealDrum01_07] exported 111 notes (document 111)
+    [real_voice_CSD_ND_alto] after import: "Loaded "CSD_ND_alto_1.wav" (1 min 45 s)."
+    [real_voice_CSD_ND_alto] after Analyze: 162 notes, status "Found 162 notes."
+    [real_voice_CSD_ND_alto] double-click on empty grid: 162 -> 163 notes
+    [real_voice_CSD_ND_alto] drag note 40 (pitch 63 -> 62) one row down: moved, start shift 0.045 s
+    [real_voice_CSD_ND_alto] exported 162 notes (document 162)
+[  OK  ] qa_ui_real_workflow_through_the_editor (4194 ms)
+[ RUN  ] qa_ui_selection_never_points_past_the_document
+    selection after a re-detect, before the change message: 3 indices, 3 past the 5 notes
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tests\plugin\qa_ui.cpp:447  stale == 0  -- selection indices past the end of the document (Delete / nudge / velocity would index out of bounds)
+[ FAIL ] qa_ui_selection_never_points_past_the_document (121 ms)

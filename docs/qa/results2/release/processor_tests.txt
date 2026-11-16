@@ -1,0 +1,194 @@
+[ RUN  ] qa_import_ffmpeg_formats_and_alignment
+    source WAV (reference)     loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms
+    u8_22k_mono.wav            loaded=1 len=6.0000 s rate= 22050 F1=1.000 onset+5.4 ms 
+    s24_48k_5p1.wav            loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    s16_8k_mono.wav            loaded=1 len=6.0000 s rate=  8000 F1=1.000 onset+5.4 ms 
+    f32_192k_stereo.wav        loaded=1 len=6.0000 s rate=192000 F1=1.000 onset+5.4 ms 
+    s32_96k_mono.wav           loaded=1 len=6.0000 s rate= 96000 F1=1.000 onset+5.4 ms 
+    rf64_48k.wav               loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    s16be_44k.aiff             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+    flac24_48k_stereo.flac     loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    mp3_192k_44k.mp3           loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+    mp3_vbr_48k_stereo.mp3     loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    mp3_32k_mono_8k.mp3        loaded=1 len=6.0000 s rate=  8000 F1=1.000 onset+5.4 ms 
+    vorbis_44k.ogg             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+[  OK  ] qa_import_ffmpeg_formats_and_alignment (6213 ms)
+[ RUN  ] qa_import_corrupt_and_odd_files_fail_cleanly
+    WAV whose data chunk is cut at 40%                 -> rejected in 0 ms; len 6.000 s; "truncated_wav_40pct.wav" contains no audio.
+    0-byte .wav                                        -> rejected in 0 ms; len 6.000 s; The file "header_only.wav" could not be found.
+    MP3 cut at 50%                                     -> LOADED in 5 ms; len 2.972 s; "truncated_mp3_50pct.mp3" ends early (the file may be damaged); loaded the first 3.0 s.
+    FLAC cut at 50%                                    -> LOADED in 5 ms; len 6.000 s; Loaded "truncated_flac_50pct.flac" (6.0 s).
+    MP3 with every 3rd byte randomised after 2 kB      -> rejected in 2 ms; len 6.000 s; "garbled_mp3.mp3" could not be read. The file may be damaged, or it uses an MP3 variant HumScribe cannot decode. Convert it to WAV and try again.
+    FLAC with every 3rd byte randomised after 4 kB     -> LOADED in 12 ms; len 6.000 s; "garbled_flac.flac" is silent, so there are no notes to find.
+    WAV with a randomised fmt chunk                    -> rejected in 0 ms; len 6.000 s; "garbled_wav_header.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    0-byte .mp3                                        -> rejected in 0 ms; len 6.000 s; The file "zero_length.mp3" could not be found.
+    MP3 bytes in a file named .wav                     -> rejected in 10 ms; len 6.000 s; "mp3_named_as.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    Opus in an .ogg container (JUCE decodes Vorbis only) -> rejected in 0 ms; len 6.000 s; "opus_in_ogg.ogg" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    a folder named .wav                                -> rejected in 0 ms; len 6.000 s; The file "a_folder.wav" could not be found.
+    MP3 at a non-ASCII path                            -> LOADED in 19 ms; len 6.000 s; Loaded "歌 song.mp3" (6.0 s).
+    FLAC at a non-ASCII path                           -> LOADED in 14 ms; len 6.000 s; Loaded "歌 song.flac" (6.0 s).
+[  OK  ] qa_import_corrupt_and_odd_files_fail_cleanly (1260 ms)
+[ RUN  ] qa_import_real_zero_byte_files_say_empty
+    empty.wav   -> rejected ""empty.wav" is empty (0 bytes)."
+    empty.mp3   -> rejected ""empty.mp3" is empty (0 bytes)."
+    empty.flac  -> rejected ""empty.flac" is empty (0 bytes)."
+[  OK  ] qa_import_real_zero_byte_files_say_empty (5 ms)
+[ RUN  ] qa_import_truncated_wav_keeps_the_audio_that_is_there
+    WAV cut at  40% -> rejected, 0.00 s (about 2.40 s present) ""cut_40.wav" contains no audio."
+    WAV cut at  70% -> rejected, 0.00 s (about 4.20 s present) ""cut_70.wav" contains no audio."
+    WAV cut at  95% -> rejected, 0.00 s (about 5.70 s present) ""cut_95.wav" contains no audio."
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tests\plugin\qa_import2.cpp:66  loaded == 3  -- truncated WAV files are rejected instead of loading the audio present
+[ FAIL ] qa_import_truncated_wav_keeps_the_audio_that_is_there (430 ms)
+[ RUN  ] qa_perf_5min_workflow_all_modes
+    baseline: private 170.6 MB, peak working set 455.3 MB
+    mode        import s  analyse s (CPU s)  20 knob moves s  export ms   notes  private MB  peak WS MB
+    Voice          0.19      5.19 (  5.16)         0.85             0.8      600      229.9      455.3
+    [metric] qa_perf_5min_analyse_s_Voice = 5.18854
+    Drums          0.18      6.81 (  6.84)         1.42             0.8      846      230.4      455.3
+    [metric] qa_perf_5min_analyse_s_Drums = 6.8102
+    Instrument     0.18      7.31 ( 15.34)         2.96             0.7      600      263.7      455.3
+    [metric] qa_perf_5min_analyse_s_Instrument = 7.30796
+    30 more cycles: private 263.7 -> 265.4 MB (+1.7 MB), peak working set 455.3 MB
+    [metric] qa_perf_5min_private_growth_30_cycles_mb = 1.69922
+[  OK  ] qa_perf_5min_workflow_all_modes (246363 ms)
+[ RUN  ] qa_ui_every_visible_control_is_bound
+    480 control checks: 0 unbound, 0 without accessible name, 0 outside parent, 0 overlaps, 0 placeholder texts
+[  OK  ] qa_ui_every_visible_control_is_bound (10544 ms)
+[ RUN  ] qa_ui_real_workflow_through_the_editor
+    [synthetic_voice] after import: "Loaded "synthetic_hum.wav" (3.0 s)."
+    [synthetic_voice] after Analyze: 3 notes, status "Found 3 notes."
+    [synthetic_voice] double-click on empty grid: 3 -> 4 notes
+    [synthetic_voice] drag note 0 (pitch 75 -> 74) one row down: moved, start shift 0.000 s
+    [synthetic_voice] exported 3 notes (document 3)
+[  OK  ] qa_ui_real_workflow_through_the_editor (1287 ms)
+[ RUN  ] qa_ui_selection_never_points_past_the_document
+    selection after a re-detect, before the change message: 3 indices, 3 past the 5 notes
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tests\plugin\qa_ui.cpp:471  stale == 0  -- selection indices past the end of the document (Delete / nudge / velocity would index out of bounds)
+[ FAIL ] qa_ui_selection_never_points_past_the_document (118 ms)
+[ RUN  ] qa_ui_editor_lifecycle_keeps_the_heap_valid
+    heap valid at start: 1
+    round 0: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+    round 1: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+    round 2: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+[  OK  ] qa_ui_editor_lifecycle_keeps_the_heap_valid (816 ms)
+[ RUN  ] qa_workflow_import_analyse_redetect_quantize_scale_export
+    analysed: 8 notes, F1 1.000
+    sensitivity 0 / 0.5 / 1: 8 / 8 / 8 notes
+    undo steps available after the knob session: 6
+[  OK  ] qa_workflow_import_analyse_redetect_quantize_scale_export (3058 ms)
+[ RUN  ] qa_playback_dense_notes_never_leave_stuck_notes
+    MIDI events emitted: 1024, keys left held: 0
+[  OK  ] qa_playback_dense_notes_never_leave_stuck_notes (180 ms)
+[ RUN  ] qa_state_hostile_huge_times_are_clamped
+    restored 1 notes, timeline 1 s
+    exported note pitch 60 at 0.5 s
+[  OK  ] qa_state_hostile_huge_times_are_clamped (108 ms)
+[ RUN  ] qa_destroy_during_long_instrument_analysis_is_prompt
+    destroyed 100 ms into the analysis of a 600 s / 48 kHz file: destructor took 27 ms
+    destroyed 1000 ms into the analysis of a 600 s / 48 kHz file: destructor took 28 ms
+    [metric] qa_destroy_mid_instrument_analysis_ms = 28.0099
+[  OK  ] qa_destroy_during_long_instrument_analysis_is_prompt (2211 ms)
+[ RUN  ] qa_repeated_analyse_cycles_do_not_grow_memory
+    private bytes after 5 cycles: 54.1 MB, after 40 cycles (x3 modes): 43.3 MB
+    [metric] qa_private_mb_growth_35_cycles = -10.8008
+[  OK  ] qa_repeated_analyse_cycles_do_not_grow_memory (143452 ms)
+[ RUN  ] qa_oversized_host_blocks_capture_and_playback
+[  OK  ] qa_oversized_host_blocks_capture_and_playback (141 ms)
+[ RUN  ] analysis_end_to_end_instrument_with_real_ai_engine
+    AI available: yes 
+    [metric] instrument_e2e_f1_synthetic_piano = 1
+    [metric] instrument_e2e_analysis_ms_4_5s_clip = 126.448
+    7 notes, status: Found 7 notes.
+[  OK  ] analysis_end_to_end_instrument_with_real_ai_engine (388 ms)
+[ RUN  ] analysis_end_to_end_voice_and_drums_or_skipped
+    [metric] voice_e2e_f1_synthetic_hum = 1
+    [metric] drums_e2e_f1_synthetic = 0.8
+[  OK  ] analysis_end_to_end_voice_and_drums_or_skipped (436 ms)
+[ RUN  ] analysis_start_cancel_races_and_session_changes
+[  OK  ] analysis_start_cancel_races_and_session_changes (781 ms)
+[ RUN  ] analysis_destroying_processor_mid_analysis_is_safe
+    [metric] destroy_mid_analysis_ms = 119.584
+    [metric] destroy_mid_analysis_ms = 105.405
+    [metric] destroy_mid_analysis_ms = 79.2904
+    [metric] destroy_mid_analysis_ms = 60.9858
+    [metric] destroy_mid_analysis_ms = 44.8296
+[  OK  ] analysis_destroying_processor_mid_analysis_is_safe (627 ms)
+[ RUN  ] redetect_is_coalesced_into_one_undo_step
+    [metric] redetect_document_updates_during_drag = 15
+    [metric] redetect_drag_ms = 417.898
+[  OK  ] redetect_is_coalesced_into_one_undo_step (1467 ms)
+[ RUN  ] stress_random_blocks_while_message_thread_toggles_everything
+    [metric] stress_blocks = 60772
+    [metric] stress_message_thread_operations = 2000
+[  OK  ] stress_random_blocks_while_message_thread_toggles_everything (2841 ms)
+[ RUN  ] bypass_during_playback_releases_notes_and_passes_audio
+[  OK  ] bypass_during_playback_releases_notes_and_passes_audio (3 ms)
+[ RUN  ] capture_is_sample_accurate_across_rates_and_block_sizes
+[  OK  ] capture_is_sample_accurate_across_rates_and_block_sizes (63 ms)
+[ RUN  ] capture_auto_stops_at_the_limit
+    status: Recording stopped at the 0.5 s limit. Press Analyze to find the notes.
+[  OK  ] capture_auto_stops_at_the_limit (37 ms)
+[ RUN  ] capture_too_short_take_leaves_session_empty
+[  OK  ] capture_too_short_take_leaves_session_empty (3 ms)
+[ RUN  ] capture_silent_take_is_kept_with_a_warning
+[  OK  ] capture_silent_take_is_kept_with_a_warning (3 ms)
+[ RUN  ] capture_metering_level_clip_and_signal_flags
+[  OK  ] capture_metering_level_clip_and_signal_flags (4 ms)
+[ RUN  ] capture_waveform_peaks_coarse_live_and_hostile_arguments
+[  OK  ] capture_waveform_peaks_coarse_live_and_hostile_arguments (21 ms)
+[ RUN  ] capture_sample_rate_change_mid_take_keeps_clip_rate
+    status: Recording stopped because the audio sample rate changed. 1.0 s was kept.
+[  OK  ] capture_sample_rate_change_mid_take_keeps_clip_rate (39 ms)
+[ RUN  ] capture_works_before_prepare_and_after_repeated_prepare
+[  OK  ] capture_works_before_prepare_and_after_repeated_prepare (3 ms)
+[ RUN  ] import_wav_formats_rates_and_unicode_names
+[  OK  ] import_wav_formats_rates_and_unicode_names (57 ms)
+[ RUN  ] import_rejections_have_plain_messages_and_keep_the_session
+    rejected: The file "does_not_exist.wav" could not be found.
+    rejected: The file "" could not be found.
+    rejected: "garbage.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    rejected: "empty.wav" contains no audio.
+    rejected: "zero_bytes.wav" is empty (0 bytes).
+    rejected: "too_long.wav" is 10 min 1 s long. Files up to 10 min can be imported. Trim it and try again.
+[  OK  ] import_rejections_have_plain_messages_and_keep_the_session (57 ms)
+[ RUN  ] export_midi_round_trip_pitched_and_drums
+    temp file: HumScribe Melody 100 BPM.mid
+    temp file: HumScribe Drums 100 BPM.mid
+    unwritable: The folder "H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\output\plugin\blocker.txt\sub" could not be created. Choose another location.
+[  OK  ] export_midi_round_trip_pitched_and_drums (30 ms)
+[ RUN  ] state_round_trip_parameters_notes_kind_and_tempo
+[  OK  ] state_round_trip_parameters_notes_kind_and_tempo (57 ms)
+[ RUN  ] state_tolerates_hostile_data
+[  OK  ] state_tolerates_hostile_data (3 ms)
+[ RUN  ] state_restored_off_the_message_thread_is_applied_by_the_timer
+[  OK  ] state_restored_off_the_message_thread_is_applied_by_the_timer (38 ms)
+[ RUN  ] user_settings_first_run_and_ui_preferences
+[  OK  ] user_settings_first_run_and_ui_preferences (194 ms)
+[ RUN  ] tempo_effective_host_manual_detected_and_grid
+[  OK  ] tempo_effective_host_manual_detected_and_grid (2 ms)
+[ RUN  ] playback_emits_sample_accurate_ordered_midi_and_synth_audio
+    pitched: 19 on/off pairs, synth peak 0.220
+    drums: 19 on/off pairs, synth peak 0.509
+[  OK  ] playback_emits_sample_accurate_ordered_midi_and_synth_audio (146 ms)
+[ RUN  ] playback_stop_seek_release_and_edits_never_leave_stuck_notes
+[  OK  ] playback_stop_seek_release_and_edits_never_leave_stuck_notes (39 ms)
+[ RUN  ] playback_nothing_to_play_and_empty_input_messages
+    empty-input message: There is no audio yet. Record something or import a file, then press Analyze.
+[  OK  ] playback_nothing_to_play_and_empty_input_messages (3 ms)
+[ RUN  ] monitor_on_passes_input_and_off_mutes_it
+[  OK  ] monitor_on_passes_input_and_off_mutes_it (6 ms)
+[ RUN  ] audition_plays_immediately_through_the_preview_synth
+[  OK  ] audition_plays_immediately_through_the_preview_synth (5 ms)
+[ RUN  ] processblock_cost_metrics
+    [metric] processBlock_us_per_512_idle_mean = 5.63143
+    [metric] processBlock_us_per_512_idle_max = 47
+    [metric] processBlock_us_per_512_recording_mean = 6.10567
+    [metric] processBlock_us_per_512_recording_max = 40.8
+    [metric] processBlock_us_per_512_playing16_mean = 199.557
+    [metric] processBlock_us_per_512_playing16_max = 598.4
+    [metric] block_budget_us_at_48k = 10666.7
+[  OK  ] processblock_cost_metrics (731 ms)
+[ RUN  ] processor_constructs_and_processes_silence
+[  OK  ] processor_constructs_and_processes_silence (3 ms)
+
+45 test(s) run, 2 failed

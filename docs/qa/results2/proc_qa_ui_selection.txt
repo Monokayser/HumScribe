@@ -1,0 +1,4 @@
+﻿[ RUN  ] qa_ui_selection_never_points_past_the_document
+    selection after a re-detect, before the change message: 3 indices, 3 past the 5 notes
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tests\plugin\qa_ui.cpp:447  stale == 0  -- selection indices past the end of the document (Delete / nudge / velocity would index out of bounds)
+[ FAIL ] qa_ui_selection_never_points_past_the_document (173 ms)

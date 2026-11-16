@@ -1,0 +1,3 @@
+﻿[ RUN  ] qa_ui_every_visible_control_is_bound
+    480 control checks: 0 unbound, 0 without accessible name, 0 outside parent, 0 overlaps, 0 placeholder texts
+[  OK  ] qa_ui_every_visible_control_is_bound (11772 ms)

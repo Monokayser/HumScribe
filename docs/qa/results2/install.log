@@ -1,0 +1,154 @@
+﻿2026-11-16 21:39:12.735   Log opened. (Time zone: UTC+06:00)
+2026-11-16 21:39:12.735   Setup version: Inno Setup version 6.7.3
+2026-11-16 21:39:12.735   Original Setup EXE: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\HumScribe-1.0.0-Windows-x64-Setup.exe
+2026-11-16 21:39:12.735   Setup command line: /SL5="$1D06B4,17215732,893952,H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\HumScribe-1.0.0-Windows-x64-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /TASKS=desktopicon /LOG="H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\docs\qa\results2\install.log" 
+2026-11-16 21:39:12.735   Windows version: 10.0.26200
+2026-11-16 21:39:12.735   Windows architecture: x64 (64-bit)
+2026-11-16 21:39:12.735   Machine types supported by system: x86 x64
+2026-11-16 21:39:12.735   User privileges: None
+2026-11-16 21:39:12.741   Administrative install mode: No
+2026-11-16 21:39:12.741   Install mode root key: HKEY_CURRENT_USER
+2026-11-16 21:39:12.741   64-bit install mode: Yes
+2026-11-16 21:39:12.741   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-11-16 21:39:12.743   Created temporary directory: C:\Users\MONOWA~1\AppData\Local\Temp\is-5N2FUMX1YI.tmp
+2026-11-16 21:39:13.077   Found 11 files to register with RestartManager.
+2026-11-16 21:39:13.077   Calling RestartManager's RmGetList.
+2026-11-16 21:39:13.080   RmGetList finished successfully.
+2026-11-16 21:39:13.080   RestartManager found no applications using one of our files.
+2026-11-16 21:39:13.092   Starting the installation process.
+2026-11-16 21:39:13.092   Creating directory: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe
+2026-11-16 21:39:13.092   Directory for uninstall files: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe
+2026-11-16 21:39:13.096   Creating new uninstall log: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\unins000.dat
+2026-11-16 21:39:13.106   -- File entry --
+2026-11-16 21:39:13.112   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\unins000.exe
+2026-11-16 21:39:13.112   Non-default bitness: 32-bit
+2026-11-16 21:39:13.121   Time stamp of our file: 2026-11-16 21:39:12.414
+2026-11-16 21:39:13.121   Installing the file.
+2026-11-16 21:39:13.136   Successfully installed the file.
+2026-11-16 21:39:13.136   -- File entry --
+2026-11-16 21:39:13.136   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\Resources\moduleinfo.json
+2026-11-16 21:39:13.139   Time stamp of our file: 2026-11-16 21:37:36.000
+2026-11-16 21:39:13.139   Installing the file.
+2026-11-16 21:39:13.139   Creating directory: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3
+2026-11-16 21:39:13.139   Creating directory: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents
+2026-11-16 21:39:13.141   Creating directory: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\Resources
+2026-11-16 21:39:13.143   Successfully installed the file.
+2026-11-16 21:39:13.143   -- File entry --
+2026-11-16 21:39:13.143   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\x86_64-win\HumScribe.vst3
+2026-11-16 21:39:13.143   Time stamp of our file: 2026-11-16 21:35:50.000
+2026-11-16 21:39:13.143   Installing the file.
+2026-11-16 21:39:13.146   Creating directory: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\x86_64-win
+2026-11-16 21:39:13.602   Successfully installed the file.
+2026-11-16 21:39:13.602   -- File entry --
+2026-11-16 21:39:13.602   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\x86_64-win\msvcp140.dll
+2026-11-16 21:39:13.602   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:13.602   Installing the file.
+2026-11-16 21:39:13.618   Successfully installed the file.
+2026-11-16 21:39:13.618   -- File entry --
+2026-11-16 21:39:13.618   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\x86_64-win\msvcp140_1.dll
+2026-11-16 21:39:13.618   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:13.618   Installing the file.
+2026-11-16 21:39:13.626   Successfully installed the file.
+2026-11-16 21:39:13.626   -- File entry --
+2026-11-16 21:39:13.626   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\x86_64-win\onnxruntime.dll
+2026-11-16 21:39:13.626   Time stamp of our file: 2026-11-16 21:35:52.000
+2026-11-16 21:39:13.628   Installing the file.
+2026-11-16 21:39:14.259   Successfully installed the file.
+2026-11-16 21:39:14.259   -- File entry --
+2026-11-16 21:39:14.259   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\x86_64-win\vcruntime140.dll
+2026-11-16 21:39:14.259   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:14.259   Installing the file.
+2026-11-16 21:39:14.275   Successfully installed the file.
+2026-11-16 21:39:14.275   -- File entry --
+2026-11-16 21:39:14.275   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\Common\VST3\HumScribe.vst3\Contents\x86_64-win\vcruntime140_1.dll
+2026-11-16 21:39:14.275   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:14.275   Installing the file.
+2026-11-16 21:39:14.275   Successfully installed the file.
+2026-11-16 21:39:14.275   -- File entry --
+2026-11-16 21:39:14.275   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\HumScribe.exe
+2026-11-16 21:39:14.280   Time stamp of our file: 2026-11-16 21:36:14.000
+2026-11-16 21:39:14.280   Installing the file.
+2026-11-16 21:39:14.687   Successfully installed the file.
+2026-11-16 21:39:14.687   -- File entry --
+2026-11-16 21:39:14.687   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\msvcp140.dll
+2026-11-16 21:39:14.687   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:14.687   Installing the file.
+2026-11-16 21:39:14.711   Successfully installed the file.
+2026-11-16 21:39:14.711   -- File entry --
+2026-11-16 21:39:14.711   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\msvcp140_1.dll
+2026-11-16 21:39:14.713   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:14.713   Installing the file.
+2026-11-16 21:39:14.717   Successfully installed the file.
+2026-11-16 21:39:14.717   -- File entry --
+2026-11-16 21:39:14.717   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\onnxruntime.dll
+2026-11-16 21:39:14.717   Time stamp of our file: 2026-11-16 21:36:16.000
+2026-11-16 21:39:14.717   Installing the file.
+2026-11-16 21:39:15.351   Successfully installed the file.
+2026-11-16 21:39:15.351   -- File entry --
+2026-11-16 21:39:15.351   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\vcruntime140.dll
+2026-11-16 21:39:15.351   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:15.351   Installing the file.
+2026-11-16 21:39:15.362   Successfully installed the file.
+2026-11-16 21:39:15.362   -- File entry --
+2026-11-16 21:39:15.362   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\vcruntime140_1.dll
+2026-11-16 21:39:15.362   Time stamp of our file: 2026-10-29 23:24:28.000
+2026-11-16 21:39:15.362   Installing the file.
+2026-11-16 21:39:15.362   Successfully installed the file.
+2026-11-16 21:39:15.362   -- File entry --
+2026-11-16 21:39:15.362   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\Docs\Installation-Guide.md
+2026-11-16 21:39:15.367   Time stamp of our file: 2026-11-16 20:57:34.000
+2026-11-16 21:39:15.367   Installing the file.
+2026-11-16 21:39:15.367   Creating directory: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\Docs
+2026-11-16 21:39:15.367   Successfully installed the file.
+2026-11-16 21:39:15.367   -- File entry --
+2026-11-16 21:39:15.367   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\Docs\LICENSE-NOTICE.txt
+2026-11-16 21:39:15.367   Time stamp of our file: 2026-11-16 20:57:34.000
+2026-11-16 21:39:15.367   Installing the file.
+2026-11-16 21:39:15.367   Successfully installed the file.
+2026-11-16 21:39:15.367   -- File entry --
+2026-11-16 21:39:15.367   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\Docs\THIRD-PARTY-NOTICES.txt
+2026-11-16 21:39:15.367   Time stamp of our file: 2026-11-16 20:57:34.000
+2026-11-16 21:39:15.367   Installing the file.
+2026-11-16 21:39:15.367   Successfully installed the file.
+2026-11-16 21:39:15.367   -- File entry --
+2026-11-16 21:39:15.367   Dest filename: C:\Users\Monowar Kayser\AppData\Local\Programs\HumScribe\Docs\User-Manual.html
+2026-11-16 21:39:15.367   Time stamp of our file: 2026-11-16 20:57:34.000
+2026-11-16 21:39:15.367   Installing the file.
+2026-11-16 21:39:15.367   Successfully installed the file.
+2026-11-16 21:39:15.367   -- Icon entry --
+2026-11-16 21:39:15.367   Dest filename: C:\Users\Monowar Kayser\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\HumScribe.lnk
+2026-11-16 21:39:15.383   Creating the icon.
+2026-11-16 21:39:15.585   Successfully created the icon.
+2026-11-16 21:39:15.595   -- Icon entry --
+2026-11-16 21:39:15.595   Dest filename: C:\Users\Monowar Kayser\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\HumScribe User Manual.lnk
+2026-11-16 21:39:15.596   Creating the icon.
+2026-11-16 21:39:15.609   Successfully created the icon.
+2026-11-16 21:39:15.615   -- Icon entry --
+2026-11-16 21:39:15.615   Dest filename: C:\Users\Monowar Kayser\OneDrive\Desktop\HumScribe.lnk
+2026-11-16 21:39:15.615   Creating the icon.
+2026-11-16 21:39:15.629   Successfully created the icon.
+2026-11-16 21:39:15.646   -- Registry entry --
+2026-11-16 21:39:15.646   Key: HKEY_CURRENT_USER\Software\HumScribe Audio\HumScribe
+2026-11-16 21:39:15.646   Value name: Vst3Dir
+2026-11-16 21:39:15.646   Creating or opening the key.
+2026-11-16 21:39:15.646   Creating or setting the value.
+2026-11-16 21:39:15.646   Successfully created or set the value.
+2026-11-16 21:39:15.646   -- Registry entry --
+2026-11-16 21:39:15.646   Key: HKEY_CURRENT_USER\Software\HumScribe Audio\HumScribe
+2026-11-16 21:39:15.646   Value name: Version
+2026-11-16 21:39:15.646   Creating or opening the key.
+2026-11-16 21:39:15.646   Creating or setting the value.
+2026-11-16 21:39:15.646   Successfully created or set the value.
+2026-11-16 21:39:15.646   -- Registry entry --
+2026-11-16 21:39:15.646   Key: HKEY_CURRENT_USER\Software\HumScribe Audio
+2026-11-16 21:39:15.646   Creating or opening the key.
+2026-11-16 21:39:15.646   Successfully created the key.
+2026-11-16 21:39:15.646   Saving uninstall information.
+2026-11-16 21:39:15.646   Creating new uninstall key: HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6B0E4C1A-6E1D-4F5B-9B8E-2A7D3C9F1E42}_is1
+2026-11-16 21:39:15.652   Writing uninstall key values.
+2026-11-16 21:39:15.652   Detected previous administrative 64-bit install? No
+2026-11-16 21:39:15.652   Detected previous administrative 32-bit install? No
+2026-11-16 21:39:15.654   Installation process succeeded.
+2026-11-16 21:39:15.654   Need to restart Windows? No
+2026-11-16 21:39:15.654   Deinitializing Setup.
+2026-11-16 21:39:15.667   Log closed.

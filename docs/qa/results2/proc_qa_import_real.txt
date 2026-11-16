@@ -1,0 +1,7 @@
+﻿[ RUN  ] qa_import_real_zero_byte_files_say_empty
+    empty.wav   -> rejected ""empty.wav" is empty (0 bytes)."
+    empty.mp3   -> rejected ""empty.mp3" is empty (0 bytes)."
+    empty.flac  -> rejected ""empty.flac" is empty (0 bytes)."
+[  OK  ] qa_import_real_zero_byte_files_say_empty (13 ms)
+
+1 test(s) run, 0 failed

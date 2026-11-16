@@ -1,0 +1,139 @@
+﻿HumScribe 1.0.0
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- ONNX Runtime: H:/FL STUDIO PLUGIN/third_party/onnxruntime/lib/onnxruntime.dll
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (3.0s)
+-- Generating done (1.1s)
+-- Build files have been written to: H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release
+
+  Checking File Globs
+  HumScribe_rc_lib.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_rc_lib.dir\Release\HumScribe_rc_lib.lib
+  Building VST3 manifest helper for HumScribe
+  -- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+  -- Configuring done (0.0s)
+  -- Generating done (0.1s)
+  -- Build files have been written to: H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release/vst3_helpers/HumScribe
+  MSBuild version 17.14.60+43b635718 for .NET Framework
+  
+    1>Checking Build System
+    Building Custom Rule H:/FL STUDIO PLUGIN/third_party/JUCE/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt
+    vst3_helper.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\vst3_helpers\HumScribe\vst3_helper.exe
+    Building Custom Rule H:/FL STUDIO PLUGIN/third_party/JUCE/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt
+  hs_core.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\core\Release\hs_core.lib
+  HumScribeData.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\Release\HumScribeData.lib
+  HumScribe.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_artefacts\Release\HumScribe_SharedCode.lib
+  HumScribe_VST3.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_artefacts\Release\VST3\HumScribe.vst3\Contents\x86_64-win\HumScribe.vst3
+  removing moduleinfo.json
+  creating H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a557160dac910d4b0/build/release/plugin/HumScribe_artefacts/Release/VST3/HumScribe.vst3/Contents/Resources/moduleinfo.json
+  HumScribe_Standalone.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\HumScribe_artefacts\Release\Standalone\HumScribe.exe
+  hs_tests_ai.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_ai.exe
+  hs_cli.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tools\hs_cli\Release\hs_cli.exe
+  HumScribeProcessorTests.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\Release\HumScribeProcessorTests.exe
+  hs_tests_core.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_core.exe
+  hs_tests_qa.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_qa.exe
+  HumScribeUiSnapshot.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\plugin\Release\HumScribeUiSnapshot.exe
+  hs_tests_dsp.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\build\release\tests\Release\hs_tests_dsp.exe
+Running pluginval (strictness 10)
+Inno Setup 6 Command-Line Compiler
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Portions Copyright (C) 2001-2004 Alex Yackimoff. All rights reserved.
+https://www.innosetup.com
+
+Compiler engine version: Inno Setup 6.7.3
+Non-commercial use only
+
+Preprocessing
+   Reading file: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tools\innosetup\ISPPBuiltins.iss
+Parsing [Setup] section, line 25
+Parsing [Setup] section, line 26
+Parsing [Setup] section, line 27
+Parsing [Setup] section, line 28
+Parsing [Setup] section, line 29
+Parsing [Setup] section, line 30
+Parsing [Setup] section, line 31
+Parsing [Setup] section, line 32
+Parsing [Setup] section, line 33
+Parsing [Setup] section, line 34
+Parsing [Setup] section, line 35
+Parsing [Setup] section, line 36
+Parsing [Setup] section, line 38
+Parsing [Setup] section, line 39
+Parsing [Setup] section, line 40
+Parsing [Setup] section, line 41
+Parsing [Setup] section, line 42
+Parsing [Setup] section, line 43
+Parsing [Setup] section, line 44
+Parsing [Setup] section, line 45
+Parsing [Setup] section, line 46
+Parsing [Setup] section, line 47
+Parsing [Setup] section, line 48
+Parsing [Setup] section, line 49
+Reading file (LicenseFile)
+Reading file (WizardImageFile)
+Reading file (WizardSmallImageFile)
+Preparing Setup program executable
+   Verification successful
+   Updating icons (Setup.e32)
+   Updating version info (Setup.e32)
+Determining language code pages
+   Reading file: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tools\innosetup\Default.isl
+   Messages in script file
+Reading default messages from Default.isl
+Parsing [LangOptions], [Messages], and [CustomMessages] sections
+   Reading file: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\tools\innosetup\Default.isl
+   Messages in script file
+Reading [Code] section
+Parsing [Types] section, line 52
+Parsing [Types] section, line 53
+Parsing [Types] section, line 54
+Parsing [Components] section, line 57
+Parsing [Components] section, line 58
+Parsing [Tasks] section, line 61
+Parsing [Icons] section, line 72
+Parsing [Icons] section, line 73
+Parsing [Icons] section, line 74
+Parsing [Registry] section, line 86
+Parsing [Registry] section, line 87
+Parsing [Registry] section, line 89
+Parsing [UninstallDelete] section, line 82
+Parsing [Run] section, line 77
+Parsing [Run] section, line 78
+Parsing [Files] section, line 65
+Parsing [Files] section, line 67
+Parsing [Files] section, line 69
+Compiling [Code] section
+Creating setup files
+   Verification successful
+   Updating icons (Setup.exe)
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\VST3\HumScribe.vst3\Contents\Resources\moduleinfo.json
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\VST3\HumScribe.vst3\Contents\x86_64-win\HumScribe.vst3
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\VST3\HumScribe.vst3\Contents\x86_64-win\msvcp140.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\VST3\HumScribe.vst3\Contents\x86_64-win\msvcp140_1.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\VST3\HumScribe.vst3\Contents\x86_64-win\onnxruntime.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\VST3\HumScribe.vst3\Contents\x86_64-win\vcruntime140.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\VST3\HumScribe.vst3\Contents\x86_64-win\vcruntime140_1.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Standalone\HumScribe.exe
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Standalone\msvcp140.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Standalone\msvcp140_1.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Standalone\onnxruntime.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Standalone\vcruntime140.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Standalone\vcruntime140_1.dll
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Docs\Installation-Guide.md
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Docs\LICENSE-NOTICE.txt
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Docs\THIRD-PARTY-NOTICES.txt
+   Compressing: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\stage\Docs\User-Manual.html
+   Compressing Setup program executable
+   Updating version info (Setup.exe)
+   Updating manifest (Setup.exe)
+
+
+Successful compile (19.250 sec). Resulting Setup program filename is:
+H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist\HumScribe-1.0.0-Windows-x64-Setup.exe
+62b0ff0d70f598a925c1320e21181e00abab2ce94785c1500f46875e25d57c96  HumScribe-1.0.0-Windows-x64-Setup.exe
+923c29a0c0d6e327ae75a644c4eb1e98287609a3640376130a347229c9692bc3  HumScribe-1.0.0-Windows-x64.zip
+Done: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a557160dac910d4b0\dist

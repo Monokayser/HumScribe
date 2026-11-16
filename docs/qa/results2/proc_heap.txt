@@ -1,0 +1,8 @@
+﻿[ RUN  ] qa_ui_editor_lifecycle_keeps_the_heap_valid
+    heap valid at start: 1
+    round 0: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+    round 1: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+    round 2: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+[  OK  ] qa_ui_editor_lifecycle_keeps_the_heap_valid (1292 ms)
+
+1 test(s) run, 0 failed

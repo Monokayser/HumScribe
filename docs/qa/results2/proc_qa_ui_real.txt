@@ -1,0 +1,12 @@
+﻿[ RUN  ] qa_ui_real_workflow_through_the_editor
+    [real_drums_RealDrum01_07] after import: "Loaded "RealDrum01_07#MIX.wav" (18.5 s)."
+    [real_drums_RealDrum01_07] after Analyze: 111 notes, status "Found 111 notes."
+    [real_drums_RealDrum01_07] double-click on empty grid: 111 -> 112 notes
+    [real_drums_RealDrum01_07] drag note 0 (pitch 36 -> 38) one row down: moved, start shift 0.057 s
+    [real_drums_RealDrum01_07] exported 111 notes (document 111)
+    [real_voice_CSD_ND_alto] after import: "Loaded "CSD_ND_alto_1.wav" (1 min 45 s)."
+    [real_voice_CSD_ND_alto] after Analyze: 162 notes, status "Found 162 notes."
+    [real_voice_CSD_ND_alto] double-click on empty grid: 162 -> 163 notes
+    [real_voice_CSD_ND_alto] drag note 40 (pitch 63 -> 62) one row down: moved, start shift 0.045 s
+    [real_voice_CSD_ND_alto] exported 162 notes (document 162)
+[  OK  ] qa_ui_real_workflow_through_the_editor (4714 ms)

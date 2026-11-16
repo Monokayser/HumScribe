@@ -1,0 +1,24 @@
+[ RUN  ] midi_round_trip_preserves_timing_pitch_velocity
+[  OK  ] midi_round_trip_preserves_timing_pitch_velocity (0 ms)
+[ RUN  ] midi_header_is_valid_smf
+[  OK  ] midi_header_is_valid_smf (0 ms)
+[ RUN  ] midi_drum_channel_and_empty_input
+[  OK  ] midi_drum_channel_and_empty_input (0 ms)
+[ RUN  ] midi_same_pitch_back_to_back_notes_stay_separate
+[  OK  ] midi_same_pitch_back_to_back_notes_stay_separate (0 ms)
+[ RUN  ] quantize_snaps_to_grid_and_respects_strength
+[  OK  ] quantize_snaps_to_grid_and_respects_strength (0 ms)
+[ RUN  ] snap_to_scale_and_transpose
+[  OK  ] snap_to_scale_and_transpose (0 ms)
+[ RUN  ] merge_overlap_and_short_note_cleanup
+[  OK  ] merge_overlap_and_short_note_cleanup (0 ms)
+[ RUN  ] tempo_from_notes_recovers_grid_tempo
+[  OK  ] tempo_from_notes_recovers_grid_tempo (4 ms)
+[ RUN  ] resampler_preserves_tone_frequency_and_level
+    [metric] resampler_max_error_1k = 1.95076e-06
+[  OK  ] resampler_preserves_tone_frequency_and_level (3 ms)
+[ RUN  ] resampler_rejects_aliasing_and_handles_edge_cases
+    [metric] resampler_alias_peak = 2.64426e-06
+[  OK  ] resampler_rejects_aliasing_and_handles_edge_cases (2 ms)
+
+10 test(s) run, 0 failed
