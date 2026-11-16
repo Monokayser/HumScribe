@@ -95,7 +95,37 @@ HumScribeEditor::HumScribeEditor (HumScribeProcessor& p, std::unique_ptr<Session
     for (auto* c : std::initializer_list<juce::Component*> { &playButton, &undoButton, &redoButton, &fitButton, &followButton, &meter })
         addAndMakeVisible (c);
 
-    pianoRoll.onSelectionChanged = [this] { advancedPanel.selectionChanged(); };
+    soundBox.addItemList (instrumentNames(), 1);
+    soundBox.setTooltip ("The sound HumScribe plays your notes with. Exported MIDI also asks for a matching General MIDI instrument.");
+    soundBox.setTitle ("Note sound");
+    soundAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (processor.apvts, ParamID::instrument, soundBox);
+    addAndMakeVisible (soundBox);
+
+    notesMuteButton.setTooltip ("Mute or unmute all notes during playback (the recording keeps playing). "
+                                "To mute single notes, select them and press M.");
+    notesMuteButton.onClick = [this]
+    {
+        if (auto* param = processor.apvts.getParameter (ParamID::playNotes))
+            param->setValueNotifyingHost (param->getValue() > 0.5f ? 0.0f : 1.0f);
+        updateToolbarToggles();
+    };
+    addAndMakeVisible (notesMuteButton);
+
+    dragNotesButton.setTooltip ("Drag this into FL Studio's piano roll (or any DAW) to drop only the selected notes. "
+                                "Click it to copy them instead (Ctrl+C), then Ctrl+V pastes inside HumScribe.");
+    dragNotesButton.onDragOut = [this] { pianoRoll.dragSelectionOut (&dragNotesButton); };
+    dragNotesButton.onClick = [this]
+    {
+        if (! dragNotesButton.lastGestureWasDrag())
+            pianoRoll.copySelection (false);
+    };
+    addAndMakeVisible (dragNotesButton);
+
+    pianoRoll.onSelectionChanged = [this]
+    {
+        advancedPanel.selectionChanged();
+        updateToolbarToggles();
+    };
     pianoRoll.onHint = [this] (const juce::String& text) { showUiMessage (text, StatusKind::Info, 2.5); };
     addAndMakeVisible (pianoRoll);
 
@@ -202,10 +232,33 @@ void HumScribeEditor::resized()
         followButton.setBounds (t.removeFromLeft (32).withSizeKeepingCentre (32, 32));
         t.removeFromLeft (12);
 
+        // Sound picker, notes mute and drag-selection. When the toolbar is narrow (small window with
+        // the Advanced panel open) the drag button loses its text, then the sound picker moves out of
+        // the toolbar (it is also in Advanced > Playback), then the meter caption goes.
+        const int meterMinW = 84, meterLabelW = 48;
+        const bool roomy = t.getWidth() >= 560;
+        dragNotesButton.setText (roomy ? "Drag notes" : juce::String());
+        const int dragW = dragNotesButton.getIdealWidth (32);
+        const int soundW = roomy ? 150 : 124;
+        const int fixedRight = 32 + 4 + dragW + 12 + meterMinW + 12;
+        const bool showSound = t.getWidth() >= fixedRight + meterLabelW + soundW + 4;
+        const bool showMeterLabel = t.getWidth() >= fixedRight + meterLabelW + (showSound ? soundW + 4 : 0);
+
+        soundBox.setVisible (showSound);
+        if (showSound)
+        {
+            soundBox.setBounds (t.removeFromLeft (soundW).withSizeKeepingCentre (soundW, 30));
+            t.removeFromLeft (4);
+        }
+        notesMuteButton.setBounds (t.removeFromLeft (32).withSizeKeepingCentre (32, 32));
+        t.removeFromLeft (4);
+        dragNotesButton.setBounds (t.removeFromLeft (dragW).withSizeKeepingCentre (dragW, 32));
+        t.removeFromLeft (12);
+
         // The meter always stays; it shrinks first, then the info text gives way.
-        const int meterW = t.getWidth() >= 330 ? 130 : 84;
+        const int meterW = t.getWidth() >= 330 ? 130 : meterMinW;
         meter.setBounds (t.removeFromRight (meterW).withSizeKeepingCentre (meterW, 16));
-        meterLabelArea = t.removeFromRight (48);
+        meterLabelArea = showMeterLabel ? t.removeFromRight (meterLabelW) : juce::Rectangle<int>();
         t.removeFromRight (12);
         infoArea = t;
     }
@@ -309,6 +362,18 @@ void HumScribeEditor::paintStatus (juce::Graphics& g)
         g.drawFittedText (status.text + (status.hint.isNotEmpty() ? "  " + status.hint : juce::String()),
                           r, juce::Justification::centredLeft, 1, 0.9f);
     }
+}
+
+void HumScribeEditor::updateToolbarToggles()
+{
+    const bool notesOn = processor.apvts.getRawParameterValue (ParamID::playNotes)->load() > 0.5f;
+    notesMuteButton.setIcon (notesOn ? ui::Icon::Speaker : ui::Icon::SpeakerOff);
+    notesMuteButton.setIconColour (notesOn ? Colours::textDim : Colours::warning);
+    notesMuteButton.setTitle (notesOn ? "Mute the notes" : "Unmute the notes");
+
+    const bool hasSelection = ! pianoRoll.getSelection().empty();
+    dragNotesButton.setEnabled (hasSelection);
+    soundBox.setEnabled (processor.getDocument().getKind() != hs::Mode::Drums || processor.getDocument().isEmpty());
 }
 
 void HumScribeEditor::paintToolbar (juce::Graphics& g)
@@ -422,6 +487,7 @@ void HumScribeEditor::refreshNow()
     meter.setClipped (now < clipUntil);
 
     pianoRoll.updateLive();   // first, so a fit below sees the current audio length
+    updateToolbarToggles();
 
     if (state != lastState)
     {

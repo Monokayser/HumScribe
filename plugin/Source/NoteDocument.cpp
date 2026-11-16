@@ -39,7 +39,7 @@ bool NoteDocument::sameNotes (const std::vector<hs::Note>& a, const std::vector<
 
     for (size_t i = 0; i < a.size(); ++i)
         if (a[i].start != b[i].start || a[i].end != b[i].end || a[i].pitch != b[i].pitch
-            || a[i].velocity != b[i].velocity || a[i].confidence != b[i].confidence)
+            || a[i].velocity != b[i].velocity || a[i].confidence != b[i].confidence || a[i].muted != b[i].muted)
             return false;
 
     return true;
@@ -154,12 +154,12 @@ juce::ValueTree NoteDocument::toValueTree() const
     juce::ValueTree tree ("NOTES");
     tree.setProperty ("kind", (int) current.kind, nullptr);
 
-    // Compact text form: "start end pitch velocity confidence;" per note.
+    // Compact text form: "start end pitch velocity confidence muted;" per note (older files have no muted field).
     juce::String text;
     text.preallocateBytes (current.notes.size() * 40);
     for (const auto& n : current.notes)
         text << juce::String (n.start, 5) << ' ' << juce::String (n.end, 5) << ' ' << n.pitch << ' '
-             << juce::String (n.velocity, 3) << ' ' << juce::String (n.confidence, 2) << ';';
+             << juce::String (n.velocity, 3) << ' ' << juce::String (n.confidence, 2) << ' ' << (n.muted ? 1 : 0) << ';';
     tree.setProperty ("data", text, nullptr);
     return tree;
 }
@@ -189,6 +189,7 @@ void NoteDocument::fromValueTree (const juce::ValueTree& tree)
             n.pitch = fields[2].getIntValue();
             n.velocity = fields[3].getFloatValue();
             n.confidence = fields.size() > 4 ? fields[4].getFloatValue() : 1.0f;
+            n.muted = fields.size() > 5 && fields[5].getIntValue() != 0;
             loaded.notes.push_back (n);
         }
     }

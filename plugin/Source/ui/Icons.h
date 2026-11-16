@@ -10,7 +10,7 @@ enum class Icon
 {
     Record, Stop, Play, Analyze, Export, Folder, Grip, Undo, Redo, Help, FitView, Sliders,
     ChevronRight, ChevronDown, Close, Check, Warning, Info, Mic, Drum, Note, Piano, Cancel, Follow,
-    Minus, Plus
+    Minus, Plus, Speaker, SpeakerOff, DragOut, Copy, Wand
 };
 
 /** Draws an icon scaled to fit the area. */

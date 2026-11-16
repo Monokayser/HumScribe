@@ -33,6 +33,7 @@ public:
         key.attach (state, ParamID::scaleKey, keyNames());
         scale.attach (state, ParamID::scaleType, scaleNames());
         previewLevel.attach (state, ParamID::previewLevel);
+        noteSound.attach (state, ParamID::instrument, instrumentNames());
 
         setupToggle (splitRepeated, ParamID::splitRepeated, "Split repeated notes",
                      "Starts a new note when you re-attack the same pitch (\"da-da-da\"). Turn off to join them.");
@@ -42,7 +43,13 @@ public:
                      "Lets you hear the input while recording. Turn off if you hear an echo or feedback.");
         setupToggle (playAudio, ParamID::playAudio, "Play recording", "Plays your recording when you press Play.");
         setupToggle (playNotes, ParamID::playNotes, "Play notes",
-                     "Plays the detected notes with a simple built-in sound when you press Play.");
+                     "Plays the detected notes with the chosen sound when you press Play.");
+        setupToggle (autoScale, ParamID::autoScale, "Auto scale correction",
+                     "Finds the key of your melody and moves every note into that scale. Turn off to choose Key and Scale yourself.");
+
+        useDetected.setTooltip ("Copies the detected key into Key and Scale, so you can adjust it by hand.");
+        useDetected.onClick = [this] { processor.applyDetectedScale(); };
+        addAndMakeVisible (useDetected);
 
         quantizeNow.setTooltip ("Moves notes onto the grid using the grid and strength above. Undo with Ctrl+Z.");
         quantizeNow.onClick = [this]
@@ -75,7 +82,7 @@ public:
 
         for (auto* c : std::initializer_list<juce::Component*> { &sensitivity, &importContent, &minNote, &smoothing,
                                                                  &quantize, &quantizeStrength, &tempo, &key, &scale,
-                                                                 &previewLevel, &velocity })
+                                                                 &previewLevel, &velocity, &noteSound })
             addAndMakeVisible (c);
 
         setSize (Metrics::panelW - 10, 10);
@@ -113,6 +120,9 @@ public:
         key.setVisible (pitched);
         scale.setVisible (pitched);
         octave.setVisible (pitched);
+        autoScale.setVisible (pitched);
+        useDetected.setVisible (pitched);
+        noteSound.setVisible (pitched);
 
         layout();
     }
@@ -138,6 +148,30 @@ public:
         {
             tempoInfo = info;
             repaint (tempoInfoArea);
+        }
+
+        // Auto scale correction: show what was detected; manual Key/Scale only apply when it is off.
+        const bool autoOn = processor.apvts.getRawParameterValue (ParamID::autoScale)->load() > 0.5f;
+        key.setEnabled (! autoOn);
+        scale.setEnabled (! autoOn);
+        const auto detected = processor.getDetectedScale();
+        juce::String scaleText;
+        if (detected.valid)
+        {
+            scaleText = "Detected key: " + keyNames()[detected.root] + " " + scaleNames()[detected.scale].toLowerCase()
+                      + " (" + juce::String (juce::roundToInt (detected.confidence * 100.0f)) + " % sure)";
+            scaleText += autoOn ? ". Notes are moved into this scale." : ".";
+        }
+        else
+        {
+            scaleText = processor.hasAnalysis() ? "Not enough different notes to detect a key yet."
+                                                : "The key is detected after Analyze.";
+        }
+        useDetected.setEnabled (detected.valid && ! autoOn);
+        if (scaleText != scaleInfo)
+        {
+            scaleInfo = scaleText;
+            repaint (scaleInfoArea);
         }
 
         const auto quantizeText = roll.getSelection().empty() ? juce::String ("Quantize all notes")
@@ -210,6 +244,10 @@ public:
         if (key.isVisible())
         {
             section ("Pitch");
+            place (autoScale, kToggleH);
+            scaleInfoArea = { kPad, y - 4, w, 36 };
+            y += 34;
+            place (useDetected, 30);
             const int half = (w - kRowGap) / 2;
             key.setBounds (kPad, y, half, LabelledCombo::kHeight);
             scale.setBounds (kPad + half + kRowGap, y, w - half - kRowGap, LabelledCombo::kHeight);
@@ -218,6 +256,7 @@ public:
         }
 
         section ("Playback");
+        place (noteSound, LabelledCombo::kHeight);
         place (monitor, kToggleH);
         place (playAudio, kToggleH);
         place (playNotes, kToggleH);
@@ -259,6 +298,8 @@ public:
         g.setColour (Colours::textDim);
         g.setFont (font (13.0f));
         g.drawFittedText (tempoInfo, tempoInfoArea, juce::Justification::centredLeft, 2, 0.95f);
+        if (key.isVisible())
+            g.drawFittedText (scaleInfo, scaleInfoArea, juce::Justification::centredLeft, 2, 0.95f);
     }
 
 private:
@@ -273,7 +314,11 @@ private:
     LabelledCombo importContent { "Import content", "What the imported file contains. This decides which detector is used." };
     LabelledSlider minNote { "Shortest note", "Notes shorter than this are ignored. Raise it to remove little blips." };
     LabelledSlider smoothing { "Pitch smoothing", "Evens out wobbly pitch (vibrato, slides) so a sung note stays one note." };
-    juce::ToggleButton splitRepeated, monophonic, monitor, playAudio, playNotes;
+    juce::ToggleButton splitRepeated, monophonic, monitor, playAudio, playNotes, autoScale;
+    juce::TextButton useDetected { "Use detected key" };
+    LabelledCombo noteSound { "Note sound", "The instrument HumScribe plays your notes with (also in the toolbar)." };
+    juce::String scaleInfo;
+    juce::Rectangle<int> scaleInfoArea;
     LabelledCombo quantize { "Quantize grid", "The grid notes snap to when you quantize; also the piano-roll snap." };
     LabelledSlider quantizeStrength { "Quantize strength", "100 % moves notes exactly onto the grid; lower keeps some of your timing feel." };
     juce::TextButton quantizeNow { "Quantize all notes" };

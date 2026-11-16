@@ -179,6 +179,23 @@ IconButton::IconButton (const juce::String& name, Icon i, const juce::String& t)
     setWantsKeyboardFocus (true);
 }
 
+void IconButton::mouseDown (const juce::MouseEvent& e)
+{
+    dragged = false;
+    juce::Button::mouseDown (e);
+}
+
+void IconButton::mouseDrag (const juce::MouseEvent& e)
+{
+    juce::Button::mouseDrag (e);
+    if (! dragged && onDragOut != nullptr && isEnabled() && e.getDistanceFromDragStart() > 6)
+    {
+        dragged = true;
+        setState (juce::Button::buttonNormal);
+        onDragOut();
+    }
+}
+
 void IconButton::setIcon (Icon i)
 {
     if (icon != i)

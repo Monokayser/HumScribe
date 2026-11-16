@@ -81,6 +81,12 @@ private:
     ui::IconButton undoButton { "Undo", ui::Icon::Undo }, redoButton { "Redo", ui::Icon::Redo };
     ui::IconButton fitButton { "Zoom to fit", ui::Icon::FitView }, followButton { "Follow playhead", ui::Icon::Follow };
     ui::LevelMeter meter;
+    // Sound of the notes, mute for all notes, and dragging the selected notes out.
+    juce::ComboBox soundBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> soundAttachment;
+    ui::IconButton notesMuteButton { "Mute the notes", ui::Icon::Speaker };
+    ui::IconButton dragNotesButton { "Drag selected notes", ui::Icon::DragOut, "Drag notes" };
+    void updateToolbarToggles();
 
     ui::PianoRoll pianoRoll;
     ui::AdvancedPanel advancedPanel;

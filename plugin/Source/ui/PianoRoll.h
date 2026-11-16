@@ -2,6 +2,8 @@
 // editable note grid, all on one shared time axis.
 #pragma once
 
+#include "Controls.h"
+
 #include "Icons.h"
 #include "PianoRollModel.h"
 #include "SessionSource.h"
@@ -45,6 +47,17 @@ public:
     void nudgeSelection (int semitones, double seconds);
     /** Marks the selected drum hits as checked (confidence 1). */
     void markSelectionChecked();
+
+    /** Mutes the selection (or unmutes it when every selected note is already muted). Undoable. */
+    void toggleMuteSelection();
+    /** Copies the selection to HumScribe's clipboard and, as a MIDI file, to the system clipboard. */
+    void copySelection (bool cut);
+    /** Pastes HumScribe's clipboard at the playhead (snapped to the grid); the pasted notes are selected. */
+    void paste();
+    bool canPaste() const;
+    /** Starts an external drag of the selected notes as a MIDI file (call from a mouse-drag callback). */
+    void dragSelectionOut (juce::Component* dragSource);
+    std::vector<hs::Note> getSelectedNotes() const;
 
     /** Average velocity of the selection, or -1 when nothing is selected. */
     float getSelectedVelocity() const;
@@ -102,6 +115,8 @@ private:
 
     HumScribeProcessor& processor;
     SessionSource& source;
+    IconButton audioMute { "Mute the recording", Icon::Speaker };
+    float waveScale = 1.0f;
     NoteDocument& document;
 
     TimeAxis timeAxis;
@@ -156,6 +171,8 @@ private:
     /** Re-syncs with the document if it changed since the last documentChanged() (its change
         message is asynchronous) and drops out-of-range indices. Returns true if a selection remains. */
     bool syncSelection();
+    void updateAudioMuteButton();
+    bool waveformMuted = false;
     void applyEdit (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx, const juce::String& action);
     void applyLive (std::vector<hs::Note> notes, const std::vector<int>& selectedIdx);
 

@@ -63,10 +63,17 @@ public:
 
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 
+    /** When set, dragging the button (more than a few pixels) calls this instead of clicking. */
+    std::function<void()> onDragOut;
+    bool lastGestureWasDrag() const noexcept { return dragged; }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+
 private:
     Icon icon;
     juce::String text;
     std::optional<juce::Colour> iconColour;
+    bool dragged = false;
 };
 
 //==============================================================================

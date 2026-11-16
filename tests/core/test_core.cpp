@@ -206,3 +206,57 @@ HS_TEST (resampler_rejects_aliasing_and_handles_edge_cases)
     HS_CHECK (resample (in.data(), in.size(), 44100.0, 44100.0).size() == in.size());
     HS_CHECK (resample (in.data(), 100, 22050.0, 44100.0).size() == 200);
 }
+
+static std::vector<Note> melodyFromPitches (std::initializer_list<int> pitches, double length = 0.4)
+{
+    std::vector<Note> notes;
+    double t = 0.0;
+    for (int p : pitches) { notes.push_back ({ t, t + length, p, 0.8f, 1.0f }); t += length; }
+    return notes;
+}
+
+HS_TEST (detect_scale_finds_major_and_minor_keys)
+{
+    // C major: scale run plus a cadence that stresses C, E, G.
+    auto c = melodyFromPitches ({ 60, 62, 64, 65, 67, 69, 71, 72, 67, 64, 60, 67, 60 });
+    auto g = detectScale (c);
+    HS_CHECK (g.root == 0 && g.scale == Scale::Major);
+    HS_CHECK (g.confidence > 0.4f);
+
+    // A natural minor: stresses A, C, E with G natural.
+    auto a = melodyFromPitches ({ 57, 59, 60, 62, 64, 65, 67, 69, 64, 60, 57, 64, 57 });
+    g = detectScale (a);
+    HS_CHECK (g.root == 9 && g.scale == Scale::Minor);
+
+    // Transposition invariance: the C major melody moved up to F# major.
+    auto fs = c;
+    transpose (fs, 6);
+    g = detectScale (fs);
+    HS_CHECK (g.root == 6 && g.scale == Scale::Major);
+}
+
+HS_TEST (detect_scale_needs_enough_material_and_ignores_muted_notes)
+{
+    HS_CHECK (detectScale ({}).scale == Scale::Chromatic);
+    HS_CHECK (detectScale (melodyFromPitches ({ 60, 60, 60, 60, 60 })).scale == Scale::Chromatic);
+
+    auto c = melodyFromPitches ({ 60, 62, 64, 65, 67, 69, 71, 72, 67, 64, 60, 67, 60 });
+    for (auto& n : c) n.muted = true;
+    HS_CHECK (detectScale (c).scale == Scale::Chromatic);
+}
+
+HS_TEST (midi_export_skips_muted_notes_and_writes_program)
+{
+    std::vector<Note> notes = { { 0.0, 0.5, 60, 0.8f, 1.0f }, { 0.5, 1.0, 62, 0.8f, 1.0f, true } };
+    MidiWriteOptions o;
+    o.program = 73;
+    const auto bytes = buildMidiFile (notes, o);
+    ParsedMidi parsed;
+    HS_REQUIRE (parseMidiFile (bytes.data(), bytes.size(), parsed));
+    HS_REQUIRE (parsed.notes.size() == 1);
+    HS_CHECK (parsed.notes[0].pitch == 60);
+    bool hasProgram = false;
+    for (size_t i = 0; i + 1 < bytes.size(); ++i)
+        if (bytes[i] == 0xc0 && bytes[i + 1] == 73) hasProgram = true;
+    HS_CHECK (hasProgram);
+}

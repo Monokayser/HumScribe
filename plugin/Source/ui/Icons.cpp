@@ -215,6 +215,60 @@ namespace
                 s.startNewSubPath (12.0f, 6.0f);  s.lineTo (12.0f, 18.0f);
                 break;
 
+            case Icon::Speaker:
+            case Icon::SpeakerOff:
+                f.startNewSubPath (4.0f, 9.5f);
+                f.lineTo (7.5f, 9.5f);
+                f.lineTo (12.0f, 5.5f);
+                f.lineTo (12.0f, 18.5f);
+                f.lineTo (7.5f, 14.5f);
+                f.lineTo (4.0f, 14.5f);
+                f.closeSubPath();
+                if (icon == Icon::Speaker)
+                {
+                    s.startNewSubPath (15.0f, 9.0f);
+                    s.cubicTo (16.6f, 10.6f, 16.6f, 13.4f, 15.0f, 15.0f);
+                    s.startNewSubPath (17.5f, 6.5f);
+                    s.cubicTo (21.0f, 9.5f, 21.0f, 14.5f, 17.5f, 17.5f);
+                }
+                else
+                {
+                    s.startNewSubPath (15.0f, 9.0f);
+                    s.lineTo (21.0f, 15.0f);
+                    s.startNewSubPath (21.0f, 9.0f);
+                    s.lineTo (15.0f, 15.0f);
+                }
+                break;
+
+            case Icon::DragOut:   // notes leaving a box: drag the selection out
+                s.addRoundedRectangle (3.5f, 8.0f, 12.5f, 12.5f, 2.5f);
+                s.startNewSubPath (11.0f, 13.0f);
+                s.lineTo (20.5f, 3.5f);
+                s.startNewSubPath (14.5f, 3.5f);
+                s.lineTo (20.5f, 3.5f);
+                s.lineTo (20.5f, 9.5f);
+                break;
+
+            case Icon::Copy:
+                s.addRoundedRectangle (8.0f, 8.0f, 12.0f, 12.0f, 2.5f);
+                s.startNewSubPath (5.0f, 15.5f);
+                s.lineTo (4.5f, 15.5f);
+                s.cubicTo (4.0f, 15.5f, 4.0f, 15.0f, 4.0f, 14.5f);
+                s.lineTo (4.0f, 5.5f);
+                s.cubicTo (4.0f, 4.5f, 4.5f, 4.0f, 5.5f, 4.0f);
+                s.lineTo (14.5f, 4.0f);
+                s.cubicTo (15.0f, 4.0f, 15.5f, 4.0f, 15.5f, 4.5f);
+                s.lineTo (15.5f, 5.0f);
+                break;
+
+            case Icon::Wand:     // magic wand: automatic correction
+                s.startNewSubPath (4.0f, 20.0f);
+                s.lineTo (15.0f, 9.0f);
+                f.addStar ({ 18.0f, 6.0f }, 4, 1.2f, 3.6f, 0.0f);
+                f.addStar ({ 9.0f, 5.0f }, 4, 0.6f, 1.8f, 0.0f);
+                f.addStar ({ 19.5f, 14.5f }, 4, 0.6f, 1.8f, 0.0f);
+                break;
+
             case Icon::Follow:
                 s.startNewSubPath (12.0f, 7.0f);
                 s.lineTo (12.0f, 21.0f);

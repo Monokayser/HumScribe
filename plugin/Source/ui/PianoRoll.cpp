@@ -1,4 +1,5 @@
 #include "PianoRoll.h"
+#include "FileClipboard.h"
 
 #include "Theme.h"
 
@@ -7,6 +8,21 @@
 
 namespace humscribe::ui
 {
+
+namespace
+{
+    struct NoteClipboard
+    {
+        std::vector<hs::Note> notes;   // times relative to the earliest copied note
+        hs::Mode kind = hs::Mode::Voice;
+    };
+
+    NoteClipboard& noteClipboard()
+    {
+        static NoteClipboard clipboard;
+        return clipboard;
+    }
+}
 
 namespace
 {
@@ -30,6 +46,16 @@ namespace
 PianoRoll::PianoRoll (HumScribeProcessor& p, SessionSource& s)
     : processor (p), source (s), document (p.getDocument())
 {
+    audioMute.setTooltip ("Mute or unmute the recording during playback (the notes keep playing).");
+    audioMute.setClickingTogglesState (false);
+    audioMute.onClick = [this]
+    {
+        if (auto* param = processor.apvts.getParameter (ParamID::playAudio))
+            param->setValueNotifyingHost (param->getValue() > 0.5f ? 0.0f : 1.0f);
+        updateAudioMuteButton();
+    };
+    addAndMakeVisible (audioMute);
+
     setTitle ("Piano roll");
     setDescription ("Notes over time. Click to select, drag to move, drag edges to resize, double-click to add, "
                     "Delete removes, arrow keys nudge, Ctrl+wheel zooms.");
@@ -80,6 +106,14 @@ void PianoRoll::resized()
 
     keyboardArea = r.removeFromLeft (kbW);
     gridArea = r;
+
+    {
+        // "Audio" caption on top, the recording's mute button under it (the corner is narrow).
+        auto audioCorner = cornerArea.withTrimmedTop (kRulerH);
+        audioCorner.removeFromTop (juce::jmin (20, audioCorner.getHeight() / 2));
+        audioMute.setBounds (audioCorner.withSizeKeepingCentre (26, juce::jmin (26, audioCorner.getHeight())));
+    }
+    updateAudioMuteButton();
 
     hScroll.setBounds (gridArea.getX(), bottom.getY(), gridArea.getWidth(), kScrollW);
     vScroll.setBounds (gridArea.getRight(), gridArea.getY(), kScrollW, gridArea.getHeight());
@@ -247,6 +281,8 @@ void PianoRoll::zoomToFit()
 //==============================================================================
 void PianoRoll::updateLive()
 {
+    updateAudioMuteButton();
+
     const double newPlayhead = source.getPlayheadSeconds();
     const bool newPlaying = source.isPlaying();
     const bool newRecording = source.isRecording();
@@ -1023,6 +1059,143 @@ void PianoRoll::addNoteAt (juce::Point<float> p)
     audition (pitch, n.velocity);
 }
 
+void PianoRoll::updateAudioMuteButton()
+{
+    const bool audioOn = processor.apvts.getRawParameterValue (ParamID::playAudio)->load() > 0.5f;
+    audioMute.setIcon (audioOn ? Icon::Speaker : Icon::SpeakerOff);
+    audioMute.setIconColour (audioOn ? Colours::textDim : Colours::warning);
+    audioMute.setTitle (audioOn ? "Mute the recording" : "Unmute the recording");
+    waveformMuted = ! audioOn;
+}
+
+std::vector<hs::Note> PianoRoll::getSelectedNotes() const
+{
+    std::vector<hs::Note> out;
+    const auto& notes = document.getNotes();
+    for (int i : getSelection())
+        if (i >= 0 && i < (int) notes.size())
+            out.push_back (notes[(size_t) i]);
+    return out;
+}
+
+void PianoRoll::toggleMuteSelection()
+{
+    if (! syncSelection())
+        return;
+    auto notes = document.getNotes();
+    bool allMuted = true;
+    for (int i : selection)
+        allMuted = allMuted && notes[(size_t) i].muted;
+    for (int i : selection)
+        notes[(size_t) i].muted = ! allMuted;
+    const auto n = selection.size();
+    applyEdit (std::move (notes), selection, allMuted ? (n == 1 ? "Unmute note" : "Unmute notes")
+                                                      : (n == 1 ? "Mute note" : "Mute notes"));
+    if (onHint)
+        onHint (allMuted ? "Unmuted. These notes play and export again."
+                         : "Muted. Muted notes stay visible but are not played, exported or dragged. Press M again to unmute.");
+}
+
+void PianoRoll::copySelection (bool cut)
+{
+    if (! syncSelection())
+        return;
+
+    auto chosen = getSelectedNotes();
+    double first = chosen.front().start;
+    for (const auto& n : chosen)
+        first = juce::jmin (first, n.start);
+    auto& clip = noteClipboard();
+    clip.kind = document.getKind();
+    clip.notes.clear();
+    for (auto n : chosen)
+    {
+        n.start -= first;
+        n.end -= first;
+        clip.notes.push_back (n);
+    }
+
+    // Also offer the notes to other programs as a MIDI file on the system clipboard.
+    bool systemCopy = false;
+    const auto file = processor.createTempMidiFileForNotes (chosen, "copied notes");
+    if (file.existsAsFile())
+        systemCopy = copyFilesToSystemClipboard ({ file.getFullPathName().toWideCharPointer() });
+
+    const auto count = (int) chosen.size();
+    if (cut)
+        deleteSelected();
+
+    if (onHint)
+        onHint (juce::String (count) + (count == 1 ? " note " : " notes ") + (cut ? "cut. " : "copied. ")
+                + "Ctrl+V pastes them at the playhead"
+                + (systemCopy ? "; the MIDI file can also be pasted into other programs." : "."));
+}
+
+bool PianoRoll::canPaste() const
+{
+    return ! noteClipboard().notes.empty();
+}
+
+void PianoRoll::paste()
+{
+    const auto& clip = noteClipboard();
+    if (clip.notes.empty())
+        return;
+
+    // Paste at the playhead, on the grid.
+    double at = juce::jmax (0.0, processor.getPlayheadSeconds());
+    const double step = processor.getGridSeconds();
+    if (step > 0.0)
+        at = std::round (at / step) * step;
+
+    settleDocument();
+    auto notes = document.getNotes();
+    const size_t firstNew = notes.size();
+    for (auto n : clip.notes)
+    {
+        n.start += at;
+        n.end += at;
+        notes.push_back (n);
+    }
+
+    // Remember what was pasted so it can be selected after the document sorts the notes.
+    std::vector<hs::Note> pasted (notes.begin() + (std::ptrdiff_t) firstNew, notes.end());
+    document.setNotes (std::move (notes), clip.notes.size() == 1 ? "Paste note" : "Paste notes");
+    documentChanged();
+
+    selectedValues = pasted;
+    selection = remapSelection (document.getNotes(), selectedValues);
+    commitSelectionValues();
+    selectionChanged();
+}
+
+void PianoRoll::dragSelectionOut (juce::Component* dragSource)
+{
+    if (! syncSelection())
+    {
+        if (onHint)
+            onHint ("Select the notes you want to drag first (click, Shift+click or drag a box).");
+        return;
+    }
+
+    const auto chosen = getSelectedNotes();
+    const auto file = processor.createTempMidiFileForNotes (chosen, "selection");
+    if (! file.existsAsFile())
+        return;
+
+    juce::Component::SafePointer<PianoRoll> safe (this);
+    const bool started = juce::DragAndDropContainer::performExternalDragDropOfFiles (
+        { file.getFullPathName() }, false, dragSource != nullptr ? dragSource : this,
+        [safe, n = (int) chosen.size()]
+        {
+            if (safe && safe->onHint)
+                safe->onHint (juce::String (n) + (n == 1 ? " note dragged out." : " notes dragged out.") + " Look for them in your DAW.");
+        });
+
+    if (! started && onHint)
+        onHint ("Dragging is not available here. Use Ctrl+C and paste, or Export MIDI.");
+}
+
 void PianoRoll::showContextMenu (const juce::MouseEvent& e, Hit hit)
 {
     if (hit.index >= 0 && ! std::binary_search (selection.begin(), selection.end(), hit.index))
@@ -1051,11 +1224,20 @@ void PianoRoll::showContextMenu (const juce::MouseEvent& e, Hit hit)
         });
         if (anyUncertain)
             m.addItem ("Mark as checked", [safe] { if (safe) safe->markSelectionChecked(); });
+
+        bool allMuted = true;
+        for (int i : selection)
+            allMuted = allMuted && i < (int) document.getNotes().size() && document.getNotes()[(size_t) i].muted;
+        m.addItem (allMuted ? "Unmute  (M)" : "Mute  (M)", [safe] { if (safe) safe->toggleMuteSelection(); });
+        m.addSeparator();
+        m.addItem ("Copy  (Ctrl+C)", [safe] { if (safe) safe->copySelection (false); });
+        m.addItem ("Cut  (Ctrl+X)", [safe] { if (safe) safe->copySelection (true); });
     }
     else
     {
         m.addItem (isDrums() ? "Add hit here" : "Add note here", [safe, pos] { if (safe) safe->addNoteAt (pos); });
     }
+    m.addItem ("Paste at playhead  (Ctrl+V)", canPaste(), false, [safe] { if (safe) safe->paste(); });
 
     m.addSeparator();
     m.addItem ("Select all", ! document.isEmpty(), false, [safe] { if (safe) safe->selectAll(); });
@@ -1113,6 +1295,30 @@ bool PianoRoll::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    if (mods.isCommandDown() && (code == 'C' || code == 'c'))
+    {
+        copySelection (false);
+        return true;
+    }
+
+    if (mods.isCommandDown() && (code == 'X' || code == 'x'))
+    {
+        copySelection (true);
+        return true;
+    }
+
+    if (mods.isCommandDown() && (code == 'V' || code == 'v'))
+    {
+        paste();
+        return true;
+    }
+
+    if ((code == 'M' || code == 'm') && ! mods.isAnyModifierKeyDown() && ! selection.empty())
+    {
+        toggleMuteSelection();
+        return true;
+    }
+
     if (code == juce::KeyPress::escapeKey && ! selection.empty())
     {
         clearSelection();
@@ -1165,7 +1371,11 @@ void PianoRoll::paint (juce::Graphics& g)
     g.setColour (Colours::textFaint);
     g.setFont (font (12.0f));
     g.drawText ("Bar", cornerArea.withHeight (kRulerH).reduced (8, 0), juce::Justification::centredLeft, false);
-    g.drawText ("Audio", cornerArea.withTrimmedTop (kRulerH).reduced (8, 0), juce::Justification::centredLeft, false);
+    {
+        auto audioCorner = cornerArea.withTrimmedTop (kRulerH);
+        g.drawText ("Audio", audioCorner.removeFromTop (juce::jmin (20, audioCorner.getHeight() / 2)).withTrimmedTop (3),
+                    juce::Justification::centred, false);
+    }
 
     g.setColour (Colours::border);
     g.fillRect (cornerArea.getX(), rulerArea.getBottom(), getWidth() - kScrollW, 1);
@@ -1360,6 +1570,20 @@ void PianoRoll::paintNotes (juce::Graphics& g)
         if (selected)
             colour = colour.brighter (0.35f);
 
+        if (n.muted)
+        {
+            // Muted: hollow and grey, so it is obvious the note will not play.
+            g.setColour (Colours::textFaint.withAlpha (selected ? 0.30f : 0.16f));
+            g.fillRoundedRectangle (r, radius);
+            g.setColour (selected ? Colours::text : Colours::textFaint);
+            g.drawRoundedRectangle (r.reduced (0.75f), radius, 1.2f);
+            if (r.getWidth() >= 14.0f && r.getHeight() >= 10.0f)
+                drawIcon (g, Icon::SpeakerOff, r.withSizeKeepingCentre (juce::jmin (r.getHeight() - 2.0f, 12.0f),
+                                                                       juce::jmin (r.getHeight() - 2.0f, 12.0f))
+                                                   .withX (r.getX() + 3.0f), Colours::textFaint);
+            continue;
+        }
+
         if (uncertain)
         {
             g.setColour (colour.withAlpha (selected ? 0.5f : 0.28f));
@@ -1440,16 +1664,23 @@ void PianoRoll::paintWaveform (juce::Graphics& g)
         }
 
         const float endX = timeAxis.toX (audioLength);
-        g.setColour (recording ? Colours::record.withAlpha (0.85f) : Colours::waveform);
+        g.setColour (recording ? Colours::record.withAlpha (0.85f)
+                               : (waveformMuted ? Colours::waveform.withAlpha (0.35f) : Colours::waveform));
 
         const int count = juce::jmin (bins, (int) peaks.mins.size(), (int) peaks.maxs.size());
+
+        // Quiet recordings are scaled up (up to 12x) so the shape is always readable.
+        float loudest = 0.0f;
+        for (int i = 0; i < count; ++i)
+            loudest = juce::jmax (loudest, std::abs (peaks.mins[(size_t) i]), std::abs (peaks.maxs[(size_t) i]));
+        waveScale = loudest > 1.0e-4f ? juce::jlimit (1.0f, 12.0f, 0.92f / loudest) : 1.0f;
         for (int i = 0; i < count; ++i)
         {
             const float x = (float) (gridArea.getX() + i);
             if (x > endX)
                 break;
-            const float lo = juce::jlimit (-1.0f, 1.0f, peaks.mins[(size_t) i]);
-            const float hi = juce::jlimit (-1.0f, 1.0f, peaks.maxs[(size_t) i]);
+            const float lo = juce::jlimit (-1.0f, 1.0f, peaks.mins[(size_t) i] * waveScale);
+            const float hi = juce::jlimit (-1.0f, 1.0f, peaks.maxs[(size_t) i] * waveScale);
             const float y0 = midY - hi * halfH;
             const float y1 = midY - lo * halfH;
             g.fillRect (x, y0, 1.0f, juce::jmax (1.0f, y1 - y0));
