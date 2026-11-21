@@ -51,7 +51,11 @@ PianoRoll::PianoRoll (HumScribeProcessor& p, SessionSource& s)
     audioMute.onClick = [this]
     {
         if (auto* param = processor.apvts.getParameter (ParamID::playAudio))
+        {
+            param->beginChangeGesture();
             param->setValueNotifyingHost (param->getValue() > 0.5f ? 0.0f : 1.0f);
+            param->endChangeGesture();
+        }
         updateAudioMuteButton();
     };
     addAndMakeVisible (audioMute);
@@ -1115,20 +1119,29 @@ void PianoRoll::copySelection (bool cut)
         clip.notes.push_back (n);
     }
 
-    // Also offer the notes to other programs as a MIDI file on the system clipboard.
+    // Also offer the audible notes to other programs as a MIDI file on the system clipboard.
+    // Muted notes are copied inside HumScribe (and stay muted when pasted) but never leave it.
+    const bool anyAudible = std::any_of (chosen.begin(), chosen.end(), [] (const hs::Note& n) { return ! n.muted; });
     bool systemCopy = false;
-    const auto file = processor.createTempMidiFileForNotes (chosen, "copied notes");
-    if (file.existsAsFile())
-        systemCopy = copyFilesToSystemClipboard ({ file.getFullPathName().toWideCharPointer() });
+    if (anyAudible)
+    {
+        const auto file = processor.createTempMidiFileForNotes (chosen, "copied notes");
+        if (file.existsAsFile())
+            systemCopy = copyFilesToSystemClipboard ({ file.getFullPathName().toWideCharPointer() });
+    }
 
     const auto count = (int) chosen.size();
     if (cut)
         deleteSelected();
 
+    juce::String text = juce::String (count) + (count == 1 ? " note " : " notes ") + (cut ? "cut. " : "copied. ")
+                      + "Ctrl+V pastes them at the playhead";
+    if (! anyAudible)
+        text += ". They are muted, so they are not offered to other programs.";
+    else
+        text += systemCopy ? "; the MIDI file can also be pasted into other programs." : ".";
     if (onHint)
-        onHint (juce::String (count) + (count == 1 ? " note " : " notes ") + (cut ? "cut. " : "copied. ")
-                + "Ctrl+V pastes them at the playhead"
-                + (systemCopy ? "; the MIDI file can also be pasted into other programs." : "."));
+        onHint (text);
 }
 
 bool PianoRoll::canPaste() const
@@ -1142,6 +1155,17 @@ void PianoRoll::paste()
     if (clip.notes.empty())
         return;
 
+    // Drum hits and pitched notes use the same numbers for different things (36 is a kick drum or
+    // a low C), so they are only pasted into a take of the same kind.
+    const bool clipDrums = clip.kind == hs::Mode::Drums;
+    if (! document.isEmpty() && clipDrums != isDrums())
+    {
+        if (onHint)
+            onHint (clipDrums ? "These are drum hits. Paste them into a Drums take, not into a melody."
+                              : "These are melody notes. Paste them into a melody take, not into Drums.");
+        return;
+    }
+
     // Paste at the playhead, on the grid.
     double at = juce::jmax (0.0, processor.getPlayheadSeconds());
     const double step = processor.getGridSeconds();
@@ -1149,6 +1173,7 @@ void PianoRoll::paste()
         at = std::round (at / step) * step;
 
     settleDocument();
+    const auto kind = document.isEmpty() ? clip.kind : document.getKind();   // an empty take adopts the clipboard's kind
     auto notes = document.getNotes();
     const size_t firstNew = notes.size();
     for (auto n : clip.notes)
@@ -1160,7 +1185,7 @@ void PianoRoll::paste()
 
     // Remember what was pasted so it can be selected after the document sorts the notes.
     std::vector<hs::Note> pasted (notes.begin() + (std::ptrdiff_t) firstNew, notes.end());
-    document.setNotes (std::move (notes), clip.notes.size() == 1 ? "Paste note" : "Paste notes");
+    document.setNotes (std::move (notes), kind, clip.notes.size() == 1 ? "Paste note" : "Paste notes");
     documentChanged();
 
     selectedValues = pasted;

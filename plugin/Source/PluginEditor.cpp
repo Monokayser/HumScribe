@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+
+#include <algorithm>
 #include "ui/StandaloneAccess.h"
 
 namespace humscribe
@@ -106,7 +108,11 @@ HumScribeEditor::HumScribeEditor (HumScribeProcessor& p, std::unique_ptr<Session
     notesMuteButton.onClick = [this]
     {
         if (auto* param = processor.apvts.getParameter (ParamID::playNotes))
+        {
+            param->beginChangeGesture();
             param->setValueNotifyingHost (param->getValue() > 0.5f ? 0.0f : 1.0f);
+            param->endChangeGesture();
+        }
         updateToolbarToggles();
     };
     addAndMakeVisible (notesMuteButton);
@@ -371,8 +377,8 @@ void HumScribeEditor::updateToolbarToggles()
     notesMuteButton.setIconColour (notesOn ? Colours::textDim : Colours::warning);
     notesMuteButton.setTitle (notesOn ? "Mute the notes" : "Unmute the notes");
 
-    const bool hasSelection = ! pianoRoll.getSelection().empty();
-    dragNotesButton.setEnabled (hasSelection);
+    const auto selected = pianoRoll.getSelectedNotes();
+    dragNotesButton.setEnabled (std::any_of (selected.begin(), selected.end(), [] (const hs::Note& n) { return ! n.muted; }));
     soundBox.setEnabled (processor.getDocument().getKind() != hs::Mode::Drums || processor.getDocument().isEmpty());
 }
 
