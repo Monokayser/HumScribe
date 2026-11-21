@@ -4,7 +4,8 @@
 // 2. Real singing (Choral Singing Dataset, 8 single-singer takes, HS_QA_DATA) and real piano
 //    (MAESTRO, Instrument mode): does auto correction help or hurt note F1? Decoding uses the
 //    plugin's defaults; "auto" applies exactly what the processor does when autoScale is on
-//    (detectScale on the decoded notes, then snapToScale when a key was found).
+//    (detectScale on the decoded notes, then correctStrayNotes; before the QA-201 fix this was
+//    snapToScale whenever a key was found).
 #include "hs_test.h"
 #include "TestSignals.h"
 
@@ -153,8 +154,7 @@ std::pair<double, double> evaluate (const char* label, hs::Mode mode, const std:
         const auto refGuess = hs::detectScale (toNotes (ref));
 
         auto autoNotes = raw;
-        if (guess.scale != hs::Scale::Chromatic)
-            hs::snapToScale (autoNotes, guess.root, guess.scale);
+        hs::correctStrayNotes (autoNotes, guess);   // what the processor does since the QA-201 fix
         auto oracle = raw;
         if (refGuess.scale != hs::Scale::Chromatic)
             hs::snapToScale (oracle, refGuess.root, refGuess.scale);
@@ -167,7 +167,7 @@ std::pair<double, double> evaluate (const char* label, hs::Mode mode, const std:
         r.f1Raw = hs_test::matchNotes (ref, raw, 0.05, 0).f1();
         r.f1Auto = hs_test::matchNotes (ref, autoNotes, 0.05, 0).f1();
         r.f1Oracle = hs_test::matchNotes (ref, oracle, 0.05, 0).f1();
-        // snapToScale keeps order and count, so notes pair up by index.
+        // Correction keeps order and count unless an overlap is removed; notes pair up by index.
         if (autoNotes.size() == raw.size())
             for (size_t i = 0; i < raw.size(); ++i)
                 if (raw[i].pitch != autoNotes[i].pitch)
@@ -310,5 +310,7 @@ HS_TEST (qa3_autoscale_real_piano_maestro)
         }
     }
     HS_REQUIRE (! files.empty());
+    // Informational: since the QA-201 fix the processor applies auto correction in Voice mode only,
+    // because on piano it still lowered F1 (0.724 -> 0.698 with stray-note correction).
     evaluate ("maestro_instrument", hs::Mode::Instrument, files);
 }

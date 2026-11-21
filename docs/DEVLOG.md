@@ -100,6 +100,22 @@ Lead fixes:
 Open: QA-001/004 and voice accuracy on real singing (DSP agent), QA-011 (defaults, pending
 that agent's recommendation).
 
+**QA pass 3 fixes (2026-11-22).** QA pass 3 verdict: release with known limitations; no regressions,
+and the lead's fixes for QA-202/203/204/206/207 were verified. Fixed the rest:
+- QA-201 (Medium): strict snapping to the detected key lowered note F1 on real singing (0.688 →
+  0.626) even though the key was right in 8/8 files, because almost every out-of-key note was really
+  sung. A dump of the moved notes showed that every note it fixed was shorter than 0.2 s, and most
+  it broke were held notes or a minor key's raised 6th/7th. New `hs::correctStrayNotes`: only
+  out-of-key notes shorter than 0.2 s, in a pitch class with under 8 % of the performance, when the
+  key confidence is at least 0.5; minor keys accept the raised 6th and 7th. Singing F1 with auto on:
+  0.695 (off 0.688; 8 notes fixed, 1 broken). On piano it still lowered F1 (0.724 → 0.698), so auto
+  correction now applies in Voice mode only; Instrument mode shows the key and keeps manual Key/Scale.
+- QA-205: the playhead may go past the end (as far as the piano roll shows), so a phrase can be
+  pasted after the last note. QA-208: LV2 preset named "Default"; LV2 documented as stereo only.
+  QA-209: the meter never grows past the space left. QA-210: peak limiter (−1 dBFS, ~150 ms
+  release) on the preview synth. QA-211: an all-muted export is refused with a message.
+  QA-212: `/nodeReuse:false` in the packaging build. `decode_speed_30s` checks the best of 15 runs.
+
 ## Task checklist
 
 - [x] Reference video analysis

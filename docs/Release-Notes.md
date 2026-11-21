@@ -24,6 +24,28 @@ Also included:
 - a first-run setup guide
 - an installer with per-user (no administrator) and all-users modes
 
+## Added in this build
+- **Note sounds:** Acoustic Piano (real CC0 piano samples), Piano, Guitar, Violin, Flute and
+  Harmonium for the preview. The exported MIDI file carries the matching General MIDI program.
+  A peak limiter keeps big chords below −1 dBFS.
+- **Muting:** a speaker button mutes the recording, another mutes all notes, and **M** mutes
+  the selected notes. Muted notes are drawn hollow, are not played and are left out of exports.
+- **Moving notes into your DAW:** **Drag notes** drags the selected notes as a MIDI file;
+  **Ctrl+C** puts them on the Windows clipboard as a MIDI file and as MIDI clipboard data. In FL
+  Studio, drop the file onto the piano roll or use *Paste from MIDI clipboard* (Shift+Ctrl+V).
+  Ctrl+C, Ctrl+X and Ctrl+V also copy and paste inside HumScribe at the playhead.
+- **Auto scale correction (Voice mode):** detects the key (shown as "Detected key: A minor (87 %
+  sure)") and corrects short off-key slips. Held notes, accidentals the melody keeps using and a
+  minor key's raised 6th/7th stay, and nothing changes when the key is unclear. On 8 real singers
+  it raised note F1 from 0.688 to 0.695. **Use detected key** copies the key into Key and Scale
+  (strict correction, also for Instrument mode).
+- **Hints when no audio arrives:** "Waiting for audio from your DAW" while the host is stopped,
+  and specific messages for silent or too-short takes. The standalone app no longer starts with
+  the input muted.
+- **Smaller install:** one shared AI runtime in `Common Files\HumScribe` instead of a copy in each
+  plugin, and link-time optimisation. Upgrading removes the old copies.
+- **Clearer icon** at taskbar and title-bar sizes.
+
 ## Verification summary
 - 121 automated tests pass on the release build: 10 core, 23 DSP, 30 AI, 13 QA and 45 processor.
 - The headless UI snapshot tool passes 66 checks.

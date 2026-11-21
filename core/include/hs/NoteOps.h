@@ -56,6 +56,24 @@ ScaleGuess detectScale (const std::vector<Note>& notes);
 /** Moves every pitch to the nearest pitch of the scale (ties resolve downward). */
 void snapToScale (std::vector<Note>& notes, int rootPitchClass, Scale scale);
 
+/** Tuning of correctStrayNotes. */
+struct StrayNoteOptions
+{
+    float minConfidence = 0.5f;  // below this the key is too uncertain to correct anything
+    double keepShare = 0.08;     // out-of-key pitch classes with at least this share of the
+                                 // (duration x velocity weighted) performance are intentional
+    double maxSeconds = 0.2;     // only notes shorter than this are slips; a held note is meant
+};
+
+/** Auto scale correction: moves only stray out-of-key notes (short slips) to the nearest pitch of
+    the detected key. Held notes and pitch classes the performance uses often are kept, a minor key
+    also accepts its raised 6th and 7th (melodic and harmonic minor), nothing changes when the key
+    is not confident, and muted notes are left alone. Returns the number of notes moved.
+    Measured on real singing (QA-201): strict snapping to the right key lowered note F1 from 0.69
+    to 0.63, because almost every out-of-key note was really sung; slips under 0.2 s were the
+    notes it fixed. */
+int correctStrayNotes (std::vector<Note>& notes, const ScaleGuess& key, const StrayNoteOptions& options = {});
+
 /** Shifts pitches, clamping to 0..127. */
 void transpose (std::vector<Note>& notes, int semitones);
 

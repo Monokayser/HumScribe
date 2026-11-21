@@ -332,6 +332,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         rt.player.prepare (rt.sampleRate);
         rt.previewGain.reset (rt.sampleRate, 0.02);
         rt.previewGain.setCurrentAndTargetValue (pPreviewLevel->load());
+        rt.limiterEnv = 0.0f;
+        rt.limiterRelease = (float) std::exp (-1.0 / (0.15 * rt.sampleRate));
         rt.monitorGain = pMonitor->load() > 0.5f ? 1.0f : 0.0f;
 
         clipHandoff.publish (std::make_unique<ClipRef>());
@@ -446,8 +448,26 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         engine::NoteEventBuffer events;
         int instrument = -1;   // last value passed to synth.setInstrument
         juce::SmoothedValue<float> previewGain;
+        float limiterEnv = 0.0f;        // peak envelope of the preview sound (QA-210)
+        float limiterRelease = 0.9998f; // per-sample envelope decay, set from the sample rate
         std::vector<float> mono, work, synthOut;
     } rt;
+
+    static constexpr float kPreviewCeiling = 0.891f;   // -1 dBFS
+
+    /** Peak limiter for the preview sound: instant attack, ~150 ms release, so big full-velocity
+        chords never go over -1 dBFS while normal playing passes untouched. */
+    void limitPreview (float* data, int n) noexcept
+    {
+        float env = rt.limiterEnv;
+        for (int i = 0; i < n; ++i)
+        {
+            env = std::max (std::abs (data[i]), env * rt.limiterRelease);
+            if (env > kPreviewCeiling)
+                data[i] *= kPreviewCeiling / env;
+        }
+        rt.limiterEnv = env < 1.0e-6f ? 0.0f : env;   // no denormals in silence
+    }
 
     // Analysis
     AnalysisWorker worker;
@@ -569,10 +589,13 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             if (octave != 0)
                 hs::transpose (notes, octave * 12);
 
-            if (pAutoScale->load() > 0.5f)
+            if (mode == hs::Mode::Voice && pAutoScale->load() > 0.5f)
             {
-                if (guess.scale != hs::Scale::Chromatic)
-                    hs::snapToScale (notes, guess.root, guess.scale);
+                // Only stray notes are corrected, and only when the key is clear; accidentals the
+                // performance keeps using stay (QA-201). Voice mode only: on piano (Instrument mode)
+                // the errors are extra notes, not slips, and correction lowered F1 (0.724 -> 0.698).
+                // Manual Key/Scale below stays strict and works in both modes.
+                hs::correctStrayNotes (notes, guess);
             }
             else
             {
@@ -1289,6 +1312,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         rt.player.prepare (sampleRate);
         rt.previewGain.reset (sampleRate, 0.02);
         rt.previewGain.setCurrentAndTargetValue (pPreviewLevel->load());
+        rt.limiterEnv = 0.0f;
+        rt.limiterRelease = (float) std::exp (-1.0 / (0.15 * sampleRate));
         rt.monitorGain = pMonitor->load() > 0.5f ? 1.0f : 0.0f;
     }
 
@@ -1639,6 +1664,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             {
                 juce::FloatVectorOperations::multiply (synthOut, rt.previewGain.getTargetValue(), n);
             }
+            limitPreview (synthOut, n);
 
             addToOutputs (buffer, offset, synthOut, n);
         }
@@ -1838,8 +1864,10 @@ double HumScribeProcessor::getPlayheadSeconds() const { return impl->playheadSec
 
 void HumScribeProcessor::setPlayheadSeconds (double seconds)
 {
-    const double length = impl->timelineLength();
-    impl->seekTo (juce::jlimit (0.0, std::max (0.0, length), std::isfinite (seconds) ? seconds : 0.0));
+    // The playhead may go a little past the end (the same room the piano roll shows), so a phrase
+    // can be pasted after the last note (QA-205). Play from there starts again at the beginning.
+    const double limit = std::max (8.0, impl->timelineLength() * 1.05 + 1.0);
+    impl->seekTo (juce::jlimit (0.0, limit, std::isfinite (seconds) ? seconds : 0.0));
 }
 
 double HumScribeProcessor::getTimelineLengthSeconds() const { return impl->timelineLength(); }
@@ -1952,6 +1980,8 @@ juce::Result HumScribeProcessor::exportMidi (const juce::File& destination) cons
     const auto& notes = document.getNotes();
     if (notes.empty())
         return fail ("There are no notes to export yet. Analyse some audio first.");
+    if (std::all_of (notes.begin(), notes.end(), [] (const hs::Note& n) { return n.muted; }))
+        return fail ("Every note is muted, so there is nothing to export. Select some notes and press M to unmute them.");
 
     if (destination == juce::File() || destination.isDirectory())
         return fail ("Choose a file name to export the MIDI file to.");

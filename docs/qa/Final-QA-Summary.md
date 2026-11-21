@@ -61,6 +61,19 @@ and gives specific empty-take messages. Regression tests: `recording_while_host_
 | QA-104 `fopen` warnings | Low | Fixed (UTF-8 aware `_wfopen_s`) | Build clean |
 | QA-105 standalone always unmutes the input | Low | Kept by design (QA agrees): HumScribe's own monitoring is off by default in the standalone app | — |
 | Standalone Record captured silence (found by the lead) | High | Fixed | Settings check after close |
+| QA-201 auto scale correction lowered F1 on real recordings | Medium | Fixed: only short out-of-key slips (< 0.2 s) are corrected; held notes, frequent accidentals and a minor key's raised 6th/7th are kept; nothing changes below 50 % key confidence. Singing F1 with auto on: 0.626 → 0.695 (off: 0.688). On piano it still lowered F1 (0.724 → 0.698), so auto correction applies in Voice mode only | `qa3_autoscale_real_singing_csd`, `stray_note_correction_keeps_intentional_accidentals`, `auto_scale_detects_the_key_and_corrects_notes` |
+| QA-202 paste ignored drums/pitched kind | Low | Fixed (refused with a message; an empty take adopts the kind) | `qa3_paste_between_drums_and_pitched` |
+| QA-203 "mute all notes" left sounding notes playing | Low | Fixed (all notes off, no MIDI note-ons while muted) | `qa3_all_notes_mute_button_mid_playback`, `qa203_*` |
+| QA-204 recording mute clicked | Low | Fixed (10 ms ramp) | `qa3_recording_mute_mid_playback_click`, `qa204_*` |
+| QA-205 no paste after the last note | Low | Fixed (playhead may go past the end, as far as the piano roll shows) | `qa3_paste_after_the_last_note_is_possible` |
+| QA-206 muted-only copy gave two messages | Low | Fixed | `qa3_copy_muted_only_selection` |
+| QA-207 mute buttons without change gestures | Low | Fixed | `qa3_toolbar_mute_buttons_send_change_gestures` |
+| QA-208 nameless LV2 preset; LV2 stereo-only not documented | Low | Fixed (preset "Default"; DAW-Compatibility.md) | `qa3_lv2_bundle_ttl_review` |
+| QA-209 meter overflowed at the smallest size | Low | Fixed | `qa3_toolbar_at_smallest_size` |
+| QA-210 big chords above 0 dBFS | Low | Fixed (peak limiter at −1 dBFS on the preview) | `qa3_instrument_peak_levels_by_chord_size` |
+| QA-211 all-muted export wrote an empty file | Low | Fixed (refused with a message) | `qa3_export_with_every_note_muted_explains` |
+| QA-212 packaging script hung on MSBuild nodes | Low | Fixed (`/nodeReuse:false`) | Release run |
+| Flaky `decode_speed_30s` under CPU load | — | Fixed (checks the best of 15 runs) | `decode_speed_30s` |
 
 ## Accuracy on real recordings (default settings, onset ±50 ms, exact pitch)
 

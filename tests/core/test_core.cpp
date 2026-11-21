@@ -245,6 +245,53 @@ HS_TEST (detect_scale_needs_enough_material_and_ignores_muted_notes)
     HS_CHECK (detectScale (c).scale == Scale::Chromatic);
 }
 
+HS_TEST (stray_note_correction_keeps_intentional_accidentals)
+{
+    // C major with one short stray C# (a slip): it is corrected (to C or D, whichever the melody
+    // uses more). The same C# held for 0.4 s is meant, and is kept.
+    auto stray = melodyFromPitches ({ 60, 62, 64, 65, 67, 69, 71, 72, 67, 64, 60, 67, 60, 61, 64, 62, 60, 67, 64, 60 });
+    const auto key = detectScale (stray);
+    HS_REQUIRE (key.root == 0 && key.scale == Scale::Major && key.confidence >= 0.5f);
+    auto held = stray;
+    HS_CHECK (correctStrayNotes (held, key) == 0 && held[13].pitch == 61);
+    stray[13].end = stray[13].start + 0.12;
+    HS_CHECK (correctStrayNotes (stray, key) == 1);
+    for (const auto& n : stray)
+        HS_CHECK (n.pitch != 61);
+
+    // A minor keeps short raised 6ths and 7ths (F#, G#: melodic and harmonic minor).
+    auto minor = melodyFromPitches ({ 57, 59, 60, 62, 64, 65, 67, 69, 64, 60, 57, 64, 57, 66, 68, 69, 64, 60, 57 });
+    const auto keyA = detectScale (minor);
+    if (keyA.root == 9 && keyA.scale == Scale::Minor)
+    {
+        minor[13].end = minor[13].start + 0.12;
+        minor[14].end = minor[14].start + 0.12;
+        HS_CHECK (correctStrayNotes (minor, keyA) == 0 && minor[13].pitch == 66 && minor[14].pitch == 68);
+    }
+
+    // A melody that keeps using F# (a quarter of the notes) keeps every F#.
+    auto lydian = melodyFromPitches ({ 60, 62, 64, 66, 67, 66, 64, 62, 60, 66, 67, 72, 66, 67, 64, 60 });
+    const auto key2 = detectScale (lydian);
+    const auto before = lydian;
+    correctStrayNotes (lydian, key2);
+    int sharpsBefore = 0, sharpsAfter = 0;
+    for (const auto& n : before) sharpsBefore += n.pitch == 66;
+    for (const auto& n : lydian) sharpsAfter += n.pitch == 66;
+    HS_CHECK (sharpsBefore == 4 && sharpsAfter == sharpsBefore);
+
+    // An unclear key changes nothing; muted notes are never moved.
+    auto unsure = stray;
+    unsure[3].pitch = 61;
+    unsure[3].end = unsure[3].start + 0.12;
+    ScaleGuess weak = key;
+    weak.confidence = 0.3f;
+    HS_CHECK (correctStrayNotes (unsure, weak) == 0);
+    unsure[3].muted = true;
+    HS_CHECK (correctStrayNotes (unsure, key) == 0 && unsure[3].pitch == 61);
+    ScaleGuess none;
+    HS_CHECK (correctStrayNotes (unsure, none) == 0);
+}
+
 HS_TEST (midi_export_skips_muted_notes_and_writes_program)
 {
     std::vector<Note> notes = { { 0.0, 0.5, 60, 0.8f, 1.0f }, { 0.5, 1.0, 62, 0.8f, 1.0f, true } };

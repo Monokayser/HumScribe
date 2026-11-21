@@ -45,7 +45,8 @@ public:
         setupToggle (playNotes, ParamID::playNotes, "Play notes",
                      "Plays the detected notes with the chosen sound when you press Play.");
         setupToggle (autoScale, ParamID::autoScale, "Auto scale correction",
-                     "Finds the key of your melody and moves every note into that scale. Turn off to choose Key and Scale yourself.");
+                     "Finds the key of your melody and corrects short off-key slips. Held notes and accidentals you keep "
+                     "using stay as sung. For strict correction of every note, turn it off and choose Key and Scale.");
 
         useDetected.setTooltip ("Copies the detected key into Key and Scale, so you can adjust it by hand.");
         useDetected.onClick = [this] { processor.applyDetectedScale(); };
@@ -120,7 +121,7 @@ public:
         key.setVisible (pitched);
         scale.setVisible (pitched);
         octave.setVisible (pitched);
-        autoScale.setVisible (pitched);
+        autoScale.setVisible (engine == hs::Mode::Voice);   // measured to help on singing only (QA-201)
         useDetected.setVisible (pitched);
         noteSound.setVisible (pitched);
 
@@ -150,8 +151,10 @@ public:
             repaint (tempoInfoArea);
         }
 
-        // Auto scale correction: show what was detected; manual Key/Scale only apply when it is off.
-        const bool autoOn = processor.apvts.getRawParameterValue (ParamID::autoScale)->load() > 0.5f;
+        // Auto scale correction (Voice mode): show what was detected; manual Key/Scale apply when it
+        // is off, and always in Instrument mode.
+        const bool autoOn = shownEngine == hs::Mode::Voice
+                            && processor.apvts.getRawParameterValue (ParamID::autoScale)->load() > 0.5f;
         key.setEnabled (! autoOn);
         scale.setEnabled (! autoOn);
         const auto detected = processor.getDetectedScale();
@@ -160,7 +163,7 @@ public:
         {
             scaleText = "Detected key: " + keyNames()[detected.root] + " " + scaleNames()[detected.scale].toLowerCase()
                       + " (" + juce::String (juce::roundToInt (detected.confidence * 100.0f)) + " % sure)";
-            scaleText += autoOn ? ". Notes are moved into this scale." : ".";
+            scaleText += autoOn ? ". Short off-key slips are corrected." : ".";
         }
         else
         {

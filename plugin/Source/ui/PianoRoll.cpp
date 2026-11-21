@@ -684,9 +684,10 @@ void PianoRoll::seekTo (float x)
     const double t = juce::jmax (0.0, timeAxis.toSeconds (x));
     processor.setPlayheadSeconds (t);
     const float oldX = timeAxis.toX (playhead);
-    playhead = t;
+    playhead = processor.getPlayheadSeconds();   // the processor may limit it
+    const float newX = timeAxis.toX (playhead);
     repaint (juce::Rectangle<float> (oldX - 7.0f, 0.0f, 14.0f, (float) getHeight()).toNearestInt());
-    repaint (juce::Rectangle<float> (x - 7.0f, 0.0f, 14.0f, (float) getHeight()).toNearestInt());
+    repaint (juce::Rectangle<float> (newX - 7.0f, 0.0f, 14.0f, (float) getHeight()).toNearestInt());
 }
 
 void PianoRoll::updateCursor (juce::Point<float> p)

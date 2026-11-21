@@ -262,7 +262,8 @@ void HumScribeEditor::resized()
         t.removeFromLeft (12);
 
         // The meter always stays; it shrinks first, then the info text gives way.
-        const int meterW = t.getWidth() >= 330 ? 130 : meterMinW;
+        // It never grows past the space left, so it cannot stick out of the panel (QA-209).
+        const int meterW = juce::jmin (t.getWidth() >= 330 ? 130 : meterMinW, juce::jmax (0, t.getWidth()));
         meter.setBounds (t.removeFromRight (meterW).withSizeKeepingCentre (meterW, 16));
         meterLabelArea = showMeterLabel ? t.removeFromRight (meterLabelW) : juce::Rectangle<int>();
         t.removeFromRight (12);

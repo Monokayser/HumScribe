@@ -129,13 +129,13 @@ HS_TEST (auto_scale_detects_the_key_and_corrects_notes)
 
     pt::Rig rig;
     auto& p = *rig.p;
-    // A C major melody with one out-of-key note (F#4 = 66) held long enough to be detected.
+    // A C major melody with a held out-of-key note (F#4 = 66, meant) and a short slip (D#4 = 63).
     const std::vector<hs_test::RefNote> hum = {
         { 0.2, 0.6, 60 }, { 0.7, 1.1, 62 }, { 1.2, 1.6, 64 }, { 1.7, 2.1, 65 }, { 2.2, 2.6, 67 },
         { 2.7, 3.1, 69 }, { 3.2, 3.6, 71 }, { 3.7, 4.3, 72 }, { 4.4, 4.8, 66 }, { 4.9, 5.5, 67 },
-        { 5.6, 6.0, 64 }, { 6.1, 6.9, 60 } };
+        { 5.6, 6.0, 64 }, { 6.1, 6.25, 63 }, { 6.35, 7.1, 60 } };
     const auto file = pt::outputDir().getChildFile ("auto_scale.wav");
-    HS_REQUIRE (pt::writeWav (file, { hs_test::synthHum (hum, 44100.0, 7.3) }, 44100.0, 32));
+    HS_REQUIRE (pt::writeWav (file, { hs_test::synthHum (hum, 44100.0, 7.5) }, 44100.0, 32));
     p.setInputMode (humscribe::InputMode::Voice);
     HS_REQUIRE (p.loadAudioFile (file).wasOk());
     HS_REQUIRE (p.startAnalysis());
@@ -154,11 +154,12 @@ HS_TEST (auto_scale_detects_the_key_and_corrects_notes)
                 return true;
         return false;
     };
-    HS_CHECK (hasPitch (66));            // off: the F# is kept as performed
+    HS_CHECK (hasPitch (66));            // off: both are kept as performed
+    HS_CHECK (hasPitch (63));
 
     pt::setParam (p, ParamID::autoScale, 1.0f);
-    HS_CHECK (pt::pumpUntil ([&] { return ! hasPitch (66); }, 3000));   // on: moved into C major
-    HS_CHECK (hasPitch (65) || hasPitch (67));
+    HS_CHECK (pt::pumpUntil ([&] { return ! hasPitch (63); }, 3000));   // on: the slip moves into C major
+    HS_CHECK (hasPitch (66));                                           // the held F# is meant and stays
 
     // "Use detected key" copies C major into the manual settings and turns auto off.
     p.applyDetectedScale();

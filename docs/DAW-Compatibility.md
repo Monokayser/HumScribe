@@ -91,9 +91,10 @@ whatever the host supports.
 * **AAX:** see Pro Tools above.
 
 ### Audio channel layouts
-HumScribe accepts any mono/stereo input and output pairing: mono→mono, stereo→stereo, mono→stereo
-(monitored on both sides) and stereo→mono (monitored as the mix). It always analyses a mono mix of
-the input.
+The VST3 plugin and the standalone app accept any mono/stereo input and output pairing: mono→mono,
+stereo→stereo, mono→stereo (monitored on both sides) and stereo→mono (monitored as the mix). The
+**LV2 plugin is stereo in, stereo out**, because LV2 port lists are fixed; on a mono track the host
+feeds the same signal to both inputs. HumScribe always analyses a mono mix of the input.
 
 ## Known integration notes and risks
 

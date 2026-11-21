@@ -83,7 +83,7 @@ $configureArgs = @('-S', $Root, '-B', $BuildDir, '-G', 'Visual Studio 17 2022', 
 if ($ThirdPartyDir) { $configureArgs += "-DHS_THIRD_PARTY_DIR=$ThirdPartyDir" }
 if (Invoke-Native $cmake $configureArgs (Join-Path $logs 'configure.txt')) { throw 'CMake configure failed - see dist\test-logs\configure.txt' }
 Write-Host 'Building (Release)...'
-if (Invoke-Native $cmake @('--build', $BuildDir, '--config', 'Release', '--', '/m', '/v:m', '/nologo') (Join-Path $logs 'build.txt')) {
+if (Invoke-Native $cmake @('--build', $BuildDir, '--config', 'Release', '--', '/m', '/v:m', '/nologo', '/nodeReuse:false') (Join-Path $logs 'build.txt')) {
     throw 'Build failed - see dist\test-logs\build.txt'
 }
 

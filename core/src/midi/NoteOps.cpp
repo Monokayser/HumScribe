@@ -27,6 +27,15 @@ namespace
         const int pc = ((pitch - root) % 12 + 12) % 12;
         return (kScaleMasks[(size_t) scale] >> pc) & 1u;
     }
+
+    /** How much a note says about the key: long, loud notes count most; very long ones are capped
+        so a single drone cannot decide it alone. Muted and empty notes count nothing. */
+    double keyWeight (const Note& n)
+    {
+        if (n.muted || ! (n.end > n.start))
+            return 0.0;
+        return std::min (n.end - n.start, 2.0) * (0.3 + std::clamp ((double) n.velocity, 0.0, 1.0));
+    }
 }
 
 const char* scaleName (Scale s)
@@ -106,11 +115,9 @@ ScaleGuess detectScale (const std::vector<Note>& notes)
     int count = 0, classes = 0;
     for (const auto& n : notes)
     {
-        if (n.muted || ! (n.end > n.start))
+        const double weight = keyWeight (n);
+        if (! (weight > 0.0))
             continue;
-        // Long, loud notes say most about the key; very long ones are capped so a single drone
-        // cannot decide it alone.
-        const double weight = std::min (n.end - n.start, 2.0) * (0.3 + n.velocity);
         histogram[((n.pitch % 12) + 12) % 12] += weight;
         ++count;
     }
@@ -181,6 +188,72 @@ void snapToScale (std::vector<Note>& notes, int rootPitchClass, Scale scale)
 
     sortNotes (notes);
     removeOverlaps (notes);
+}
+
+int correctStrayNotes (std::vector<Note>& notes, const ScaleGuess& key, const StrayNoteOptions& options)
+{
+    if (key.scale == Scale::Chromatic || key.scale == Scale::Count || key.root < 0 || key.root > 11
+        || ! (key.confidence >= options.minConfidence))
+        return 0;
+
+    // Share of each pitch class in the performance. An accidental the melody keeps coming back to
+    // is part of the music (a raised leading tone, a blue note, a borrowed chord), not an error.
+    double share[12] = {}, total = 0.0;
+    for (const auto& n : notes)
+    {
+        const double w = keyWeight (n);
+        if (w > 0.0)
+        {
+            share[((n.pitch % 12) + 12) % 12] += w;
+            total += w;
+        }
+    }
+    if (! (total > 0.0))
+        return 0;
+    for (double& s : share)
+        s /= total;
+
+    auto inKey = [&key] (int pitch)
+    {
+        if (inScale (pitch, key.root, key.scale))
+            return true;
+        const int degree = ((pitch - key.root) % 12 + 12) % 12;
+        return key.scale == Scale::Minor && (degree == 9 || degree == 11);   // raised 6th and 7th
+    };
+
+    int moved = 0;
+    for (auto& n : notes)
+    {
+        const int pc = ((n.pitch % 12) + 12) % 12;
+        if (n.muted || inKey (n.pitch) || share[pc] >= options.keepShare || ! (n.end - n.start < options.maxSeconds))
+            continue;
+
+        // Nearest scale tone; when both neighbours are equally near, the one the melody uses more.
+        int best = n.pitch;
+        for (int d = 1; d < 12 && best == n.pitch; ++d)
+        {
+            const bool down = n.pitch - d >= 0 && inKey (n.pitch - d);
+            const bool up = n.pitch + d <= 127 && inKey (n.pitch + d);
+            if (down && up)
+                best = share[((n.pitch + d) % 12 + 12) % 12] > share[((n.pitch - d) % 12 + 12) % 12] ? n.pitch + d : n.pitch - d;
+            else if (down)
+                best = n.pitch - d;
+            else if (up)
+                best = n.pitch + d;
+        }
+        if (best != n.pitch)
+        {
+            n.pitch = best;
+            ++moved;
+        }
+    }
+
+    if (moved > 0)
+    {
+        sortNotes (notes);
+        removeOverlaps (notes);
+    }
+    return moved;
 }
 
 void transpose (std::vector<Note>& notes, int semitones)
