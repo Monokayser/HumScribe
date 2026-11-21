@@ -1,0 +1,179 @@
+﻿[ RUN  ] accuracy_monophonic_melody
+    melody         ref 17 est 17  TP 17 FP  0 FN  0  P 1.000 R 1.000 F1 1.000  onset err 5.2 ms
+    [metric] f1_melody = 1
+[  OK  ] accuracy_monophonic_melody (659 ms)
+[ RUN  ] accuracy_two_voice_counterpoint
+    counterpoint   ref 21 est 26  TP 21 FP  5 FN  0  P 0.808 R 1.000 F1 0.894  onset err 5.3 ms
+    extra:  84@0.290-0.418(c0.53) 91@1.987-2.207(c0.49) 52@4.124-4.519(c0.64) 62@4.554-4.693(c0.68) 48@6.563-6.726(c0.48)
+    [metric] f1_counterpoint = 0.893617
+[  OK  ] accuracy_two_voice_counterpoint (421 ms)
+[ RUN  ] accuracy_block_triads
+    triads         ref 24 est 25  TP 24 FP  1 FN  0  P 0.960 R 1.000 F1 0.980  onset err 4.1 ms
+    extra:  65@5.308-5.424(c0.57)
+    [metric] f1_triads = 0.979592
+[  OK  ] accuracy_block_triads (675 ms)
+[ RUN  ] accuracy_fast_arpeggio
+    arpeggio       ref 32 est 92  TP 32 FP 60 FN  0  P 0.348 R 1.000 F1 0.516  onset err 5.0 ms
+    extra:  48@0.430-0.546(c0.64) 60@0.430-0.546(c0.47) 48@0.546-0.673(c0.69) 55@0.557-0.673(c0.69) 48@0.673-0.801(c0.53) 55@0.673-0.929(c0.53) 60@0.673-0.882(c0.55) 60@0.917-1.045(c0.47) 48@0.929-1.045(c0.61) 48@1.045-1.173(c0.68) 55@1.057-1.265(c0.65) 60@1.173-1.370(c0.58) 64@1.300-1.486(c0.55) 57@1.428-1.544(c0.47) 45@1.544-1.683(c0.65) 52@1.556-1.765(c0.59) 45@1.683-1.811(c0.63) 57@1.683-1.811(c0.70) 57@1.811-1.939(c0.64) 64@1.811-1.985(c0.51) 60@1.823-1.998(c0.57) 45@1.939-2.045(c0.57) 57@1.939-2.045(c0.50) 45@2.045-2.230(c0.65) 52@2.056-2.219(c0.58) 41@2.161-2.288(c0.48) 57@2.172-2.393(c0.67) 60@2.300-2.509(c0.53) 48@2.312-2.428(c0.47) 41@2.428-2.544(c0.59) 41@2.544-2.660(c0.61) 48@2.544-2.672(c0.63) 65@2.544-2.718(c0.53) 41@2.660-2.799(c0.55) 48@2.672-2.811(c0.61) 69@2.672-2.869(c0.54) 48@2.811-2.915(c0.56) 41@2.915-3.043(c0.61) 41@3.043-3.206(c0.59) 65@3.043-3.217(c0.54) 48@3.055-3.171(c0.66) 48@3.171-3.287(c0.64) 53@3.182-3.368(c0.58) 50@3.322-3.426(c0.51) 43@3.438-3.554(c0.61) 55@3.438-3.554(c0.43) 43@3.554-3.693(c0.64) 50@3.566-3.682(c0.64) 50@3.682-3.798(c0.65) 55@3.682-3.902(c0.58) 71@3.682-3.856(c0.49) 43@3.693-3.809(c0.57) 50@3.821-3.925(c0.50) 55@3.925-4.043(c0.40) 43@3.937-4.043(c0.61) 43@4.043-4.205(c0.61) 67@4.043-4.217(c0.53) 50@4.054-4.171(c0.64) 50@4.171-4.298(c0.67) 55@4.171-4.414(c0.66)
+    [metric] f1_arpeggio = 0.516129
+    arpeggio_s025  ref 32 est 43  TP 32 FP 11 FN  0  P 0.744 R 1.000 F1 0.853  onset err 5.0 ms
+    extra:  48@0.546-0.801(c0.69) 45@1.544-1.683(c0.65) 45@1.683-1.811(c0.63) 57@1.683-1.811(c0.70) 57@1.811-2.045(c0.61) 45@2.045-2.161(c0.67) 57@2.172-2.370(c0.69) 41@2.544-2.799(c0.62) 48@2.811-2.915(c0.56) 43@3.554-3.809(c0.66) 50@4.171-4.275(c0.69)
+    [metric] f1_arpeggio_s025 = 0.853333
+[  OK  ] accuracy_fast_arpeggio (790 ms)
+[ RUN  ] accuracy_low_register
+    low_register   ref  8 est 16  TP  8 FP  8 FN  0  P 0.500 R 1.000 F1 0.667  onset err 18.3 ms
+    extra:  31@0.824-0.929(c0.45) 43@0.952-1.173(c0.49) 45@1.602-1.788(c0.45) 48@2.254-2.428(c0.53) 50@2.904-3.043(c0.49) 52@3.554-3.682(c0.51) 55@4.205-4.310(c0.53) 57@4.844-4.960(c0.53)
+    [metric] f1_low_register = 0.666667
+    low_register_s025 ref  8 est  8  TP  8 FP  0 FN  0  P 1.000 R 1.000 F1 1.000  onset err 15.4 ms
+    [metric] f1_low_register_s025 = 1
+[  OK  ] accuracy_low_register (573 ms)
+[ RUN  ] accuracy_high_register
+    high_register  ref  8 est  8  TP  8 FP  0 FN  0  P 1.000 R 1.000 F1 1.000  onset err 5.2 ms
+    [metric] f1_high_register = 1
+[  OK  ] accuracy_high_register (186 ms)
+[ RUN  ] accuracy_consistent_across_sample_rates
+      8000 Hz: 45 notes, F1 vs truth 0.953, F1 vs 44.1 kHz result (30 ms) 0.955
+    [metric] f1_vs_44k_at_8000 = 0.954545
+     44100 Hz: 43 notes, F1 vs truth 0.976, F1 vs 44.1 kHz result (30 ms) 1.000
+    [metric] f1_vs_44k_at_44100 = 1
+     48000 Hz: 44 notes, F1 vs truth 0.965, F1 vs 44.1 kHz result (30 ms) 0.989
+    [metric] f1_vs_44k_at_48000 = 0.988506
+     96000 Hz: 44 notes, F1 vs truth 0.965, F1 vs 44.1 kHz result (30 ms) 0.989
+    [metric] f1_vs_44k_at_96000 = 0.988506
+[  OK  ] accuracy_consistent_across_sample_rates (5992 ms)
+[ RUN  ] decode_sensitivity_mapping_is_monotonic_and_default_is_basic_pitch
+[  OK  ] decode_sensitivity_mapping_is_monotonic_and_default_is_basic_pitch (0 ms)
+[ RUN  ] decode_note_count_grows_with_sensitivity
+    notes for sensitivity 0, 0.05 .. 1: 134 133 136 135 139 142 145 149 159 175 191 206 221 233 245 261 286 311 368 449 617  (2 dips)
+    notes for sensitivity 0, 0.05 .. 1: 11 11 11 11 12 12 13 15 19 21 26 26 29 31 33 34 36 36 36 37 39  (0 dips)
+[  OK  ] decode_note_count_grows_with_sensitivity (3520 ms)
+[ RUN  ] decode_min_note_length_is_respected
+    minNoteMs     0: 731 notes, shortest 11.6 ms
+    minNoteMs    60: 260 notes, shortest 59.3 ms
+    minNoteMs   110: 243 notes, shortest 105.8 ms
+    minNoteMs   250: 201 notes, shortest 256.7 ms
+    minNoteMs   600:  84 notes, shortest 605.0 ms
+[  OK  ] decode_min_note_length_is_respected (42 ms)
+[ RUN  ] decode_pitch_range_is_respected
+    full range 191 notes (87 in 60..76), restricted 87 notes, 87 of the in-range ones kept
+[  OK  ] decode_pitch_range_is_respected (23 ms)
+[ RUN  ] decode_monophonic_gives_clean_single_line
+    polyphonic 191 notes, monophonic 60 notes
+    monophonic melody F1 1.000 (12 notes)
+[  OK  ] decode_monophonic_gives_clean_single_line (695 ms)
+[ RUN  ] decode_velocity_and_confidence_in_range
+    sensitivity 0.0: velocity 0.67 .. 0.93
+    sensitivity 0.5: velocity 0.42 .. 0.91
+    sensitivity 1.0: velocity 0.31 .. 0.97
+[  OK  ] decode_velocity_and_confidence_in_range (28 ms)
+[ RUN  ] decode_hostile_analysis_is_safe
+[  OK  ] decode_hostile_analysis_is_safe (8 ms)
+[ RUN  ] decode_busy_piece_accuracy
+    busy 30 s piece: ref 120 est 191  P 0.628 R 1.000 F1 0.772
+    [metric] f1_busy_30s = 0.771704
+[  OK  ] decode_busy_piece_accuracy (10 ms)
+[ RUN  ] decode_speed_30s
+    sensitivity 0.5: 191 notes, median 9.19 ms, max 15.85 ms (2597 frames)
+    [metric] decode_ms_30s_default = 9.1914
+    sensitivity 1.0: 617 notes, median 10.83 ms, max 12.40 ms (2597 frames)
+    [metric] decode_ms_30s_sensitivity1 = 10.8296
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\ai\test_decode.cpp:295  times[times.size() / 2] < 10.0
+[ FAIL ] decode_speed_30s (300 ms)
+[ RUN  ] failure_bad_runtime_paths
+    missing file           -> The AI runtime (ONNX Runtime) is missing; reinstalling HumScribe should restore it. [file not found: C:/HumScribe/does/not/exist/onnxruntime.dll]
+    empty path             -> The AI runtime location is not set or is not valid text. [path: ""]
+    relative path          -> The AI runtime location must be a full path. [got: "onnxruntime.dll"]
+    directory              -> The AI runtime (ONNX Runtime) is missing; reinstalling HumScribe should restore it. [file not found: H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/tests/data]
+    invalid UTF-8          -> The AI runtime location is not set or is not valid text. [path: "C:/��/onnxruntime.dll"]
+    non-ORT DLL            -> The file given as the AI runtime is not ONNX Runtime. [OrtGetApiBase not exported by C:\Windows\System32\kernel32.dll]
+    non-DLL file           -> The AI runtime (ONNX Runtime) could not be opened; the file may be damaged or for a different system. [Windows error 193: %1 is not a valid Win32 application; H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/models/nmp.onnx]
+[  OK  ] failure_bad_runtime_paths (1 ms)
+[ RUN  ] failure_other_onnxruntime_versions
+hs_tests_ai.exe : The requested API version [32] is not available, only API versions [1, 17] are supported in this 
+build. Current ORT Version is: 1.17.1
+At line:1 char:485
++ ... h]::StartNew(); & "build/tests/Release/$t.exe" *> "$r/$t.txt"; "$t ex ...
++                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (The requested A...sion is: 1.17.1:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    System32 ORT 1.17      -> The installed AI runtime (ONNX Runtime 1.17.1) is too old for this version of HumScribe; reinstalling HumScribe should fix this. [needs ONNX Runtime 1.32 or newer (C API version 32); C:\Windows\System32\onnxruntime.dll]
+    with System32 copy already loaded: loaded our own copy
+[  OK  ] failure_other_onnxruntime_versions (216 ms)
+[ RUN  ] failure_bad_model_bytes
+    random bytes           -> The AI model file is damaged or is not the Basic Pitch model; reinstalling HumScribe should restore it. [ONNX Runtime: Failed to load model because protobuf parsing failed.]
+    truncated model        -> The AI model file is damaged or is not the Basic Pitch model; reinstalling HumScribe should restore it. [ONNX Runtime: Failed to load model because protobuf parsing failed.]
+    16-byte model          -> The AI model file is damaged or is not the Basic Pitch model; reinstalling HumScribe should restore it. [ONNX Runtime: Failed to load model because protobuf parsing failed.]
+    null model             -> The AI model is missing. [no model data]
+    zero-length model      -> The AI model is missing. [no model data]
+[  OK  ] failure_bad_model_bytes (229 ms)
+[ RUN  ] failure_analyze_before_load_and_after_unload
+    before load: The AI model is not loaded.
+[  OK  ] failure_analyze_before_load_and_after_unload (80 ms)
+[ RUN  ] failure_hostile_audio
+    empty audio: There is no audio to analyse.
+    hostile signal: 259 frames, 2 notes
+    hostile signal: 259 frames, 1 notes
+    hostile signal: 259 frames, 1 notes
+    0.4 s clip: 34 frames, notes: 72@0.023
+[  OK  ] failure_hostile_audio (460 ms)
+[ RUN  ] failure_cancellation
+    cancelled after 177 ms at progress 0.33
+[  OK  ] failure_cancellation (2069 ms)
+[ RUN  ] failure_load_unload_cycles
+    12 load/analyze/unload cycles: private 22.4 -> 21.8 MB, working set 37.9 -> 37.6 MB
+    [metric] load_unload_private_growth_mb_per_cycle = -0.0485026
+[  OK  ] failure_load_unload_cycles (1559 ms)
+[ RUN  ] parity_reference_signal_is_bit_exact
+[  OK  ] parity_reference_signal_is_bit_exact (7 ms)
+[ RUN  ] parity_decode_matches_python_notes
+    sensitivity 0.50, min 127.7 ms: C++ 21 notes, Python 21 notes
+    sensitivity 0.85, min 58.0 ms: C++ 38 notes, Python 38 notes
+    sensitivity 0.20, min 127.7 ms: C++ 12 notes, Python 12 notes
+[  OK  ] parity_decode_matches_python_notes (6 ms)
+[ RUN  ] parity_analyze_matches_python_posteriorgrams
+    batch 1: frames 311, max |note - python| = 0, max |onset - python| = 0
+    [metric] parity_note_max_abs_diff_batch1 = 0
+    [metric] parity_onset_max_abs_diff_batch1 = 0
+    batch 3: frames 311, max |note - python| = 8.94e-08, max |onset - python| = 8.94e-08
+    [metric] parity_note_max_abs_diff_batch3 = 8.9407e-08
+    [metric] parity_onset_max_abs_diff_batch3 = 8.9407e-08
+[  OK  ] parity_analyze_matches_python_posteriorgrams (355 ms)
+[ RUN  ] perf_load_time_speed_and_memory
+    hardware threads 8; load 35 ms; 30 s analysis 717 ms (first), 715 ms (second)
+    working set MB: before 43.6, loaded 44.9, after analysis 44.1 / 44.1, unloaded 42.3
+    private MB:     before 27.7, loaded 28.9, after analysis 28.0 / 28.0, unloaded 27.5
+    [metric] load_ms = 34.9926
+    [metric] analyze_30s_ms = 715.395
+    [metric] x_realtime_30s = 41.9349
+    [metric] working_set_growth_after_load_mb = 1.29688
+    [metric] working_set_growth_after_analysis_mb = 0.503906
+    [metric] private_growth_after_load_mb = 1.1875
+    [metric] private_growth_after_analysis_mb = 0.296875
+    [metric] private_after_unload_vs_before_mb = -0.253906
+[  OK  ] perf_load_time_speed_and_memory (3472 ms)
+[ RUN  ] perf_batch_threads_spinning
+    batch 1, threads auto, spinning off: 30 s in 720 ms (41.7x real time)
+    batch 2, threads auto, spinning off: 30 s in 600 ms (50.0x real time)
+    batch 4, threads auto, spinning off: 30 s in 579 ms (51.8x real time)
+    batch 8, threads auto, spinning off: 30 s in 580 ms (51.8x real time)
+    batch 1, threads 2, spinning off: 30 s in 945 ms (31.7x real time)
+    batch 1, threads 4, spinning off: 30 s in 587 ms (51.1x real time)
+    batch 1, threads auto, spinning on : 30 s in 581 ms (51.6x real time)
+    batch 4, threads auto, spinning on : 30 s in 482 ms (62.2x real time)
+[  OK  ] perf_batch_threads_spinning (19155 ms)
+[ RUN  ] perf_cpu_arena
+    arena off: private +1.2 MB loaded, +3.4 MB idle after analysis; working set +1.4 / +3.5 MB; 761 ms
+    [metric] idle_private_after_analysis_arena_off_mb = 3.36719
+    arena on : private +1.2 MB loaded, +16.7 MB idle after analysis; working set +1.3 / +13.1 MB; 619 ms
+    [metric] idle_private_after_analysis_arena_on_mb = 16.6758
+    arena off: private +0.8 MB loaded, +3.0 MB idle after analysis; working set +1.0 / +3.0 MB; 707 ms
+    [metric] idle_private_after_analysis_arena_off_mb = 2.97266
+[  OK  ] perf_cpu_arena (3911 ms)
+[ RUN  ] perf_ten_minute_clip
+    10 min: 51948 frames in 13.5 s (44.4x real time), 3817 notes (30 s alone: 191), decode 130.5 ms, private +36.0 MB held by result
+    [metric] analyze_10min_s = 13.5256
+    [metric] decode_10min_ms = 130.538
+[  OK  ] perf_ten_minute_clip (16288 ms)
+
+30 test(s) run, 1 failed
