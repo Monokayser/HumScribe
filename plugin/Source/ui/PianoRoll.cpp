@@ -1126,8 +1126,13 @@ void PianoRoll::copySelection (bool cut)
     if (anyAudible)
     {
         const auto file = processor.createTempMidiFileForNotes (chosen, "copied notes");
-        if (file.existsAsFile())
-            systemCopy = copyFilesToSystemClipboard ({ file.getFullPathName().toWideCharPointer() });
+        juce::MemoryBlock smf;
+        if (file.existsAsFile() && file.loadFileAsData (smf) && smf.getSize() > 0)
+        {
+            const auto* bytes = static_cast<const uint8_t*> (smf.getData());
+            systemCopy = copyMidiToSystemClipboard (file.getFullPathName().toWideCharPointer(),
+                                                    std::vector<uint8_t> (bytes, bytes + smf.getSize()));
+        }
     }
 
     const auto count = (int) chosen.size();
@@ -1139,7 +1144,8 @@ void PianoRoll::copySelection (bool cut)
     if (! anyAudible)
         text += ". They are muted, so they are not offered to other programs.";
     else
-        text += systemCopy ? "; the MIDI file can also be pasted into other programs." : ".";
+        text += systemCopy ? ". In FL Studio's piano roll use Shift+Ctrl+V (Paste from MIDI clipboard), or drag Drag notes into it."
+                           : ".";
     if (onHint)
         onHint (text);
 }
