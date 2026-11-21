@@ -413,6 +413,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         juce::int64 pos = 0;
         int lastSeekSerial = 0;
         float monitorGain = 1.0f;
+        float clipGain = 1.0f;        // recording playback gain, ramped so muting never clicks
+        bool notesWereAudible = true; // for releasing sounding notes when all notes are muted
         int fadeRemaining = 0, fadeLength = 1;
         juce::int64 fadePos = 0;
         engine::NotePlayer player;
@@ -1510,6 +1512,14 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             auditionFifo.finishedRead (size1 + size2);
         }
 
+        // Muting all notes releases the ones already sounding (preview and the host's MIDI) at once.
+        if (! playNotes && rt.notesWereAudible)
+        {
+            rt.player.allNotesOff (0, rt.events);
+            rt.synth.allNotesOff();
+        }
+        rt.notesWereAudible = playNotes;
+
         //---------------------------------------------------------------- render
         for (int offset = 0; offset < numSamples; offset += scratch)
         {
@@ -1526,8 +1536,14 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
                 rt.player.process (rt.pos, n, rt.events);
 
-                if (c != nullptr && playAudio)
-                    renderClip (buffer, offset, n, *c, rt.pos, 1.0f, 1.0f);
+                // Recording mute: a short (10 ms) ramp instead of an instant switch.
+                const float target = playAudio ? 1.0f : 0.0f;
+                const float step = (float) n / (float) juce::jmax (1.0, 0.01 * rt.sampleRate);
+                const float g0 = rt.clipGain;
+                const float g1 = target > g0 ? juce::jmin (target, g0 + step) : juce::jmax (target, g0 - step);
+                if (c != nullptr && (g0 > 0.0f || g1 > 0.0f))
+                    renderClip (buffer, offset, n, *c, rt.pos, g0, g1);
+                rt.clipGain = g1;
 
                 rt.pos += n;
 
@@ -1545,10 +1561,10 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             else if (rt.fadeRemaining > 0)
             {
                 const int m = std::min (n, rt.fadeRemaining);
-                if (c != nullptr && playAudio)
+                if (c != nullptr && rt.clipGain > 0.0f)
                 {
-                    const float g0 = (float) rt.fadeRemaining / (float) rt.fadeLength;
-                    const float g1 = (float) (rt.fadeRemaining - m) / (float) rt.fadeLength;
+                    const float g0 = rt.clipGain * (float) rt.fadeRemaining / (float) rt.fadeLength;
+                    const float g1 = rt.clipGain * (float) (rt.fadeRemaining - m) / (float) rt.fadeLength;
                     renderClip (buffer, offset, m, *c, rt.fadePos, g0, g1);
                 }
                 rt.fadePos += m;
@@ -1573,10 +1589,13 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
                 if (ev.on)
                 {
-                    const auto velocity = (juce::uint8) juce::jlimit (1, 127, (int) std::lround (ev.velocity * 127.0f));
-                    midi.addEvent (juce::MidiMessage::noteOn (ev.channel, ev.pitch, velocity), offset + at);
+                    // "Mute all notes" silences both the preview and the MIDI sent to the host.
                     if (playNotes)
+                    {
+                        const auto velocity = (juce::uint8) juce::jlimit (1, 127, (int) std::lround (ev.velocity * 127.0f));
+                        midi.addEvent (juce::MidiMessage::noteOn (ev.channel, ev.pitch, velocity), offset + at);
                         rt.synth.noteOn (ev.channel, ev.pitch, ev.velocity, ev.drum);
+                    }
                 }
                 else
                 {
@@ -2036,7 +2055,11 @@ void HumScribeProcessor::applyDetectedScale()
     auto set = [this] (const char* id, float plainValue)
     {
         if (auto* p = apvts.getParameter (id))
+        {
+            p->beginChangeGesture();
             p->setValueNotifyingHost (p->convertTo0to1 (plainValue));
+            p->endChangeGesture();
+        }
     };
     set (ParamID::autoScale, 0.0f);
     set (ParamID::scaleKey, (float) d.root);
