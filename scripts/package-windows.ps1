@@ -137,7 +137,19 @@ Copy-Item (Join-Path $Root 'installer\THIRD-PARTY-NOTICES.txt') "$stage\Docs\"
 if (-not $SkipPluginval) {
     $pv = Join-Path $ToolsDir 'pluginval\pluginval.exe'
     if (-not (Test-Path $pv)) { throw "pluginval not found at $pv (run scripts\fetch-deps.ps1, pass -ToolsDir, or use -SkipPluginval)" }
-    foreach ($bundle in @(@{ Name = 'VST3'; Path = "$stage\VST3\HumScribe.vst3" }, @{ Name = 'LV2'; Path = "$stage\LV2\HumScribe.lv2" })) {
+    # JUCE's LV2 host always scans the standard LV2 folders (LV2_PATH does not stop that). An installed
+    # HumScribe there has the same plugin URI and shadows the staged bundle, so the staged LV2 cannot be
+    # validated in isolation on such a machine: validate it after installing the new version instead.
+    $installedLv2 = @("$env:CommonProgramFiles\LV2\HumScribe.lv2", "$env:APPDATA\LV2\HumScribe.lv2") | Where-Object { Test-Path $_ }
+    $bundles = @(@{ Name = 'VST3'; Path = "$stage\VST3\HumScribe.vst3" })
+    if ($installedLv2) {
+        Write-Warning "HumScribe LV2 is installed at $($installedLv2 -join ', '); skipping the pre-install LV2 check. Run pluginval on the LV2 bundle after installing this build."
+        "SKIPPED: an installed HumScribe LV2 ($($installedLv2 -join ', ')) shadows the staged bundle. Validate after installing." |
+            Set-Content -Encoding utf8 (Join-Path $logs 'pluginval-LV2.txt')
+    } else {
+        $bundles += @{ Name = 'LV2'; Path = "$stage\LV2\HumScribe.lv2" }
+    }
+    foreach ($bundle in $bundles) {
         Write-Host "Running pluginval on $($bundle.Name) (strictness 10)"
         $log = Join-Path $logs "pluginval-$($bundle.Name).txt"
         # LV2 hosts (lilv) also scan the system LV2 folders; an installed HumScribe there has the same

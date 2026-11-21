@@ -47,3 +47,13 @@ Read `docs/AGENT_BRIEF.md`, `docs/DEVLOG.md`, `docs/User-Manual.html` first. Do 
 `docs/qa/QA-Report-pass3.md`: verdict, feature-by-feature results, defects (QA-2xx, severity, repro,
 regression test), regression status of earlier features, what was not tested. Commit `WIP:` often.
 Final message ≤ 400 words.
+
+## Environment note (read before validating LV2)
+The user has HumScribe 1.0.0 (an earlier build) **installed for all users** in
+`C:\Program Files\Common Files\LV2\HumScribe.lv2` and `...\Common Files\VST3\HumScribe.vst3`.
+**Do not modify, uninstall or overwrite that installation.** JUCE's LV2 host always scans the standard
+LV2 folders, so the installed copy (same plugin URI) shadows any LV2 bundle you build or stage: pluginval
+on a build/staged LV2 reports "No types found" on this machine. That is an environment conflict, not a
+product defect. Validate VST3 normally; for LV2, review the generated TTL files and the LV2 tests instead,
+and note that the post-install LV2 check is done by the lead. Per-user test installs (`/CURRENTUSER`) are
+fine, but they put a second VST3 copy in the per-user folder; uninstall it when done.
