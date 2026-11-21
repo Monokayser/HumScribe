@@ -991,6 +991,43 @@ HS_TEST (qa3_instrument_peak_levels_by_chord_size)
     HS_CHECK_MSG (worst8 <= 1.0f, "QA-210: an 8-note chord at full velocity goes over 0 dBFS at the default preview level");
 }
 
+HS_TEST (qa3_toolbar_mute_buttons_send_change_gestures)
+{
+    // QA-207: a host records a parameter change made in the plugin UI as a user gesture only when it
+    // is wrapped in begin/endChangeGesture. Click the two new mute buttons and count the gestures.
+    struct Counter : juce::AudioProcessorListener
+    {
+        int begins = 0, ends = 0, changes = 0;
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override { ++changes; }
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override { ++begins; }
+        void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override { ++ends; }
+    } counter;
+
+    EditorRig r;
+    r.p.addListener (&counter);
+    std::vector<juce::Button*> clicked;
+    std::function<void (juce::Component&)> visit = [&] (juce::Component& c)
+    {
+        for (auto* ch : c.getChildren())
+        {
+            if (auto* b = dynamic_cast<juce::Button*> (ch))
+                if (b->getTitle() == "Mute the notes" || b->getTitle() == "Mute the recording")
+                    clicked.push_back (b);
+            visit (*ch);
+        }
+    };
+    visit (*r.ed);
+    HS_REQUIRE (clicked.size() == 2);
+    for (auto* b : clicked)
+        b->triggerClick();
+    r.settle();
+    std::printf ("    2 mute clicks: %d parameter changes, %d gesture begins, %d gesture ends\n", counter.changes, counter.begins, counter.ends);
+    HS_CHECK (counter.changes >= 2);
+    HS_CHECK_MSG (counter.begins >= 2 && counter.ends >= 2, "QA-207: mute buttons change parameters without a change gesture");
+    r.p.removeListener (&counter);
+}
+
 HS_TEST (qa3_export_with_every_note_muted_explains)
 {
     // QA-211: with every note muted, Export MIDI writes an empty file and reports success, while an
