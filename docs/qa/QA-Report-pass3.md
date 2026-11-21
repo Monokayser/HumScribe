@@ -2,12 +2,38 @@
 
 * Date: 2026-11-21. Branch `worktree-agent-a974fbdd2a738bcc6`
   (worktree `.claude/worktrees/agent-a974fbdd2a738bcc6`). Base: `main` at `1beb45e`.
-* Raw logs: `docs/qa/results3/`.
-* Status: IN PROGRESS (skeleton).
+* Tested against `main` at `1beb45e`, then again after merging the lead's fixes (`77246ff`, which fixes
+  QA-202/203/204/206/207).
+* Raw logs: `docs/qa/results3/`. `merged_*` logs are from the merged build.
+* No DAW was used. The installer was built but **could not be run**: the environment's permission system
+  refused it (section 4.8).
 
 ## 1. Verdict
 
-(pending)
+**Release with known limitations: the second feature round works and nothing that worked before is broken.
+Two things come first. Decide on QA-201 (auto scale correction makes real results worse). Have a human do
+the install, installed pluginval, Standalone launch and uninstall check that QA was not permitted to run.
+The FL Studio smoke test is also still outstanding.**
+
+* **Mute** (recording, all notes, single notes), **the six sounds**, **copy/cut/paste with the Windows file
+  clipboard**, the **selection MIDI file**, the **"Waiting for audio from your DAW" hint**, the **bus
+  pairings** and the **app icon** all work as the manual describes. This was verified with QA's own tests
+  on the real processor and editor, and by reading back the Windows clipboard and the built binaries.
+* The 5 defects the lead fixed during the pass (QA-202, 203, 204, 206, 207) are **verified fixed** on the
+  merge.
+* **Open:**
+
+  | ID | Sev. | Issue |
+  |---|---|---|
+  | QA-201 | Medium | Auto scale correction finds the key correctly (14/14 files) but lowers F1: singing 0.688 → 0.626, piano 0.724 → 0.612. It is off by default. |
+  | QA-205 | Low | A phrase cannot be pasted after the last note. |
+  | QA-208 | Low | LV2: a nameless preset; the stereo-only ports are not documented. |
+  | QA-209 | Low | The meter overflows the panel at the minimum size with Advanced open. |
+  | QA-210 | Low | 8-note full-velocity chords go above 0 dBFS with Acoustic Piano and Guitar. |
+  | QA-211 | Low | An all-muted export writes an empty file silently. |
+  | QA-212 | Low | The packaging script hangs on lingering MSBuild nodes. |
+* **Regression status:** the authors' and earlier QA suites pass on both builds. The build has 0 warnings.
+  pluginval at strictness 10 passes on the staged VST3.
 
 ## 2. Environment
 
@@ -299,9 +325,9 @@ The lead fixed QA-202, 203, 204, 206 and 207 while this pass was running. QA mer
 | QA-201, 205, 208, 209, 210, 211, 212 | **Open** | The tests still fail on the merge (QA-201 and QA-208: see the `merged_hs_tests_qa.txt` log). |
 
 The fix review found no new real-time problems. `allNotesOff` is called on the audio thread only on the
-transition to muted, and it does not allocate. One side effect: while all notes are muted, the player still
-schedules note-offs for notes whose note-on was suppressed, so the host receives a few unmatched note-offs.
-Hosts ignore these, so this is not filed.
+transition to muted, and it does not allocate. One side effect, found by code reading and not measured: while all
+notes are muted, the player still schedules note-offs for notes whose note-on was suppressed, so the host
+receives unmatched note-offs. Hosts ignore these, so this is not filed.
 
 Observed but not filed:
 * `decode_speed_30s` has a timing flake (section 3).

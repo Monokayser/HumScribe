@@ -1,0 +1,164 @@
+﻿[ RUN  ] dsp_real_drums_split
+    --- real_tune
+      sens   hits  F1strict F1hatmerged  hatRecall | kick P/R   snare P/R   hat P/R
+      0.00    493    0.839      0.850      0.870   | 1.00/0.52   1.00/0.66   1.00/0.87
+      0.20    547    0.875      0.892      0.922   | 1.00/0.60   0.95/0.79   1.00/0.92
+      0.35    600    0.901      0.918      0.957   | 0.97/0.70   0.89/0.87   0.99/0.96
+      0.50    638    0.910      0.928      0.968   | 0.95/0.80   0.84/0.90   0.99/0.97  <- default
+    [metric] dsp_drums_real_tune_f1_strict = 0.909851
+    [metric] dsp_drums_real_tune_f1_hatmerged = 0.928494
+    [metric] dsp_drums_real_tune_hat_recall = 0.967568
+      0.65    679    0.904      0.924      0.978   | 0.93/0.87   0.74/0.92   0.99/0.98
+      0.80    748    0.874      0.894      0.978   | 0.85/0.89   0.60/0.96   0.98/0.98
+      0.95    812    0.845      0.864      0.978   | 0.74/0.91   0.53/0.99   0.98/0.98
+      1.00    818    0.841      0.860      0.978   | 0.72/0.91   0.53/0.99   0.98/0.98
+    --- real_val
+      sens   hits  F1strict F1hatmerged  hatRecall | kick P/R   snare P/R   hat P/R
+      0.00    470    0.813      0.834      0.756   | 1.00/0.63   0.99/0.76   1.00/0.76
+      0.20    564    0.871      0.894      0.866   | 1.00/0.74   0.89/0.93   1.00/0.87
+      0.35    612    0.874      0.906      0.938   | 1.00/0.76   0.81/0.95   0.99/0.94
+      0.50    649    0.860      0.891      0.943   | 0.99/0.78   0.71/0.96   0.97/0.94  <- default
+    [metric] dsp_drums_real_val_f1_strict = 0.86011
+    [metric] dsp_drums_real_val_f1_hatmerged = 0.890684
+    [metric] dsp_drums_real_val_hat_recall = 0.943182
+      0.65    700    0.841      0.870      0.943   | 0.96/0.84   0.62/0.98   0.95/0.94
+      0.80    767    0.807      0.835      0.943   | 0.94/0.85   0.51/1.00   0.92/0.94
+      0.95    816    0.781      0.808      0.943   | 0.86/0.85   0.45/1.00   0.91/0.94
+      1.00    816    0.781      0.808      0.943   | 0.86/0.85   0.45/1.00   0.91/0.94
+    --- wave_tune
+      sens   hits  F1strict F1hatmerged  hatRecall | kick P/R   snare P/R   hat P/R
+      0.00   4212    0.806      0.839      0.752   | 1.00/0.73   0.97/0.73   0.99/0.75
+      0.20   5019    0.875      0.909      0.903   | 1.00/0.82   0.91/0.84   0.98/0.90
+      0.35   5335    0.887      0.921      0.935   | 1.00/0.86   0.86/0.90   0.97/0.93
+      0.50   5595    0.891      0.926      0.949   | 0.99/0.89   0.81/0.93   0.95/0.95  <- default
+    [metric] dsp_drums_wave_tune_f1_strict = 0.891426
+    [metric] dsp_drums_wave_tune_f1_hatmerged = 0.9262
+    [metric] dsp_drums_wave_tune_hat_recall = 0.949261
+      0.65   5831    0.891      0.926      0.961   | 0.98/0.91   0.75/0.97   0.95/0.96
+      0.80   6119    0.880      0.915      0.967   | 0.96/0.93   0.68/0.98   0.93/0.97
+      0.95   6339    0.871      0.905      0.970   | 0.93/0.95   0.63/0.98   0.93/0.97
+      1.00   6345    0.871      0.905      0.970   | 0.93/0.95   0.63/0.98   0.93/0.97
+[  OK  ] dsp_real_drums_split (24271 ms)
+[ RUN  ] dsp_real_voice_split
+    analysed 8 files in 13.1 s
+    --- tune (ER), default settings
+      ER_soprano   ref  128 est  131  P 0.695 R 0.711 F1 0.703  F1@100 0.842  F1+-1 0.741
+      ER_alto      ref  114 est  109  P 0.826 R 0.789 F1 0.807  F1@100 0.879  F1+-1 0.834
+      ER_tenor     ref  120 est  128  P 0.664 R 0.708 F1 0.685  F1@100 0.774  F1+-1 0.815
+      ER_bass      ref  104 est   97  P 0.608 R 0.567 F1 0.587  F1@100 0.697  F1+-1 0.716
+      mean F1 0.696  F1@100 0.798  F1+-1 0.777  P 0.698  R 0.694  octaveFP 0
+      missed: merged 83 (same pitch 76), wrong pitch 38, no onset 20 | false: timing 61, fragment 19, +-1 st 37, octave 0, other 23
+    [metric] dsp_voice_tune_f1 = 0.695607
+    [metric] dsp_voice_tune_f1_100ms = 0.797833
+    --- validation (ND), default settings
+      ND_soprano   ref  166 est  170  P 0.759 R 0.777 F1 0.768  F1@100 0.893  F1+-1 0.815
+      ND_alto      ref  164 est  162  P 0.685 R 0.677 F1 0.681  F1@100 0.822  F1+-1 0.761
+      ND_tenor     ref  166 est  158  P 0.715 R 0.681 F1 0.698  F1@100 0.753  F1+-1 0.864
+      ND_bass      ref  158 est  153  P 0.588 R 0.570 F1 0.579  F1@100 0.714  F1+-1 0.675
+      mean F1 0.681  F1@100 0.795  F1+-1 0.779  P 0.687  R 0.676  octaveFP 0
+      missed: merged 71 (same pitch 64), wrong pitch 65, no onset 75 | false: timing 99, fragment 10, +-1 st 63, octave 0, other 28
+    [metric] dsp_voice_val_f1 = 0.681287
+    [metric] dsp_voice_val_f1_100ms = 0.795464
+    top settings by tuning F1:  sens  min  smooth | tune F1 F1@100 | val F1 F1@100
+      0.35  150  0.50 | 0.734 0.822 | 0.678 0.787
+      0.35  150  0.75 | 0.729 0.820 | 0.676 0.785
+      0.50  150  0.50 | 0.728 0.824 | 0.681 0.791
+      0.35  150  0.25 | 0.724 0.812 | 0.677 0.783
+      0.50  150  0.75 | 0.723 0.822 | 0.682 0.792
+      0.35  120  0.50 | 0.721 0.809 | 0.685 0.795
+[  OK  ] dsp_real_voice_split (13919 ms)
+[ RUN  ] dsp_debug_voice
+    ER_soprano  onset err (est - ref) of 114 same-pitch matches: median +0 ms, q25 -12, q75 +12; voiced frames inside ref notes 98%
+    ER_alto     onset err (est - ref) of 100 same-pitch matches: median -6 ms, q25 -17, q75 -0; voiced frames inside ref notes 99%
+    ER_tenor    onset err (est - ref) of 99 same-pitch matches: median -6 ms, q25 -23, q75 +6; voiced frames inside ref notes 98%
+    ER_bass     onset err (est - ref) of 73 same-pitch matches: median +6 ms, q25 -6, q75 +23; voiced frames inside ref notes 94%
+    ND_soprano  onset err (est - ref) of 153 same-pitch matches: median -6 ms, q25 -23, q75 +6; voiced frames inside ref notes 97%
+    ND_alto     onset err (est - ref) of 146 same-pitch matches: median +0 ms, q25 -12, q75 +35; voiced frames inside ref notes 92%
+    ND_tenor    onset err (est - ref) of 124 same-pitch matches: median +6 ms, q25 -6, q75 +23; voiced frames inside ref notes 89%
+    ND_bass     onset err (est - ref) of 119 same-pitch matches: median +29 ms, q25 +0, q75 +41; voiced frames inside ref notes 65%
+[  OK  ] dsp_debug_voice (13074 ms)
+[ RUN  ] dsp_dump_drum_features
+    SKIP: set HS_DSP_DUMP=1 to write the drum feature table
+[  OK  ] dsp_dump_drum_features (0 ms)
+[ RUN  ] qa3_detect_scale_known_keys
+    C major scale -> C major (0.91)
+    A minor phrase -> A minor (0.91)
+    Twinkle in G -> G major (0.93)
+[  OK  ] qa3_detect_scale_known_keys (0 ms)
+[ RUN  ] qa3_detect_scale_edge_cases
+    chromatic cluster -> C major (0.18)
+[  OK  ] qa3_detect_scale_edge_cases (0 ms)
+[ RUN  ] qa3_autoscale_real_singing_csd
+    csd_voice: 8 files (onset +-50 ms, exact pitch)
+    file                               ref key    detected    conf  F1raw F1auto F1orcl moved fixed broke
+    CSD_ER_soprano_1.wav               F major    F major     0.52  0.703  0.710  0.710     3     1     0
+    CSD_ER_alto_1.wav                  F major    F major     0.72  0.807  0.798  0.798     4     0     1
+    CSD_ER_tenor_1.wav                 A minor    A minor     0.67  0.685  0.556  0.556    34     5    21
+    CSD_ER_bass_1.wav                  F major    F major     0.87  0.587  0.488  0.488    16     1    11
+    CSD_ND_soprano_1.wav               G minor    G minor     0.80  0.768  0.643  0.643    27     1    22
+    CSD_ND_alto_1.wav                  D minor    D minor     0.80  0.681  0.589  0.589    31     6    21
+    CSD_ND_tenor_1.wav                 G minor    G minor     0.78  0.698  0.660  0.660    10     1     7
+    CSD_ND_bass_1.wav                  G minor    G minor     0.47  0.579  0.559  0.559    23     6     9
+    mean F1: raw 0.688, auto scale 0.626 (-0.063), oracle key 0.626; detected key = reference key in 8/8
+    [metric] csd_voice_f1_raw = 0.688447
+    [metric] csd_voice_f1_auto = 0.625555
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\qa\qa3_autoscale.cpp:286  autoF1 >= raw - 0.005  -- QA-201: auto scale correction lowers note F1 on real singing (0.688447 -> 0.625555)
+[ FAIL ] qa3_autoscale_real_singing_csd (23374 ms)
+[ RUN  ] qa3_autoscale_real_piano_maestro
+    maestro_instrument: 6 files (onset +-50 ms, exact pitch)
+    file                               ref key    detected    conf  F1raw F1auto F1orcl moved fixed broke
+    MIDI-Unprocessed_SMF_17_R1_2004_03 F major    F major     0.35  0.570  0.362  0.362     0     0     0
+    MIDI-Unprocessed_09_R3_2008_01-07_ C major    C major     0.87  0.734  0.640  0.640   103     4    81
+    MIDI-Unprocessed_02_R1_2009_03-06_ F# major   F# major    0.94  0.701  0.580  0.580   160     1   111
+    MIDI-Unprocessed_24_R1_2011_MID--A F minor    F minor     0.93  0.717  0.646  0.646   139     0    93
+    MIDI-UNPROCESSED_01-03_R1_2014_MID D major    D major     0.65  0.833  0.744  0.744   152     3   130
+    MIDI-Unprocessed_R1_D1-9-12_mid--A A minor    A minor     0.96  0.788  0.700  0.700   137     0   119
+    mean F1: raw 0.724, auto scale 0.612 (-0.112), oracle key 0.612; detected key = reference key in 6/6
+    [metric] maestro_instrument_f1_raw = 0.723862
+    [metric] maestro_instrument_f1_auto = 0.61206
+[  OK  ] qa3_autoscale_real_piano_maestro (32680 ms)
+[ RUN  ] qa3_lv2_bundle_ttl_review
+    LV2 ports: 2 audio in, 2 audio out, MIDI out yes, latency port yes
+    (LV2 port lists are fixed: the mono/stereo pairings exist only in VST3 and the app)
+    preset label: ""
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\qa\qa3_lv2_ttl.cpp:75  ! m[1].str().empty()  -- QA-208: the LV2 bundle declares a preset with an empty name
+[ FAIL ] qa3_lv2_bundle_ttl_review (1 ms)
+[ RUN  ] qa_drums_independent_synthetic_kit
+      rate    bpm  noise   F1(hat-merged)  kick R  snare R  hat R   extra
+       44100    96    -70   0.900           1.00    1.00     0.77    0
+       44100    96    -45   0.731           1.00    1.00     0.39    3
+       44100   128    -70   0.897           1.00    1.00     0.72    0
+       44100   128    -45   0.745           1.00    1.00     0.39    0
+       48000    96    -70   0.906           1.00    1.00     0.78    1
+       48000    96    -45   0.734           1.00    1.00     0.41    4
+       48000   128    -70   0.890           1.00    1.00     0.70    0
+       48000   128    -45   0.785           1.00    1.00     0.47    0
+       96000    96    -70   0.954           1.00    1.00     0.95    0
+       96000    96    -45   0.928           1.00    1.00     0.81    1
+       96000   128    -70   0.870           1.00    1.00     0.75    1
+       96000   128    -45   0.843           1.00    1.00     0.59    0
+    mean F1 0.849 | kick P/R 0.91/1.00  snare P/R 1.00/1.00  hat P/R 1.00/0.64
+    [metric] qa_synth_kit_f1 = 0.848552
+[  OK  ] qa_drums_independent_synthetic_kit (8680 ms)
+[ RUN  ] qa_drums_real_degraded_variants
+      variant          F1(hat-merged)  kick R  snare R  hat R  hat P
+      clean            0.891           0.78    0.96     0.94   0.97
+    [metric] qa_variant_f1_clean = 0.890684
+      gain-18dB        0.895           0.78    0.97     0.96   0.97
+    [metric] qa_variant_f1_gain-18dB = 0.895226
+      gain+6dB-clip    0.890           0.78    0.96     0.94   0.97
+    [metric] qa_variant_f1_gain+6dB-clip = 0.889777
+      noise-40dB       0.903           0.75    0.96     0.94   0.98
+    [metric] qa_variant_f1_noise-40dB = 0.90296
+      reverb-aecho     0.878           0.68    0.96     0.92   0.99
+    [metric] qa_variant_f1_reverb-aecho = 0.877762
+      mp3-128k         0.895           0.79    0.96     0.94   0.97
+    [metric] qa_variant_f1_mp3-128k = 0.895304
+      rate-8k          0.425           0.79    1.00     0.01   1.00
+    [metric] qa_variant_f1_rate-8k = 0.425473
+      rate-22k         0.857           0.79    0.96     0.82   0.99
+    [metric] qa_variant_f1_rate-22k = 0.856655
+      rate-96k         0.891           0.78    0.96     0.94   0.97
+    [metric] qa_variant_f1_rate-96k = 0.890684
+[  OK  ] qa_drums_real_degraded_variants (45402 ms)
+[ RUN  ] qa_cancel_latency_600s_48k
