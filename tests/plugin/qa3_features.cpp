@@ -110,6 +110,17 @@ hs::Note note (double s, double e, int pitch, float vel = 0.8f, bool muted = fal
     return n;
 }
 
+bool sameNotes (const std::vector<hs::Note>& a, const std::vector<hs::Note>& b)
+{
+    if (a.size() != b.size())
+        return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::abs (a[i].start - b[i].start) > 1e-9 || std::abs (a[i].end - b[i].end) > 1e-9 || a[i].pitch != b[i].pitch
+            || a[i].muted != b[i].muted)
+            return false;
+    return true;
+}
+
 hs::ParsedMidi parseFile (const juce::File& f)
 {
     juce::MemoryBlock data;
@@ -380,7 +391,7 @@ HS_TEST (qa3_redetect_replaces_muted_notes_and_undo_restores_them)
     std::printf ("    after re-detect: %zu notes, undo name \"%s\"\n", r.notes().size(), r.p.getDocument().getUndoName().toRawUTF8());
     HS_CHECK (r.p.getDocument().undo());
     r.settle();
-    HS_CHECK (NoteDocument::sameNotes (r.notes(), mutedNotes));
+    HS_CHECK (sameNotes (r.notes(), mutedNotes));
     // State round trip of the restored mute flags.
     juce::MemoryBlock state;
     r.p.getStateInformation (state);
@@ -448,15 +459,16 @@ HS_TEST (qa3_paste_at_playhead_twice_and_cut)
     r.roll().setSelection ({ 1, 2 });
     r.ctrl ('C');
 
-    r.p.setPlayheadSeconds (3.1);
+    // The playhead can only be placed inside the timeline (here: up to the last note end, 2.9 s).
+    r.p.setPlayheadSeconds (2.42);
     r.settle();
     HS_CHECK (r.ctrl ('V'));
     HS_REQUIRE (r.notes().size() == 6);
     const auto sel = r.roll().getSelectedNotes();
     HS_REQUIRE (sel.size() == 2);
-    std::printf ("    pasted at %.4f and %.4f (playhead 3.1, grid %.4f)\n", sel[0].start, sel[1].start, r.p.getGridSeconds());
-    HS_CHECK_NEAR (sel[0].start, 3.125, 1e-6);
-    HS_CHECK_NEAR (sel[1].start, 3.625, 1e-6);
+    std::printf ("    pasted at %.4f and %.4f (playhead 2.42, grid %.4f)\n", sel[0].start, sel[1].start, r.p.getGridSeconds());
+    HS_CHECK_NEAR (sel[0].start, 2.375, 1e-6);
+    HS_CHECK_NEAR (sel[1].start, 2.875, 1e-6);
     HS_CHECK (sel[0].pitch == 62 && sel[1].pitch == 64);
 
     // Paste again at the same playhead: exact duplicates on top of the first paste.
@@ -708,15 +720,15 @@ HS_TEST (qa3_use_detected_key_is_one_undo_step)
     const auto d = r.p.getDetectedScale();
     HS_REQUIRE (d.valid);
     r.p.applyDetectedScale();
-    HS_CHECK (pt::pumpUntil ([&] { r.p.getDocument().dispatchPendingMessages(); return ! NoteDocument::sameNotes (r.notes(), raw); }, 5000));
+    HS_CHECK (pt::pumpUntil ([&] { r.p.getDocument().dispatchPendingMessages(); return ! sameNotes (r.notes(), raw); }, 5000));
     pt::pump (500);   // any further debounced re-detects
     r.settle();
     const auto corrected = r.notes();
     HS_CHECK (r.p.getDocument().undo());
     r.settle();
     std::printf ("    one undo after 'Use detected key' gives back the uncorrected notes: %s\n",
-                 NoteDocument::sameNotes (r.notes(), raw) ? "yes" : "no");
-    HS_CHECK (NoteDocument::sameNotes (r.notes(), raw));
+                 sameNotes (r.notes(), raw) ? "yes" : "no");
+    HS_CHECK (sameNotes (r.notes(), raw));
     juce::ignoreUnused (corrected);
 
     // The Advanced panel shows the detected key; render it at the smallest window for review.
@@ -852,14 +864,25 @@ HS_TEST (qa3_toolbar_at_smallest_size)
         r.ed->setAdvancedOpen (sz.adv);
         r.ed->setSize (sz.w, sz.h);
         r.settle();
+        // The note toolbar row is the row holding the "mute all notes" button.
+        juce::Component* muteAll = nullptr;
+        for (auto* c : r.ed->getChildren())
+            if (c->getTitle().endsWith ("the notes"))
+                muteAll = c;
+        HS_REQUIRE (muteAll != nullptr);
+        const int rowY = muteAll->getBounds().getCentreY();
         std::vector<juce::Component*> tool;
         for (auto* c : r.ed->getChildren())
         {
-            if (! c->isVisible() || c == &r.roll())
+            if (! c->isVisible() || c == &r.roll() || c->getHeight() > 60)
                 continue;
-            if (c->getY() < 70 && c->getHeight() < 60)   // toolbar row
+            if (std::abs (c->getBounds().getCentreY() - rowY) < 20)
                 tool.push_back (c);
         }
+        int rightmost = 0;
+        for (auto* c : tool) rightmost = std::max (rightmost, c->getRight());
+        std::printf ("    %s: rightmost toolbar control ends at x=%d, piano-roll panel ends at x=%d\n", sz.name, rightmost,
+                     r.roll().getRight());
         int overlaps = 0, outside = 0;
         for (size_t i = 0; i < tool.size(); ++i)
         {
@@ -883,6 +906,63 @@ HS_TEST (qa3_toolbar_at_smallest_size)
         std::printf ("    %s (%dx%d): %zu toolbar controls, %d overlapping pairs, %d outside: %s\n", sz.name, sz.w, sz.h,
                      tool.size(), overlaps, outside, names.toRawUTF8());
         HS_CHECK (overlaps == 0 && outside == 0);
+        HS_CHECK_MSG (rightmost <= r.roll().getRight(), "QA-209: the input meter sticks out of the piano-roll panel");
         HS_CHECK (writePng (*r.ed, juce::String ("toolbar_") + sz.name));
     }
+}
+
+HS_TEST (qa3_paste_after_the_last_note_is_possible)
+{
+    // QA-205: the playhead is clamped to the timeline (audio length or last note end), so the
+    // clipboard can never be pasted after the end of the take to continue a phrase.
+    EditorRig r;
+    pt::setParam (r.p, ParamID::tempoMode, 1.0f);
+    pt::setParam (r.p, ParamID::tempo, 120.0f);
+    r.p.getDocument().setNotes ({ note (0.5, 1.0, 60), note (1.0, 1.5, 62), note (1.5, 1.9, 64) }, hs::Mode::Voice, "test");
+    r.settle();
+    r.roll().selectAll();
+    r.ctrl ('C');
+    r.p.setPlayheadSeconds (2.0);   // the next bar, as a user would click it on the ruler
+    r.settle();
+    std::printf ("    playhead requested 2.0 s, got %.3f s (timeline %.3f s)\n", r.p.getPlayheadSeconds(), r.p.getTimelineLengthSeconds());
+    r.ctrl ('V');
+    const auto sel = r.roll().getSelectedNotes();
+    HS_REQUIRE (! sel.empty());
+    std::printf ("    pasted phrase starts at %.3f s (the original ends at 1.9 s)\n", sel[0].start);
+    HS_CHECK_MSG (sel[0].start >= 1.9 - 1e-9, "QA-205: paste cannot go after the last note; it overlaps the original");
+}
+
+HS_TEST (qa3_instrument_peak_levels_by_chord_size)
+{
+    // Output peak of the preview (default level 70 %) for 1, 4, 8 and 16-note chords at full velocity.
+    pt::Rig rig;
+    auto& p = *rig.p;
+    pt::pump (2000);
+    float worst8 = 0.0f;
+    for (int size : { 1, 4, 8, 16 })
+    {
+        std::vector<hs::Note> notes;
+        for (int k = 0; k < size; ++k)
+            notes.push_back (note (0.05, 1.5, 48 + k * 3, 1.0f));
+        p.getDocument().setNotes (notes, hs::Mode::Instrument, "chord");
+        pt::pump (50);
+        std::printf ("    %2d-note chord, velocity 1.0, peak:", size);
+        for (int inst = 0; inst < kNumInstruments; ++inst)
+        {
+            pt::setParam (p, ParamID::instrument, (float) inst);
+            p.setPlayheadSeconds (0.0);
+            pt::pump (10);
+            std::vector<float> out;
+            p.startPlayback();
+            rig.runFixed (48000, 512, nullptr, &out);
+            p.stopPlayback();
+            rig.runFixed (48000 * 3, 512);
+            float peak = 0.0f;
+            for (float v : out) peak = std::max (peak, std::abs (v));
+            std::printf (" %s %.2f;", instrumentName ((Instrument) inst), peak);
+            if (size <= 8) worst8 = std::max (worst8, peak);
+        }
+        std::printf ("\n");
+    }
+    HS_CHECK_MSG (worst8 <= 1.0f, "QA-210: an 8-note chord at full velocity goes over 0 dBFS at the default preview level");
 }
