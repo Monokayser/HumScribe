@@ -201,6 +201,27 @@ authors' two tests also pass.
 * **Installer:** `installer/HumScribe.ico` contains 256, 64, 48, 32, 24 and 16 px, all 32-bit. The `.iss`
   sets `SetupIconFile` and `IconFilename` on the Start-menu and desktop shortcuts.
 * Results for the installer, the installed exe and the shortcuts are in section 4.8.
+* **Setup.exe:** the built `HumScribe-1.0.0-Windows-x64-Setup.exe` shows the same icon
+  (`results3/setup_icon_extracted.png`).
+* **Running Standalone (build):** QA launched it and captured only its own window with `PrintWindow`
+  (`results3/standalone_window.png`). Its window class carries the HumScribe icon at both sizes (big and
+  small), which is what the taskbar and Alt+Tab show (`standalone_window_icon_3.png`, `_4.png`). JUCE's own
+  title bar draws no icon, which is normal for this style. The window closed cleanly with exit code 0.
+
+### 4.8 Release build, installer, install
+* **Packaging script:** QA ran `scripts\package-windows.ps1 -SkipTests` on `1beb45e`, reusing QA's build
+  directory. It built, staged, ran **pluginval at strictness 10 on the staged VST3: SUCCESS**, skipped LV2
+  (by design, because an installed LV2 shadows it) and built the installer and zip. Checksums are in
+  `results3/SHA256SUMS_1beb45e.txt`. The tests were run separately (sections 3 and 4).
+* **The script hung after the build (QA-212):** `Invoke-Native` waits for the whole process tree
+  (`Start-Process -Wait`). MSBuild's reused worker nodes (`/nodeReuse:true`) stay alive long after the build;
+  nodes from QA's earlier builds were still alive 35 minutes later. The script sat for about 9 minutes
+  until QA stopped the 5 idle MSBuild nodes started by that build. It then continued immediately and
+  finished. Setting `MSBUILDDISABLENODEREUSE=1` or passing `/nr:false` in the script avoids this.
+* **Per-user install, pluginval on the installed bundles, launching the installed app, shortcut icons and
+  uninstall: NOT DONE.** The environment's permission system refused to let QA run the installer, so QA
+  stopped there and did not try to work around it. These checks need a human or a granted permission.
+  The installed 1.0.0 was not touched.
 
 ## 5. Code review (66cc7ff..HEAD)
 
@@ -261,6 +282,26 @@ tests are in `tests/plugin/qa3_features.cpp` (`HumScribeProcessorTests.exe <name
 | QA-209 | Low | At the minimum window size with Advanced open, the input meter (and its clip light) sticks 5 px out of the piano-roll panel. This is cosmetic and new with the added toolbar buttons. | Use 820×540 with Advanced open (`qa3/toolbar_min_adv.png`). | `qa3_toolbar_at_smallest_size` |
 | QA-210 | Low | At the default preview level, an 8-note chord at full velocity peaks above 0 dBFS: Acoustic Piano 1.03, Guitar 1.15 (16 notes: up to 1.38). The old Soft Piano peaks at 0.64. There is no limiter, so the Standalone output clips. | Play an 8-note chord at velocity 127 with Guitar. | `qa3_instrument_peak_levels_by_chord_size` |
 | QA-211 | Low | With every note muted, Export MIDI (click or drag) reports success and writes a MIDI file with 0 notes, with no message. An empty document is refused with "There are no notes to export yet". | Mute all notes, then Export. | `qa3_export_with_every_note_muted_explains` |
+| QA-212 | Low | `scripts\package-windows.ps1` hangs after "Building (Release)..." for as long as MSBuild's reused worker nodes stay alive, because `Start-Process -Wait` waits for the whole process tree. | Run the script on a machine where node reuse is on (the default). | none (script; see section 4.8) |
+
+### 6.1 Status of the fixes on `main` (77246ff), merged into this branch and re-tested
+
+The lead fixed QA-202, 203, 204, 206 and 207 while this pass was running. QA merged `main`, rebuilt
+(0 warnings) and re-ran every qa3 test (`results3/processor_qa3_merged.txt`). QA also reviewed the diff.
+
+| ID | Status | Evidence |
+|---|---|---|
+| QA-202 | **Fixed** | Drum hits pasted into a melody: 2 → 2 notes, with 0 at drum pitches. A melody pasted into drums is refused too, and a hint explains why. An empty take adopts the clipboard's kind (code review only). |
+| QA-203 | **Fixed** | 0.2–0.4 s after "mute all notes" the RMS is 0.0040, which is exactly what a normal note-off at that moment gives (0.0040: the violin's release). At 0.8–1.2 s it is 0.0000. No note-ons go to the host while muted, and nothing is stuck. *QA changed this test's criterion after the fix.* The first version demanded < 1 % of the level within 0.2 s, which even a normal note-off does not meet. It now compares with a normal note-off and also requires silence after 0.8 s and no host note-ons. Both versions fail on `1beb45e`. |
+| QA-204 | **Fixed** | The largest step when muting during playback is 0.012 (normal playback: 0.014; before: 0.43). Unmuting: 0.002. A 10 ms ramp was added. |
+| QA-206 | **Fixed** | Copying a muted-only selection shows one message ("…They are muted, so they are not offered to other programs.") and no error. The system clipboard is not touched. "Drag notes" is enabled only with an unmuted note in the selection (code review). |
+| QA-207 | **Fixed** | 2 mute clicks give 2 changes, 2 gesture begins and 2 gesture ends. `applyDetectedScale` is wrapped too (code review). |
+| QA-201, 205, 208, 209, 210, 211, 212 | **Open** | The tests still fail on the merge (QA-201 and QA-208: see the `merged_hs_tests_qa.txt` log). |
+
+The fix review found no new real-time problems. `allNotesOff` is called on the audio thread only on the
+transition to muted, and it does not allocate. One side effect: while all notes are muted, the player still
+schedules note-offs for notes whose note-on was suppressed, so the host receives a few unmatched note-offs.
+Hosts ignore these, so this is not filed.
 
 Observed but not filed:
 * `decode_speed_30s` has a timing flake (section 3).
