@@ -741,6 +741,30 @@ HS_TEST (qa3_use_detected_key_is_one_undo_step)
     r.ed->setSize (1200, 720);
     r.settle();
     HS_CHECK (writePng (*r.ed, "advanced_autoscale_1200"));
+
+    // The whole Advanced panel content (it scrolls), at the panel width of the smallest window.
+    std::function<juce::Viewport* (juce::Component&)> findViewport = [&] (juce::Component& c) -> juce::Viewport*
+    {
+        for (auto* ch : c.getChildren())
+        {
+            if (auto* v = dynamic_cast<juce::Viewport*> (ch))
+                if (v->getViewedComponent() != nullptr && v->getViewedComponent()->getHeight() > 400)
+                    return v;
+            if (auto* found = findViewport (*ch))
+                return found;
+        }
+        return nullptr;
+    };
+    for (bool autoOn : { true, false })
+    {
+        pt::setParam (r.p, ParamID::autoScale, autoOn ? 1.0f : 0.0f);
+        pt::pump (300);
+        r.settle();
+        if (auto* vp = findViewport (*r.ed))
+            HS_CHECK (writePng (*vp->getViewedComponent(), autoOn ? "advanced_content_auto_on" : "advanced_content_auto_off"));
+        else
+            HS_CHECK_MSG (false, "Advanced panel viewport not found");
+    }
 }
 
 HS_TEST (qa3_new_parameters_survive_state)
@@ -965,4 +989,25 @@ HS_TEST (qa3_instrument_peak_levels_by_chord_size)
         std::printf ("\n");
     }
     HS_CHECK_MSG (worst8 <= 1.0f, "QA-210: an 8-note chord at full velocity goes over 0 dBFS at the default preview level");
+}
+
+HS_TEST (qa3_export_with_every_note_muted_explains)
+{
+    // QA-211: with every note muted, Export MIDI writes an empty file and reports success, while an
+    // empty document gets "There are no notes to export yet".
+    pt::Rig rig;
+    auto& p = *rig.p;
+    p.getDocument().setNotes ({ note (0.5, 1.0, 60, 0.8f, true), note (1.0, 1.5, 62, 0.8f, true) }, hs::Mode::Voice, "test");
+    pt::pump (20);
+    p.clearStatusMessage();
+    const auto out = qa3Out().getChildFile ("all_muted.mid");
+    out.deleteFile();
+    const auto res = p.exportMidi (out);
+    std::printf ("    exportMidi: %s; file %s (%zu notes); status \"%s\"\n", res.wasOk() ? "ok" : "failed",
+                 out.existsAsFile() ? "written" : "not written", out.existsAsFile() ? parseFile (out).notes.size() : (size_t) 0,
+                 p.getStatusMessage().text.toRawUTF8());
+    const auto dragFile = p.createTempMidiFile();
+    std::printf ("    drag-out file: %s (%zu notes)\n", dragFile.getFullPathName().toRawUTF8(),
+                 dragFile.existsAsFile() ? parseFile (dragFile).notes.size() : (size_t) 0);
+    HS_CHECK_MSG (! res.wasOk(), "QA-211: exporting only muted notes silently writes an empty MIDI file");
 }

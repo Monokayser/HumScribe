@@ -117,7 +117,7 @@ bool hits (const hs::Note& n, const std::vector<RefNote>& ref)
     return false;
 }
 
-void evaluate (const char* label, hs::Mode mode, const std::vector<std::pair<fs::path, std::vector<RefNote>>>& files)
+std::pair<double, double> evaluate (const char* label, hs::Mode mode, const std::vector<std::pair<fs::path, std::vector<RefNote>>>& files)
 {
     hs::Engine engine;
     std::vector<uint8_t> model;
@@ -197,6 +197,7 @@ void evaluate (const char* label, hs::Mode mode, const std::vector<std::pair<fs:
                  sRaw / n, sAuto / n, (sAuto - sRaw) / n, sOracle / n, agree, rows.size());
     HS_METRIC ((std::string (label) + "_f1_raw").c_str(), sRaw / n);
     HS_METRIC ((std::string (label) + "_f1_auto").c_str(), sAuto / n);
+    return { sRaw / n, sAuto / n };
 }
 } // namespace
 
@@ -281,7 +282,8 @@ HS_TEST (qa3_autoscale_real_singing_csd)
                 files.push_back ({ wav, readCsdLab (lab) });
         }
     HS_REQUIRE (! files.empty());
-    evaluate ("csd_voice", hs::Mode::Voice, files);
+    const auto [raw, autoF1] = evaluate ("csd_voice", hs::Mode::Voice, files);
+    HS_CHECK_MSG (autoF1 >= raw - 0.005, "QA-201: auto scale correction lowers note F1 on real singing (" + std::to_string (raw) + " -> " + std::to_string (autoF1) + ")");
 }
 
 HS_TEST (qa3_autoscale_real_piano_maestro)
