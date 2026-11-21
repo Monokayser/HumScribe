@@ -1,0 +1,106 @@
+﻿[ RUN  ] qa3_mute_key_m_toggles_and_is_undoable
+    export with every note muted: ok ""
+    exported file has 0 notes
+[  OK  ] qa3_mute_key_m_toggles_and_is_undoable (1294 ms)
+[ RUN  ] qa3_mute_during_playback_ends_the_sounding_note
+    note-off 0 samples after the mute reached the processor
+    unmuting mid-note restarts it: no (it plays again from its next start)
+[  OK  ] qa3_mute_during_playback_ends_the_sounding_note (167 ms)
+[ RUN  ] qa3_all_notes_mute_button_mid_playback
+    preview RMS before 0.0600, 0.2-0.4 s after mute 0.0040, 0.8-1.2 s after 0.0000
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:318  after200 < before * 0.01  -- QA-203: notes already sounding keep playing after 'mute all notes'
+    MIDI note-ons still sent to the host while all notes are muted: no
+[ FAIL ] qa3_all_notes_mute_button_mid_playback (1517 ms)
+[ RUN  ] qa3_recording_mute_mid_playback_click
+    muting the recording mid-play: last sample 0.430, largest step 0.012 (normal max step 0.0144)
+    unmuting mid-play: largest step 0.002
+[  OK  ] qa3_recording_mute_mid_playback_click (125 ms)
+[ RUN  ] qa3_redetect_replaces_muted_notes_and_undo_restores_them
+    after re-detect: 12 notes, undo name "Mute notes"
+[  OK  ] qa3_redetect_replaces_muted_notes_and_undo_restores_them (1051 ms)
+[ RUN  ] qa3_clipboard_copy_puts_a_midi_file_on_the_windows_clipboard
+    clipboard file: C:\Users\MONOWA~1\AppData\Local\Temp\HumScribe\HumScribe Melody 120 BPM copied notes.mid (104 bytes), preferred effect 1
+[  OK  ] qa3_clipboard_copy_puts_a_midi_file_on_the_windows_clipboard (186 ms)
+[ RUN  ] qa3_paste_at_playhead_twice_and_cut
+    pasted at 2.3750 and 2.8750 (playhead 2.42, grid 0.1250)
+    after a second paste at the same playhead: 8 notes
+    exact duplicate notes in the document: 2
+    exported notes: 8 (document 8)
+[  OK  ] qa3_paste_at_playhead_twice_and_cut (430 ms)
+[ RUN  ] qa3_paste_duplicates_play_without_stuck_notes
+    stacked duplicates: 3 note-ons, 3 note-offs, stuck 0
+[  OK  ] qa3_paste_duplicates_play_without_stuck_notes (67 ms)
+[ RUN  ] qa3_paste_between_drums_and_pitched
+    drum hits pasted into a Voice document: 2 -> 2 notes, kind 0
+    melody now contains 0 notes at the drum pitches C2 / D2 / F#2
+    melody pasted into drums: 2 notes, pitches: 36 38
+    exported on channel 10 with pitches: 36 38
+[  OK  ] qa3_paste_between_drums_and_pitched (1161 ms)
+[ RUN  ] qa3_copy_muted_only_selection
+    hint: "1 note copied. Ctrl+V pastes them at the playhead. They are muted, so they are not offered to other programs."
+    status: "" (error 0)
+[  OK  ] qa3_copy_muted_only_selection (119 ms)
+[ RUN  ] qa3_selection_file_shift_and_drums
+    first note just before a bar line lands at 2.666668 s in the file
+[  OK  ] qa3_selection_file_shift_and_drums (36 ms)
+[ RUN  ] qa3_instrument_switching_mid_playback_is_clean
+    switching every 0.2 s: peak 0.830, max sample step 0.209, final 0.5 s RMS 0.00e+00, block mean 201.8 us, max 588.0 us (512 @ 48k = 10667 us)
+[  OK  ] qa3_instrument_switching_mid_playback_is_clean (2198 ms)
+[ RUN  ] qa3_instrument_cpu_per_sound_16_note_chords
+    Acoustic Piano  16-note chords: mean 120.6 us, max 316.1 us per 512-sample block, peak 1.347
+    Soft Piano      16-note chords: mean 271.1 us, max 459.0 us per 512-sample block, peak 0.856
+    Guitar          16-note chords: mean 126.2 us, max 489.1 us per 512-sample block, peak 1.280
+    Violin          16-note chords: mean 478.4 us, max 1376.1 us per 512-sample block, peak 0.635
+    Flute           16-note chords: mean 296.5 us, max 755.6 us per 512-sample block, peak 0.790
+    Harmonium       16-note chords: mean 276.9 us, max 498.6 us per 512-sample block, peak 1.112
+[  OK  ] qa3_instrument_cpu_per_sound_16_note_chords (2826 ms)
+[ RUN  ] qa3_use_detected_key_is_one_undo_step
+    one undo after 'Use detected key' gives back the uncorrected notes: yes
+[  OK  ] qa3_use_detected_key_is_one_undo_step (4138 ms)
+[ RUN  ] qa3_new_parameters_survive_state
+[  OK  ] qa3_new_parameters_survive_state (68 ms)
+[ RUN  ] qa3_waiting_for_host_audio_hint_in_the_editor
+    status while the host sends nothing: "Waiting for audio from your DAW."
+    status once audio arrives: "Recording - press Stop when you're done."
+    status after stopping that take: "Step 2: press Analyze to turn the audio into notes."
+[  OK  ] qa3_waiting_for_host_audio_hint_in_the_editor (3002 ms)
+[ RUN  ] qa3_bus_pairings_record_and_play
+    1 in / 1 out: recorded 1.16 s, accepted 1
+    1 in / 2 out: recorded 1.16 s, accepted 1
+    2 in / 1 out: recorded 1.16 s, accepted 1
+    2 in / 2 out: recorded 1.16 s, accepted 1
+    disabled input + stereo out supported: 0
+[  OK  ] qa3_bus_pairings_record_and_play (462 ms)
+[ RUN  ] qa3_toolbar_at_smallest_size
+    min_adv: rightmost toolbar control ends at x=496, piano-roll panel ends at x=491
+    min_adv (820x540): 8 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 412 186 84 16; Mute the notes[Mute the notes] 344 178 32 32; Drag selected notes[Drag selected notes] 380 178 32 32; 
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:933  rightmost <= r.roll().getRight()  -- QA-209: the input meter sticks out of the piano-roll panel
+    min: rightmost toolbar control ends at x=796, piano-roll panel ends at x=803
+    min (820x540): 9 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 712 186 84 16; Note sound 344 179 124 30; Mute the notes[Mute the notes] 472 178 32 32; Drag selected notes[Drag selected notes] 508 178 32 32; 
+    default_adv: rightmost toolbar control ends at x=644, piano-roll panel ends at x=651
+    default_adv (980x640): 8 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 560 186 84 16; Mute the notes[Mute the notes] 344 178 32 32; Drag selected notes[Drag selected notes] 380 178 32 32; 
+    max: rightmost toolbar control ends at x=1576, piano-roll panel ends at x=1583
+    max (1600x1000): 9 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 1446 186 130 16; Note sound 344 179 150 30; Mute the notes[Mute the notes] 498 178 32 32; Drag selected notes[Drag selected notes] 534 178 95 32; 
+[ FAIL ] qa3_toolbar_at_smallest_size (2014 ms)
+[ RUN  ] qa3_paste_after_the_last_note_is_possible
+    playhead requested 2.0 s, got 1.900 s (timeline 1.900 s)
+    pasted phrase starts at 1.875 s (the original ends at 1.9 s)
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:956  sel[0].start >= 1.9 - 1e-9  -- QA-205: paste cannot go after the last note; it overlaps the original
+[ FAIL ] qa3_paste_after_the_last_note_is_possible (179 ms)
+[ RUN  ] qa3_instrument_peak_levels_by_chord_size
+     1-note chord, velocity 1.0, peak: Acoustic Piano 0.29; Soft Piano 0.13; Guitar 0.30; Violin 0.19; Flute 0.11; Harmonium 0.24;
+     4-note chord, velocity 1.0, peak: Acoustic Piano 0.69; Soft Piano 0.41; Guitar 0.89; Violin 0.50; Flute 0.35; Harmonium 0.49;
+     8-note chord, velocity 1.0, peak: Acoustic Piano 1.03; Soft Piano 0.64; Guitar 1.15; Violin 0.78; Flute 0.60; Harmonium 0.82;
+    16-note chord, velocity 1.0, peak: Acoustic Piano 1.38; Soft Piano 0.95; Guitar 1.13; Violin 0.85; Flute 0.89; Harmonium 1.16;
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:991  worst8 <= 1.0f  -- QA-210: an 8-note chord at full velocity goes over 0 dBFS at the default preview level
+[ FAIL ] qa3_instrument_peak_levels_by_chord_size (2875 ms)
+[ RUN  ] qa3_toolbar_mute_buttons_send_change_gestures
+    2 mute clicks: 2 parameter changes, 2 gesture begins, 2 gesture ends
+[  OK  ] qa3_toolbar_mute_buttons_send_change_gestures (128 ms)
+[ RUN  ] qa3_export_with_every_note_muted_explains
+    exportMidi: ok; file written (0 notes); status ""
+    drag-out file: C:\Users\MONOWA~1\AppData\Local\Temp\HumScribe\HumScribe Melody 120 BPM.mid (0 notes)
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:1049  ! res.wasOk()  -- QA-211: exporting only muted notes silently writes an empty MIDI file
+[ FAIL ] qa3_export_with_every_note_muted_explains (39 ms)
+
+22 test(s) run, 5 failed

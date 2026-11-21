@@ -1,0 +1,9 @@
+﻿HumScribe 1.0.0
+Building (Release)...
+WARNING: HumScribe LV2 is installed at C:\Program Files\Common Files\LV2\HumScribe.lv2; skipping the pre-install LV2 
+check. Run pluginval on the LV2 bundle after installing this build.
+Running pluginval on VST3 (strictness 10)
+Building installer
+ccd4a2139ceeb488106b00174c910b2aa15aca25e8bf58e2bf8cb718cd22a055  HumScribe-1.0.0-Windows-x64-Setup.exe
+8171ae7a39dd469fcc1faffb6df5dc7c08df55afd51b6b77e1595f87053bd499  HumScribe-1.0.0-Windows-x64.zip
+Done: H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\dist

@@ -1,0 +1,38 @@
+﻿[ RUN  ] qa3_detect_scale_known_keys
+    C major scale -> C major (0.91)
+    A minor phrase -> A minor (0.91)
+    Twinkle in G -> G major (0.93)
+[  OK  ] qa3_detect_scale_known_keys (0 ms)
+[ RUN  ] qa3_detect_scale_edge_cases
+    chromatic cluster -> C major (0.18)
+[  OK  ] qa3_detect_scale_edge_cases (0 ms)
+[ RUN  ] qa3_autoscale_real_singing_csd
+    csd_voice: 8 files (onset +-50 ms, exact pitch)
+    file                               ref key    detected    conf  F1raw F1auto F1orcl moved fixed broke
+    CSD_ER_soprano_1.wav               F major    F major     0.52  0.703  0.710  0.710     3     1     0
+    CSD_ER_alto_1.wav                  F major    F major     0.72  0.807  0.798  0.798     4     0     1
+    CSD_ER_tenor_1.wav                 A minor    A minor     0.67  0.685  0.556  0.556    34     5    21
+    CSD_ER_bass_1.wav                  F major    F major     0.87  0.587  0.488  0.488    16     1    11
+    CSD_ND_soprano_1.wav               G minor    G minor     0.80  0.768  0.643  0.643    27     1    22
+    CSD_ND_alto_1.wav                  D minor    D minor     0.80  0.681  0.589  0.589    31     6    21
+    CSD_ND_tenor_1.wav                 G minor    G minor     0.78  0.698  0.660  0.660    10     1     7
+    CSD_ND_bass_1.wav                  G minor    G minor     0.47  0.579  0.559  0.559    23     6     9
+    mean F1: raw 0.688, auto scale 0.626 (-0.063), oracle key 0.626; detected key = reference key in 8/8
+    [metric] csd_voice_f1_raw = 0.688447
+    [metric] csd_voice_f1_auto = 0.625555
+[  OK  ] qa3_autoscale_real_singing_csd (18534 ms)
+[ RUN  ] qa3_autoscale_real_piano_maestro
+    maestro_instrument: 6 files (onset +-50 ms, exact pitch)
+    file                               ref key    detected    conf  F1raw F1auto F1orcl moved fixed broke
+    MIDI-Unprocessed_SMF_17_R1_2004_03 F major    F major     0.35  0.570  0.362  0.362     0     0     0
+    MIDI-Unprocessed_09_R3_2008_01-07_ C major    C major     0.87  0.734  0.640  0.640   103     4    81
+    MIDI-Unprocessed_02_R1_2009_03-06_ F# major   F# major    0.94  0.701  0.580  0.580   160     1   111
+    MIDI-Unprocessed_24_R1_2011_MID--A F minor    F minor     0.93  0.717  0.646  0.646   139     0    93
+    MIDI-UNPROCESSED_01-03_R1_2014_MID D major    D major     0.65  0.833  0.744  0.744   152     3   130
+    MIDI-Unprocessed_R1_D1-9-12_mid--A A minor    A minor     0.96  0.788  0.700  0.700   137     0   119
+    mean F1: raw 0.724, auto scale 0.612 (-0.112), oracle key 0.612; detected key = reference key in 6/6
+    [metric] maestro_instrument_f1_raw = 0.723862
+    [metric] maestro_instrument_f1_auto = 0.61206
+[  OK  ] qa3_autoscale_real_piano_maestro (19342 ms)
+
+4 test(s) run, 0 failed

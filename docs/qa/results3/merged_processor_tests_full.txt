@@ -1,0 +1,403 @@
+﻿[ RUN  ] qa3_mute_key_m_toggles_and_is_undoable
+    export with every note muted: ok ""
+    exported file has 0 notes
+[  OK  ] qa3_mute_key_m_toggles_and_is_undoable (1368 ms)
+[ RUN  ] qa3_mute_during_playback_ends_the_sounding_note
+    note-off 0 samples after the mute reached the processor
+    unmuting mid-note restarts it: no (it plays again from its next start)
+[  OK  ] qa3_mute_during_playback_ends_the_sounding_note (172 ms)
+[ RUN  ] qa3_all_notes_mute_button_mid_playback
+    preview RMS before 0.0600, 0.2-0.4 s after mute 0.0040, 0.8-1.2 s after 0.0000
+    normal note-off at the same moment: RMS 0.2-0.4 s after 0.0040
+    MIDI note-ons still sent to the host while all notes are muted: no
+[  OK  ] qa3_all_notes_mute_button_mid_playback (1575 ms)
+[ RUN  ] qa3_recording_mute_mid_playback_click
+    muting the recording mid-play: last sample 0.430, largest step 0.012 (normal max step 0.0144)
+    unmuting mid-play: largest step 0.002
+[  OK  ] qa3_recording_mute_mid_playback_click (133 ms)
+[ RUN  ] qa3_redetect_replaces_muted_notes_and_undo_restores_them
+    after re-detect: 12 notes, undo name "Mute notes"
+[  OK  ] qa3_redetect_replaces_muted_notes_and_undo_restores_them (1183 ms)
+[ RUN  ] qa3_clipboard_copy_puts_a_midi_file_on_the_windows_clipboard
+    clipboard file: C:\Users\MONOWA~1\AppData\Local\Temp\HumScribe\HumScribe Melody 120 BPM copied notes.mid (104 bytes), preferred effect 1
+[  OK  ] qa3_clipboard_copy_puts_a_midi_file_on_the_windows_clipboard (185 ms)
+[ RUN  ] qa3_paste_at_playhead_twice_and_cut
+    pasted at 2.3750 and 2.8750 (playhead 2.42, grid 0.1250)
+    after a second paste at the same playhead: 8 notes
+    exact duplicate notes in the document: 2
+    exported notes: 8 (document 8)
+[  OK  ] qa3_paste_at_playhead_twice_and_cut (429 ms)
+[ RUN  ] qa3_paste_duplicates_play_without_stuck_notes
+    stacked duplicates: 3 note-ons, 3 note-offs, stuck 0
+[  OK  ] qa3_paste_duplicates_play_without_stuck_notes (68 ms)
+[ RUN  ] qa3_paste_between_drums_and_pitched
+    drum hits pasted into a Voice document: 2 -> 2 notes, kind 0
+    melody now contains 0 notes at the drum pitches C2 / D2 / F#2
+    melody pasted into drums: 2 notes, pitches: 36 38
+    exported on channel 10 with pitches: 36 38
+[  OK  ] qa3_paste_between_drums_and_pitched (1174 ms)
+[ RUN  ] qa3_copy_muted_only_selection
+    hint: "1 note copied. Ctrl+V pastes them at the playhead. They are muted, so they are not offered to other programs."
+    status: "" (error 0)
+[  OK  ] qa3_copy_muted_only_selection (167 ms)
+[ RUN  ] qa3_selection_file_shift_and_drums
+    first note just before a bar line lands at 2.666668 s in the file
+[  OK  ] qa3_selection_file_shift_and_drums (26 ms)
+[ RUN  ] qa3_instrument_switching_mid_playback_is_clean
+    switching every 0.2 s: peak 0.830, max sample step 0.209, final 0.5 s RMS 0.00e+00, block mean 235.9 us, max 697.7 us (512 @ 48k = 10667 us)
+[  OK  ] qa3_instrument_switching_mid_playback_is_clean (2220 ms)
+[ RUN  ] qa3_instrument_cpu_per_sound_16_note_chords
+    Acoustic Piano  16-note chords: mean 156.7 us, max 450.3 us per 512-sample block, peak 1.347
+    Soft Piano      16-note chords: mean 281.4 us, max 969.0 us per 512-sample block, peak 0.856
+    Guitar          16-note chords: mean 126.1 us, max 226.5 us per 512-sample block, peak 1.280
+    Violin          16-note chords: mean 520.4 us, max 892.2 us per 512-sample block, peak 0.635
+    Flute           16-note chords: mean 298.5 us, max 1167.7 us per 512-sample block, peak 0.790
+    Harmonium       16-note chords: mean 395.4 us, max 657.5 us per 512-sample block, peak 1.112
+[  OK  ] qa3_instrument_cpu_per_sound_16_note_chords (2906 ms)
+[ RUN  ] qa3_use_detected_key_is_one_undo_step
+    one undo after 'Use detected key' gives back the uncorrected notes: yes
+[  OK  ] qa3_use_detected_key_is_one_undo_step (4210 ms)
+[ RUN  ] qa3_new_parameters_survive_state
+[  OK  ] qa3_new_parameters_survive_state (69 ms)
+[ RUN  ] qa3_waiting_for_host_audio_hint_in_the_editor
+    status while the host sends nothing: "Waiting for audio from your DAW."
+    status once audio arrives: "Recording - press Stop when you're done."
+    status after stopping that take: "Step 2: press Analyze to turn the audio into notes."
+[  OK  ] qa3_waiting_for_host_audio_hint_in_the_editor (3052 ms)
+[ RUN  ] qa3_bus_pairings_record_and_play
+    1 in / 1 out: recorded 1.16 s, accepted 1
+    1 in / 2 out: recorded 1.16 s, accepted 1
+    2 in / 1 out: recorded 1.16 s, accepted 1
+    2 in / 2 out: recorded 1.16 s, accepted 1
+    disabled input + stereo out supported: 0
+[  OK  ] qa3_bus_pairings_record_and_play (471 ms)
+[ RUN  ] qa3_toolbar_at_smallest_size
+    min_adv: rightmost toolbar control ends at x=496, piano-roll panel ends at x=491
+    min_adv (820x540): 8 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 412 186 84 16; Mute the notes[Mute the notes] 344 178 32 32; Drag selected notes[Drag selected notes] 380 178 32 32; 
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:952  rightmost <= r.roll().getRight()  -- QA-209: the input meter sticks out of the piano-roll panel
+    min: rightmost toolbar control ends at x=796, piano-roll panel ends at x=803
+    min (820x540): 9 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 712 186 84 16; Note sound 344 179 124 30; Mute the notes[Mute the notes] 472 178 32 32; Drag selected notes[Drag selected notes] 508 178 32 32; 
+    default_adv: rightmost toolbar control ends at x=644, piano-roll panel ends at x=651
+    default_adv (980x640): 8 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 560 186 84 16; Mute the notes[Mute the notes] 344 178 32 32; Drag selected notes[Drag selected notes] 380 178 32 32; 
+    max: rightmost toolbar control ends at x=1576, piano-roll panel ends at x=1583
+    max (1600x1000): 9 toolbar controls, 0 overlapping pairs, 0 outside: Play[Play] 24 178 32 32; Undo[Undo] 196 178 32 32; Redo[Redo] 228 178 32 32; Zoom to fit[Zoom to fit] 268 178 32 32; Follow playhead[Follow playhead] 300 178 32 32; Input level 1446 186 130 16; Note sound 344 179 150 30; Mute the notes[Mute the notes] 498 178 32 32; Drag selected notes[Drag selected notes] 534 178 95 32; 
+[ FAIL ] qa3_toolbar_at_smallest_size (1883 ms)
+[ RUN  ] qa3_paste_after_the_last_note_is_possible
+    playhead requested 2.0 s, got 1.900 s (timeline 1.900 s)
+    pasted phrase starts at 1.875 s (the original ends at 1.9 s)
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:975  sel[0].start >= 1.9 - 1e-9  -- QA-205: paste cannot go after the last note; it overlaps the original
+[ FAIL ] qa3_paste_after_the_last_note_is_possible (180 ms)
+[ RUN  ] qa3_instrument_peak_levels_by_chord_size
+     1-note chord, velocity 1.0, peak: Acoustic Piano 0.29; Soft Piano 0.13; Guitar 0.30; Violin 0.19; Flute 0.11; Harmonium 0.24;
+     4-note chord, velocity 1.0, peak: Acoustic Piano 0.69; Soft Piano 0.41; Guitar 0.89; Violin 0.50; Flute 0.35; Harmonium 0.49;
+     8-note chord, velocity 1.0, peak: Acoustic Piano 1.03; Soft Piano 0.64; Guitar 1.15; Violin 0.78; Flute 0.60; Harmonium 0.82;
+    16-note chord, velocity 1.0, peak: Acoustic Piano 1.38; Soft Piano 0.95; Guitar 1.13; Violin 0.85; Flute 0.89; Harmonium 1.16;
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:1010  worst8 <= 1.0f  -- QA-210: an 8-note chord at full velocity goes over 0 dBFS at the default preview level
+[ FAIL ] qa3_instrument_peak_levels_by_chord_size (2958 ms)
+[ RUN  ] qa3_toolbar_mute_buttons_send_change_gestures
+    2 mute clicks: 2 parameter changes, 2 gesture begins, 2 gesture ends
+[  OK  ] qa3_toolbar_mute_buttons_send_change_gestures (137 ms)
+[ RUN  ] qa3_export_with_every_note_muted_explains
+    exportMidi: ok; file written (0 notes); status ""
+    drag-out file: C:\Users\MONOWA~1\AppData\Local\Temp\HumScribe\HumScribe Melody 120 BPM.mid (0 notes)
+    FAILED H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\tests\plugin\qa3_features.cpp:1068  ! res.wasOk()  -- QA-211: exporting only muted notes silently writes an empty MIDI file
+[ FAIL ] qa3_export_with_every_note_muted_explains (36 ms)
+[ RUN  ] qa_import_ffmpeg_formats_and_alignment
+    source WAV (reference)     loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms
+    u8_22k_mono.wav            loaded=1 len=6.0000 s rate= 22050 F1=1.000 onset+5.4 ms 
+    s24_48k_5p1.wav            loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    s16_8k_mono.wav            loaded=1 len=6.0000 s rate=  8000 F1=1.000 onset+5.4 ms 
+    f32_192k_stereo.wav        loaded=1 len=6.0000 s rate=192000 F1=1.000 onset+5.4 ms 
+    s32_96k_mono.wav           loaded=1 len=6.0000 s rate= 96000 F1=1.000 onset+5.4 ms 
+    rf64_48k.wav               loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    s16be_44k.aiff             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+    flac24_48k_stereo.flac     loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    mp3_192k_44k.mp3           loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+    mp3_vbr_48k_stereo.mp3     loaded=1 len=6.0000 s rate= 48000 F1=1.000 onset+5.4 ms 
+    mp3_32k_mono_8k.mp3        loaded=1 len=6.0000 s rate=  8000 F1=1.000 onset+5.4 ms 
+    vorbis_44k.ogg             loaded=1 len=6.0000 s rate= 44100 F1=1.000 onset+5.4 ms lag 0 smp (0.0 ms) 
+[  OK  ] qa_import_ffmpeg_formats_and_alignment (6802 ms)
+[ RUN  ] qa_import_corrupt_and_odd_files_fail_cleanly
+    WAV whose data chunk is cut at 40%                 -> LOADED in 2 ms; len 2.399 s; "truncated_wav_40pct.wav" ends early (the file may be damaged); loaded the first 2.4 s.
+    0-byte .wav                                        -> rejected in 0 ms; len 6.000 s; The file "header_only.wav" could not be found.
+    MP3 cut at 50%                                     -> LOADED in 6 ms; len 2.972 s; "truncated_mp3_50pct.mp3" ends early (the file may be damaged); loaded the first 3.0 s.
+    FLAC cut at 50%                                    -> LOADED in 5 ms; len 6.000 s; Loaded "truncated_flac_50pct.flac" (6.0 s).
+    MP3 with every 3rd byte randomised after 2 kB      -> rejected in 1 ms; len 6.000 s; "garbled_mp3.mp3" could not be read. The file may be damaged, or it uses an MP3 variant HumScribe cannot decode. Convert it to WAV and try again.
+    FLAC with every 3rd byte randomised after 4 kB     -> LOADED in 13 ms; len 6.000 s; "garbled_flac.flac" is silent, so there are no notes to find.
+    WAV with a randomised fmt chunk                    -> rejected in 1 ms; len 6.000 s; "garbled_wav_header.wav" could not be opened. It may be damaged or in a format HumScribe cannot read (missing fmt or data chunk).
+    0-byte .mp3                                        -> rejected in 0 ms; len 6.000 s; The file "zero_length.mp3" could not be found.
+    MP3 bytes in a file named .wav                     -> rejected in 8 ms; len 6.000 s; "mp3_named_as.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    Opus in an .ogg container (JUCE decodes Vorbis only) -> rejected in 0 ms; len 6.000 s; "opus_in_ogg.ogg" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    a folder named .wav                                -> rejected in 0 ms; len 6.000 s; The file "a_folder.wav" could not be found.
+    MP3 at a non-ASCII path                            -> LOADED in 21 ms; len 6.000 s; Loaded "歌 song.mp3" (6.0 s).
+    FLAC at a non-ASCII path                           -> LOADED in 13 ms; len 6.000 s; Loaded "歌 song.flac" (6.0 s).
+[  OK  ] qa_import_corrupt_and_odd_files_fail_cleanly (1557 ms)
+[ RUN  ] qa_import_real_zero_byte_files_say_empty
+    empty.wav   -> rejected ""empty.wav" is empty (0 bytes)."
+    empty.mp3   -> rejected ""empty.mp3" is empty (0 bytes)."
+    empty.flac  -> rejected ""empty.flac" is empty (0 bytes)."
+[  OK  ] qa_import_real_zero_byte_files_say_empty (11 ms)
+[ RUN  ] qa_import_truncated_wav_keeps_the_audio_that_is_there
+    WAV cut at  40% -> LOADED, 2.40 s (about 2.40 s present) ""cut_40.wav" ends early (the file may be damaged); loaded the first 2.4 s."
+    WAV cut at  70% -> LOADED, 4.20 s (about 4.20 s present) ""cut_70.wav" ends early (the file may be damaged); loaded the first 4.2 s."
+    WAV cut at  95% -> LOADED, 5.70 s (about 5.70 s present) ""cut_95.wav" ends early (the file may be damaged); loaded the first 5.7 s."
+[  OK  ] qa_import_truncated_wav_keeps_the_audio_that_is_there (512 ms)
+[ RUN  ] qa_perf_5min_workflow_all_modes
+    baseline: private 207.6 MB, peak working set 499.3 MB
+    mode        import s  analyse s (CPU s)  20 knob moves s  export ms   notes  private MB  peak WS MB
+    Voice          0.22      6.30 (  6.19)         1.16             0.8      600      288.1      499.3
+    [metric] qa_perf_5min_analyse_s_Voice = 6.3048
+    Drums          0.18      7.59 (  7.44)         2.55             0.8      846      291.1      499.3
+    [metric] qa_perf_5min_analyse_s_Drums = 7.59394
+    Instrument     0.20     10.27 ( 19.69)         4.50             1.6      600      315.0      499.3
+    [metric] qa_perf_5min_analyse_s_Instrument = 10.2711
+    30 more cycles: private 315.0 -> 315.4 MB (+0.4 MB), peak working set 499.3 MB
+    [metric] qa_perf_5min_private_growth_30_cycles_mb = 0.375
+[  OK  ] qa_perf_5min_workflow_all_modes (318366 ms)
+[ RUN  ] qa_ui_every_visible_control_is_bound
+    562 control checks: 0 unbound, 0 without accessible name, 0 outside parent, 0 overlaps, 0 placeholder texts
+[  OK  ] qa_ui_every_visible_control_is_bound (11619 ms)
+[ RUN  ] qa_ui_real_workflow_through_the_editor
+    [real_drums_RealDrum01_07] after import: "Loaded "RealDrum01_07#MIX.wav" (18.5 s)."
+    [real_drums_RealDrum01_07] after Analyze: 111 notes, status "Found 111 notes."
+    [real_drums_RealDrum01_07] double-click on empty grid: 111 -> 112 notes
+    [real_drums_RealDrum01_07] drag note 0 (pitch 36 -> 38) one row down: moved, start shift 0.057 s
+    [real_drums_RealDrum01_07] exported 111 notes (document 111)
+    [real_voice_CSD_ND_alto] after import: "Loaded "CSD_ND_alto_1.wav" (1 min 45 s)."
+    [real_voice_CSD_ND_alto] after Analyze: 162 notes, status "Found 162 notes."
+    [real_voice_CSD_ND_alto] double-click on empty grid: 162 -> 163 notes
+    [real_voice_CSD_ND_alto] drag note 40 (pitch 63 -> 62) one row down: moved, start shift 0.045 s
+    [real_voice_CSD_ND_alto] exported 162 notes (document 162)
+[  OK  ] qa_ui_real_workflow_through_the_editor (4502 ms)
+[ RUN  ] qa_ui_selection_never_points_past_the_document
+    selection after a re-detect, before the change message: 0 indices, 0 past the 5 notes
+[  OK  ] qa_ui_selection_never_points_past_the_document (163 ms)
+[ RUN  ] qa_ui_editor_lifecycle_keeps_the_heap_valid
+    heap valid at start: 1
+    round 0: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+    round 1: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+    round 2: editor live 1, editor deleted 1, after pump 1, processor deleted 1
+[  OK  ] qa_ui_editor_lifecycle_keeps_the_heap_valid (966 ms)
+[ RUN  ] qa_workflow_import_analyse_redetect_quantize_scale_export
+    analysed: 8 notes, F1 1.000
+    sensitivity 0 / 0.5 / 1: 8 / 8 / 8 notes
+    undo steps available after the knob session: 6
+[  OK  ] qa_workflow_import_analyse_redetect_quantize_scale_export (3285 ms)
+[ RUN  ] qa_playback_dense_notes_never_leave_stuck_notes
+    MIDI events emitted: 1024, keys left held: 0
+[  OK  ] qa_playback_dense_notes_never_leave_stuck_notes (283 ms)
+[ RUN  ] qa_state_hostile_huge_times_are_clamped
+    restored 1 notes, timeline 1 s
+    exported note pitch 60 at 0.5 s
+[  OK  ] qa_state_hostile_huge_times_are_clamped (135 ms)
+[ RUN  ] qa_destroy_during_long_instrument_analysis_is_prompt
+    destroyed 100 ms into the analysis of a 600 s / 48 kHz file: destructor took 44 ms
+    destroyed 1000 ms into the analysis of a 600 s / 48 kHz file: destructor took 43 ms
+    [metric] qa_destroy_mid_instrument_analysis_ms = 44.3986
+[  OK  ] qa_destroy_during_long_instrument_analysis_is_prompt (2091 ms)
+[ RUN  ] qa_repeated_analyse_cycles_do_not_grow_memory
+    private bytes after 5 cycles: 91.8 MB, after 40 cycles (x3 modes): 85.9 MB
+    [metric] qa_private_mb_growth_35_cycles = -5.875
+[  OK  ] qa_repeated_analyse_cycles_do_not_grow_memory (159009 ms)
+[ RUN  ] qa_oversized_host_blocks_capture_and_playback
+[  OK  ] qa_oversized_host_blocks_capture_and_playback (184 ms)
+[ RUN  ] analysis_end_to_end_instrument_with_real_ai_engine
+    AI available: yes 
+    [metric] instrument_e2e_f1_synthetic_piano = 1
+    [metric] instrument_e2e_analysis_ms_4_5s_clip = 191.018
+    7 notes, status: Found 7 notes.
+[  OK  ] analysis_end_to_end_instrument_with_real_ai_engine (527 ms)
+[ RUN  ] analysis_end_to_end_voice_and_drums_or_skipped
+    [metric] voice_e2e_f1_synthetic_hum = 1
+    [metric] drums_e2e_f1_synthetic = 0.8
+[  OK  ] analysis_end_to_end_voice_and_drums_or_skipped (544 ms)
+[ RUN  ] analysis_start_cancel_races_and_session_changes
+[  OK  ] analysis_start_cancel_races_and_session_changes (1015 ms)
+[ RUN  ] analysis_destroying_processor_mid_analysis_is_safe
+    [metric] destroy_mid_analysis_ms = 148.563
+    [metric] destroy_mid_analysis_ms = 115.901
+    [metric] destroy_mid_analysis_ms = 117.624
+    [metric] destroy_mid_analysis_ms = 88.239
+    [metric] destroy_mid_analysis_ms = 88.0091
+[  OK  ] analysis_destroying_processor_mid_analysis_is_safe (810 ms)
+[ RUN  ] redetect_is_coalesced_into_one_undo_step
+    [metric] redetect_document_updates_during_drag = 22
+    [metric] redetect_drag_ms = 666.797
+[  OK  ] redetect_is_coalesced_into_one_undo_step (1802 ms)
+[ RUN  ] stress_random_blocks_while_message_thread_toggles_everything
+    [metric] stress_blocks = 486585
+    [metric] stress_message_thread_operations = 2000
+[  OK  ] stress_random_blocks_while_message_thread_toggles_everything (22575 ms)
+[ RUN  ] bypass_during_playback_releases_notes_and_passes_audio
+[  OK  ] bypass_during_playback_releases_notes_and_passes_audio (19 ms)
+[ RUN  ] capture_is_sample_accurate_across_rates_and_block_sizes
+[  OK  ] capture_is_sample_accurate_across_rates_and_block_sizes (184 ms)
+[ RUN  ] capture_auto_stops_at_the_limit
+    status: Recording stopped at the 0.5 s limit. Press Analyze to find the notes.
+[  OK  ] capture_auto_stops_at_the_limit (87 ms)
+[ RUN  ] capture_too_short_take_leaves_session_empty
+[  OK  ] capture_too_short_take_leaves_session_empty (30 ms)
+[ RUN  ] capture_silent_take_is_kept_with_a_warning
+[  OK  ] capture_silent_take_is_kept_with_a_warning (17 ms)
+[ RUN  ] capture_metering_level_clip_and_signal_flags
+[  OK  ] capture_metering_level_clip_and_signal_flags (12 ms)
+[ RUN  ] capture_waveform_peaks_coarse_live_and_hostile_arguments
+[  OK  ] capture_waveform_peaks_coarse_live_and_hostile_arguments (61 ms)
+[ RUN  ] capture_sample_rate_change_mid_take_keeps_clip_rate
+    status: Recording stopped because the audio sample rate changed. 1.0 s was kept.
+[  OK  ] capture_sample_rate_change_mid_take_keeps_clip_rate (88 ms)
+[ RUN  ] capture_works_before_prepare_and_after_repeated_prepare
+[  OK  ] capture_works_before_prepare_and_after_repeated_prepare (14 ms)
+[ RUN  ] muted_notes_are_not_played
+[  OK  ] muted_notes_are_not_played (85 ms)
+[ RUN  ] muted_notes_survive_state_and_are_not_exported
+[  OK  ] muted_notes_survive_state_and_are_not_exported (147 ms)
+[ RUN  ] export_carries_the_chosen_instrument_program
+[  OK  ] export_carries_the_chosen_instrument_program (58 ms)
+[ RUN  ] selection_midi_file_starts_at_its_bar_and_skips_muted
+[  OK  ] selection_midi_file_starts_at_its_bar_and_skips_muted (25 ms)
+[ RUN  ] auto_scale_detects_the_key_and_corrects_notes
+    detected root 0 scale 1 confidence 0.95
+[  OK  ] auto_scale_detects_the_key_and_corrects_notes (1246 ms)
+[ RUN  ] import_wav_formats_rates_and_unicode_names
+[  OK  ] import_wav_formats_rates_and_unicode_names (97 ms)
+[ RUN  ] import_rejections_have_plain_messages_and_keep_the_session
+    rejected: The file "does_not_exist.wav" could not be found.
+    rejected: The file "" could not be found.
+    rejected: "garbage.wav" could not be opened. It may be damaged or in a format HumScribe cannot read. Use WAV, AIFF, FLAC, OGG or MP3.
+    rejected: "empty.wav" contains no audio.
+    rejected: "zero_bytes.wav" is empty (0 bytes).
+    rejected: "too_long.wav" is 10 min 1 s long. Files up to 10 min can be imported. Trim it and try again.
+[  OK  ] import_rejections_have_plain_messages_and_keep_the_session (73 ms)
+[ RUN  ] export_midi_round_trip_pitched_and_drums
+    temp file: HumScribe Melody 100 BPM.mid
+    temp file: HumScribe Drums 100 BPM.mid
+    unwritable: The folder "H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\tests\output\plugin\blocker.txt\sub" could not be created. Choose another location.
+[  OK  ] export_midi_round_trip_pitched_and_drums (32 ms)
+[ RUN  ] state_round_trip_parameters_notes_kind_and_tempo
+[  OK  ] state_round_trip_parameters_notes_kind_and_tempo (103 ms)
+[ RUN  ] state_tolerates_hostile_data
+[  OK  ] state_tolerates_hostile_data (25 ms)
+[ RUN  ] state_restored_off_the_message_thread_is_applied_by_the_timer
+[  OK  ] state_restored_off_the_message_thread_is_applied_by_the_timer (84 ms)
+[ RUN  ] user_settings_first_run_and_ui_preferences
+[  OK  ] user_settings_first_run_and_ui_preferences (878 ms)
+[ RUN  ] tempo_effective_host_manual_detected_and_grid
+[  OK  ] tempo_effective_host_manual_detected_and_grid (11 ms)
+[ RUN  ] qa203_muting_all_notes_releases_sounding_notes_and_host_midi
+[  OK  ] qa203_muting_all_notes_releases_sounding_notes_and_host_midi (95 ms)
+[ RUN  ] qa204_muting_the_recording_fades_instead_of_clicking
+    [metric] qa204_worst_sample_step = 0.000976562
+[  OK  ] qa204_muting_the_recording_fades_instead_of_clicking (23 ms)
+[ RUN  ] recording_while_host_sends_no_audio_explains_what_to_do
+[  OK  ] recording_while_host_sends_no_audio_explains_what_to_do (930 ms)
+[ RUN  ] recording_while_host_processes_is_not_flagged
+[  OK  ] recording_while_host_processes_is_not_flagged (1682 ms)
+[ RUN  ] instruments_piano_samples_decode
+    [metric] piano_decode_seconds = 0.396948
+    [metric] piano_wait_seconds = 0.398871
+    [metric] piano_memory_mb = 27.3491
+    [metric] piano_embedded_mb = 1.865
+[  OK  ] instruments_piano_samples_decode (399 ms)
+[ RUN  ] instruments_render_clean_and_release
+[  OK  ] instruments_render_clean_and_release (841 ms)
+[ RUN  ] instruments_acoustic_piano_uses_samples
+[  OK  ] instruments_acoustic_piano_uses_samples (444 ms)
+[ RUN  ] instruments_release_time
+    [metric] release_s_Acoustic Piano = 0.667271
+    [metric] release_s_Soft Piano = 0.47225
+    [metric] release_s_Guitar = 0.0879167
+    [metric] release_s_Violin = 0.769875
+    [metric] release_s_Flute = 0.478854
+    [metric] release_s_Harmonium = 0.443771
+[  OK  ] instruments_release_time (444 ms)
+[ RUN  ] instruments_pitch_accuracy
+    [metric] cents_Acoustic Piano_57 = -0.2
+    [metric] cents_Acoustic Piano_72 = -1
+    [metric] cents_Acoustic Piano_91 = 6
+    [metric] cents_Soft Piano_57 = 0
+    [metric] cents_Soft Piano_72 = 0
+    [metric] cents_Soft Piano_91 = 0
+    [metric] cents_Guitar_57 = 0.4
+    [metric] cents_Guitar_72 = 0.5
+    [metric] cents_Violin_57 = -0.3
+    [metric] cents_Violin_72 = 0.1
+    [metric] cents_Violin_91 = -6.2
+    [metric] cents_Flute_72 = 0
+    [metric] cents_Flute_91 = 0
+    [metric] cents_Harmonium_57 = -0.1
+    [metric] cents_Harmonium_72 = 1.5
+    [metric] cents_Harmonium_91 = -3
+[  OK  ] instruments_pitch_accuracy (5775 ms)
+[ RUN  ] instruments_loudness_matches
+    [metric] rms_db_Acoustic Piano = -23.2971
+    [metric] rms_db_Soft Piano = -23.3366
+    [metric] rms_db_Guitar = -23.1606
+    [metric] rms_db_Violin = -23.3685
+    [metric] rms_db_Flute = -23.336
+    [metric] rms_db_Harmonium = -23.4148
+[  OK  ] instruments_loudness_matches (396 ms)
+[ RUN  ] instruments_velocity_changes_level
+    [metric] velocity_range_db_Acoustic Piano = 7.20723
+    [metric] velocity_range_db_Soft Piano = 6.4067
+    [metric] velocity_range_db_Guitar = 6.3701
+    [metric] velocity_range_db_Violin = 6.73183
+    [metric] velocity_range_db_Flute = 6.67239
+    [metric] velocity_range_db_Harmonium = 6.52655
+[  OK  ] instruments_velocity_changes_level (448 ms)
+[ RUN  ] instruments_cpu_16_voices
+    [metric] cpu_percent_16_voices_Acoustic Piano = 1.10383
+    [metric] cpu_percent_16_voices_Soft Piano = 2.21919
+    [metric] cpu_percent_16_voices_Guitar = 0.792177
+    [metric] cpu_percent_16_voices_Violin = 2.70523
+    [metric] cpu_percent_16_voices_Flute = 2.54959
+    [metric] cpu_percent_16_voices_Harmonium = 1.58293
+    [metric] cpu_percent_16_voices_worst = 2.70523
+[  OK  ] instruments_cpu_16_voices (524 ms)
+[ RUN  ] instruments_switch_while_sounding
+[  OK  ] instruments_switch_while_sounding (569 ms)
+[ RUN  ] instruments_soft_piano_identical_to_original
+    [metric] soft_piano_max_diff = 0
+[  OK  ] instruments_soft_piano_identical_to_original (12 ms)
+[ RUN  ] instruments_wavetables_band_limited
+    [metric] wavetable_alias_db = -113.684
+    [metric] wavetable_alias_db = -113.685
+    [metric] wavetable_alias_db = -113.685
+[  OK  ] instruments_wavetables_band_limited (956 ms)
+[ RUN  ] instruments_hostile_rates_and_polyphony
+[  OK  ] instruments_hostile_rates_and_polyphony (1483 ms)
+[ RUN  ] instruments_piano_loop_is_seamless
+    [metric] piano_loop_worst_step_over_local_rms = 3.70593
+[  OK  ] instruments_piano_loop_is_seamless (536 ms)
+[ RUN  ] bus_layouts_accept_every_mono_stereo_pairing
+[  OK  ] bus_layouts_accept_every_mono_stereo_pairing (11 ms)
+[ RUN  ] monitor_mono_in_stereo_out_reaches_both_sides
+[  OK  ] monitor_mono_in_stereo_out_reaches_both_sides (20 ms)
+[ RUN  ] monitor_stereo_in_mono_out_is_the_mix
+[  OK  ] monitor_stereo_in_mono_out_is_the_mix (12 ms)
+[ RUN  ] playback_emits_sample_accurate_ordered_midi_and_synth_audio
+    pitched: 19 on/off pairs, synth peak 0.220
+    drums: 19 on/off pairs, synth peak 0.509
+[  OK  ] playback_emits_sample_accurate_ordered_midi_and_synth_audio (205 ms)
+[ RUN  ] playback_stop_seek_release_and_edits_never_leave_stuck_notes
+[  OK  ] playback_stop_seek_release_and_edits_never_leave_stuck_notes (68 ms)
+[ RUN  ] playback_nothing_to_play_and_empty_input_messages
+    empty-input message: There is no audio yet. Record something or import a file, then press Analyze.
+[  OK  ] playback_nothing_to_play_and_empty_input_messages (11 ms)
+[ RUN  ] monitor_on_passes_input_and_off_mutes_it
+[  OK  ] monitor_on_passes_input_and_off_mutes_it (34 ms)
+[ RUN  ] audition_plays_immediately_through_the_preview_synth
+[  OK  ] audition_plays_immediately_through_the_preview_synth (20 ms)
+[ RUN  ] processblock_cost_metrics
+    [metric] processBlock_us_per_512_idle_mean = 5.62617
+    [metric] processBlock_us_per_512_idle_max = 389.5
+    [metric] processBlock_us_per_512_recording_mean = 5.71907
+    [metric] processBlock_us_per_512_recording_max = 49.3
+    [metric] processBlock_us_per_512_playing16_mean = 219.757
+    [metric] processBlock_us_per_512_playing16_max = 1321.2
+    [metric] block_budget_us_at_48k = 10666.7
+[  OK  ] processblock_cost_metrics (808 ms)
+[ RUN  ] processor_constructs_and_processes_silence
+[  OK  ] processor_constructs_and_processes_silence (24 ms)
+
+92 test(s) run, 4 failed
