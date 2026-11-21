@@ -244,6 +244,59 @@ This is display-only and is not filed as a defect.
 
 ## 6. Defects
 
+No Critical or High defects. Numbering continues from pass 2 (QA-1xx); QA-2xx is this pass. Every
+regression test below fails on `1beb45e` and should pass once the defect is fixed. Unless noted, the
+tests are in `tests/plugin/qa3_features.cpp` (`HumScribeProcessorTests.exe <name>`).
+
+| ID | Sev. | Defect | Repro | Regression test |
+|---|---|---|---|---|
+| QA-201 | **Medium** | Auto scale correction lowers note accuracy on real recordings: CSD F1 0.688 → 0.626 and MAESTRO 0.724 → 0.612, although the key is found correctly in 14/14 files. It also snaps at any confidence (18 % on a chromatic cluster). The manual says off-key notes are "corrected automatically". | Set `HS_QA_DATA` and run `hs_tests_qa qa3_autoscale_real_singing_csd`. | `qa3_autoscale_real_singing_csd` (tests/qa, `hs_tests_qa`) |
+| QA-202 | Low | Paste ignores the drums/pitched kind of the clipboard. Drum hits become low melody notes; a melody becomes congas/agogo on channel 10. There is no warning or conversion. | Copy hits in a Drums take, open a Voice take, then Ctrl+V. | `qa3_paste_between_drums_and_pitched` |
+| QA-203 | Low | The toolbar "mute all notes" button does not silence notes that are already sounding: a held note plays on to its end. MIDI note-ons are still sent to the host while muted. | Play a long note, then click the speaker next to Sound. | `qa3_all_notes_mute_button_mid_playback` |
+| QA-204 | Low | Muting or unmuting the recording during playback is a hard cut, an audible click: a step of 0.43 vs 0.014 normally. A ~5 ms fade would fix it. | Play the recording and click the speaker under "Audio". | `qa3_recording_mute_mid_playback_click` |
+| QA-205 | Low | A phrase cannot be pasted after the end of the take. The playhead is clamped to the timeline, so the paste lands on top of the last notes. | Notes end at 1.9 s; click the ruler at bar 2 (2.0 s), then Ctrl+V. The paste lands at 1.875 s. | `qa3_paste_after_the_last_note_is_possible` |
+| QA-206 | Low | Copying a selection of only muted notes shows "1 note copied…" and the error "Select some notes that are not muted first." at once. The internal copy works but the system copy does not. "Drag notes" stays enabled for such a selection. | Mute a note, select only it, then Ctrl+C. | `qa3_copy_muted_only_selection` |
+| QA-207 | Low | The two new mute buttons and "Use detected key" change parameters without `beginChangeGesture`/`endChangeGesture`. Hosts may not record these clicks as automation or as undoable steps. | Click the mute button with an `AudioProcessorListener` attached. | `qa3_toolbar_mute_buttons_send_change_gestures` |
+| QA-208 | Low | LV2: the bundle declares a preset with an empty name. The LV2 ports are fixed at stereo in/out, but `DAW-Compatibility.md` says "any mono/stereo pairing" without limiting that to VST3 and the app. | Read `HumScribe.lv2/manifest.ttl`. | `qa3_lv2_bundle_ttl_review` (tests/qa) |
+| QA-209 | Low | At the minimum window size with Advanced open, the input meter (and its clip light) sticks 5 px out of the piano-roll panel. This is cosmetic and new with the added toolbar buttons. | Use 820×540 with Advanced open (`qa3/toolbar_min_adv.png`). | `qa3_toolbar_at_smallest_size` |
+| QA-210 | Low | At the default preview level, an 8-note chord at full velocity peaks above 0 dBFS: Acoustic Piano 1.03, Guitar 1.15 (16 notes: up to 1.38). The old Soft Piano peaks at 0.64. There is no limiter, so the Standalone output clips. | Play an 8-note chord at velocity 127 with Guitar. | `qa3_instrument_peak_levels_by_chord_size` |
+| QA-211 | Low | With every note muted, Export MIDI (click or drag) reports success and writes a MIDI file with 0 notes, with no message. An empty document is refused with "There are no notes to export yet". | Mute all notes, then Export. | `qa3_export_with_every_note_muted_explains` |
+
+Observed but not filed:
+* `decode_speed_30s` has a timing flake (section 3).
+* There was one non-reproducible 11.2 ms processBlock spike (section 4.2).
+* The "Drag notes" button has no label at the minimum and default sizes (section 4.3).
+* The detected-key atomics can tear (section 5).
+
 ## 7. Regression status of earlier features
 
+**No regression found.**
+* **QA regression tests from earlier passes** are compiled into `HumScribeProcessorTests` and all pass on
+  `1beb45e` (68/68). These include QA-007, QA-101 and QA-103, the pass-2 workflow, import, format, UI and
+  performance tests, and QA-005 (stuck notes) and QA-006 (hostile times).
+* **UI snapshot checks:** 66/66 pass.
+* **DSP and drums:** the pass-1 QA-001 and QA-002 checks are part of `hs_tests_dsp` (23/23) and
+  `hs_tests_qa`.
+* **Muted-flag change in `NoteDocument::toValueTree`:** older saved states have no muted field. The code
+  handles this (`fields.size() > 5`), and the authors' state tests pass. QA did not load a real 1.0.0
+  project file.
+* **Voice and Instrument F1 without auto scale:** CSD 0.688 at default settings. Pass 2 reported 0.69 with
+  the same metric. MAESTRO is 0.724, against 0.72 in pass 2. Nothing changed.
+* **Build warnings:** 0, down from 2 in pass 2 (QA-104 is fixed).
+
 ## 8. Not tested
+* **Any real DAW**, including FL Studio, the priority host:
+  * the real OS drag of "Drag notes" or "Export MIDI" into a piano roll;
+  * host automation and undo of the new parameters (QA-207 is code-level only);
+  * MIDI from an effect plugin.
+* **Explorer's own Paste:** QA verified the clipboard contents and copied the file the same way; Explorer was
+  not automated.
+* **How the six sounds sound:** there was no listening test. QA measured levels, CPU, clicks, NaN and stuck
+  notes only.
+* **pluginval on any LV2 bundle** (shadowed by the installed 1.0.0, as the brief says; done by the lead).
+  The LV2 review is static (TTL).
+* **Memory** of the sample bank, measured on its own.
+* **The context menu items** (Mute, Copy, Cut, Paste). They call the same functions as the keys, which were
+  tested.
+* **Mouse-driven mute or drag**; synthetic key events were used.
+* **High-DPI rendering** of the new icons.
