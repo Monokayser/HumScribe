@@ -1,12 +1,33 @@
 # Final QA summary: HumScribe 1.0.0
 
-Date: 2026-11-16. Release build `dist\HumScribe-1.0.0-Windows-x64-Setup.exe`, built from commit
+Date: 2026-11-22 (first release build 2026-11-16). Release build `dist\HumScribe-1.0.0-Windows-x64-Setup.exe`, built from commit
 `e81b381` plus a packaging-script fix, by `scripts\package-windows.ps1`.
 
 **Verdict: release with known limitations.** All critical, high and medium defects found by the
 two independent QA passes are fixed and covered by regression tests. QA pass 2 named three
 conditions: QA-101 fixed (done), QA-010 fixed (done), and **a manual check in FL Studio, which is
 still open** because no DAW is installed on the build machine.
+
+## Release-build verification after QA pass 3 (lead, 2026-11-22)
+
+Built by `scripts\package-windows.ps1` from commit `9dfa1f7`.
+
+| Check | Result |
+|---|---|
+| Test suites on the release build | **178 tests, 0 failed**: core 14, DSP 23, AI 30, QA 18, processor 93 |
+| Real-recording QA suite (`HS_QA_DATA`), dev build of the same code | 18/18 |
+| UI snapshot checks | 66/66 |
+| pluginval strictness 10, staged VST3 and LV2 | SUCCESS (both; the LV2 run loaded the staged bundle) |
+| Silent per-user install (`/CURRENTUSER`) | Exit 0; AI runtime only in `%LOCALAPPDATA%\Programs\Common\HumScribe`, no DLL copies in the plugin bundles |
+| pluginval strictness 10, **installed** VST3 and LV2 | SUCCESS (both) |
+| Installed standalone app | Window after 4.4 s; loads `onnxruntime.dll` from the shared runtime folder; closes with exit 0 |
+| Silent uninstall | Exit 0; VST3, LV2, runtime, app, uninstall and publisher registry keys all removed |
+| SHA-256 checksums | Both files match `SHA256SUMS.txt` |
+
+```
+3b69bb6acfd9fd9b5f74f6114dd884bfda5aa43ffd50c24676e2a19989a381ca  HumScribe-1.0.0-Windows-x64-Setup.exe
+1f7af4de9f7a8ca89d78ba90e56799836fa92971f7678c6abe79d280588dff4d  HumScribe-1.0.0-Windows-x64.zip
+```
 
 ## Release-build verification (lead, 2026-11-16)
 

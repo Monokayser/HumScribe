@@ -97,12 +97,19 @@ plugin opens inside the DAW without it.
 
 ## 7. Size
 
+Release build with link-time optimisation (`juce_recommended_lto_flags`), 2026-11-22. Since QA pass 3,
+the binaries also embed the CC0 acoustic-piano samples (1.9 MB).
+
 | File | Size |
 |---|---|
-| `HumScribe.vst3` (plugin binary, model embedded) | 11.0 MB |
-| `HumScribe.exe` (standalone) | 10.5 MB |
-| `onnxruntime.dll` (shipped next to each binary) | 19.7 MB |
-| Installer | about 16 MB |
+| `HumScribe.vst3` (plugin binary, model and piano samples embedded) | 12.0 MB |
+| `HumScribe.dll` (LV2) and `HumScribe.exe` (standalone) | 11.7 MB each |
+| Shared AI runtime (`onnxruntime.dll` 19.7 MB + 4 VC runtime DLLs), installed **once** in `Common Files\HumScribe` | 20.4 MB |
+| Installed total, all three formats | about 56 MB (about 97 MB with one runtime copy per format, as before) |
+| Installer | 20.1 MB (previous build: 25.3 MB) |
+| Zip | 24.8 MB (previous build: 35.3 MB) |
+
+LTO made the binaries about 7 % smaller.
 
 ## 8. Not measured
 

@@ -47,10 +47,11 @@ Also included:
 - **Clearer icon** at taskbar and title-bar sizes.
 
 ## Verification summary
-- 121 automated tests pass on the release build: 10 core, 23 DSP, 30 AI, 13 QA and 45 processor.
+- 178 automated tests pass on the release build: 14 core, 23 DSP, 30 AI, 18 QA and 93 processor.
 - The headless UI snapshot tool passes 66 checks.
-- pluginval at strictness 10: SUCCESS for VST3 and LV2.
-- Two independent QA passes; all their defects are fixed. See `docs/qa/Final-QA-Summary.md`.
+- pluginval at strictness 10: SUCCESS for VST3 and LV2, both as built and as installed.
+- Per-user install, launch and uninstall verified; the uninstall leaves nothing behind.
+- Three independent QA passes; all their defects are fixed. See `docs/qa/Final-QA-Summary.md`.
 
 ## Known limitations
 - **Not yet tried in any DAW**, including FL Studio. It is validated with pluginval and as a
