@@ -47,7 +47,7 @@ HumScribe 1.0.0 (an earlier build) is installed for all users. QA did not modify
 The clean Release build of `1beb45e` (all targets) has **0 compiler warnings**. Pass 2 had 2.
 
 QA's new code:
-* `tests/plugin/qa3_features.cpp`: 23 tests, using the real processor and editor headlessly.
+* `tests/plugin/qa3_features.cpp`: 22 tests, using the real processor and editor headlessly.
 * `tests/plugin/qa3_win_clipboard.cpp`: reads the Win32 clipboard back.
 * `tests/qa/qa3_autoscale.cpp`: synthetic and real-data key detection and auto scale.
 * `tests/qa/qa3_lv2_ttl.cpp`: review of the generated LV2 TTL.
@@ -69,6 +69,19 @@ All suites were run on `1beb45e` before any QA pass-3 code was added.
 
 Logs: `results3/hs_tests_*.txt`, `processor_tests_baseline.txt`, `ui_snapshot.txt`.
 
+**After merging `main` (77246ff), everything was rebuilt (0 warnings) and run:**
+
+| Suite | Result |
+|---|---|
+| hs_tests_core | 13/13 |
+| hs_tests_dsp | 23/23 |
+| hs_tests_ai | 30/30 |
+| hs_tests_qa | 18 run, 16 pass. All pass-1 and pass-2 real-data QA tests pass. The 2 failures are QA's open regression tests for QA-201 and QA-208. |
+| HumScribeProcessorTests | 92 run, 88 pass. This covers all 68 earlier tests, the lead's 2 new `qa203_`/`qa204_` tests and 18 of QA's 22 qa3 tests. The 4 failures are QA's open regression tests for QA-205, QA-209, QA-210 and QA-211. |
+| HumScribeUiSnapshot | 66/66 |
+
+Logs: `results3/merged_*.txt`.
+
 ## 4. Feature-by-feature results
 
 QA pass-3 test logs: `results3/processor_qa3*.txt`, `results3/hs_tests_qa_qa3*.txt`. Each failing QA test
@@ -82,7 +95,7 @@ is a regression test for a defect in section 6.
   * The selection is kept.
   * Muted notes are drawn hollow and grey, with a speaker-off icon when the note is tall enough. They stay
     clearly visible and the selected ones have a white outline. Reviewed in
-    `qa3/toolbar_*.png` and `mute_all_muted.png`.
+    `results3/png/toolbar_*.png` and `mute_all_muted.png`.
   * Muted notes are not played, not exported, not in the selection file and not on the clipboard file.
     Mute flags survive the saved state and an undo after a re-detect.
   * Tests: `qa3_mute_key_m_toggles_and_is_undoable`, `qa3_redetect_replaces_muted_notes_and_undo_restores_them`.
@@ -162,7 +175,7 @@ is a regression test for a defect in section 6.
     last note (QA-205).
   * Drum hits pasted into a melody become C2/D2/F#2 notes. A melody pasted into a drum take becomes
     "Low Conga" / "High Agogo" lanes and is exported on channel 10 (QA-202, screenshot
-    `qa3/paste_melody_into_drums.png`).
+    `results3/png/paste_melody_into_drums.png`).
   * Copying only muted notes says "1 note copied" and shows the error "Select some notes that are not
     muted first." at the same time (QA-206).
 * **Drag notes (toolbar):** it is disabled with no selection and enabled with one. The label "Drag notes" is
@@ -177,7 +190,7 @@ is a regression test for a defect in section 6.
   3 pitch classes give no key. Muted notes are ignored. NaN, zero-length, reversed and 1e9-s notes are safe.
 * **"Use detected key":** it copies the key, turns auto off, and is one undo step.
 * **Advanced > Pitch:** it shows "Detected key: C major (95 % sure). Notes are moved into this scale." Key
-  and Scale are disabled while auto is on. Screenshots: `qa3/advanced_content_auto_on.png` and `_off.png`.
+  and Scale are disabled while auto is on. Screenshots: `results3/png/advanced_content_auto_on.png` and `_off.png`.
 * **Real data:** QA used the plugin defaults and applied exactly the processor's code path. Detected key =
   key of the reference notes in **14/14** files.
 
@@ -200,7 +213,7 @@ is a regression test for a defect in section 6.
 * It disappears as soon as blocks arrive ("Recording - press Stop…").
 * It comes back if the host stops during the take, and the take is kept.
 
-Screenshot `qa3/waiting_for_host_audio.png`. Test: `qa3_waiting_for_host_audio_hint_in_the_editor`. The
+Screenshot `results3/png/waiting_for_host_audio.png`. Test: `qa3_waiting_for_host_audio_hint_in_the_editor`. The
 authors' two tests also pass.
 
 ### 4.6 LV2 and bus pairing: works (VST3/app), with one doc/cosmetic Low.
@@ -305,7 +318,7 @@ tests are in `tests/plugin/qa3_features.cpp` (`HumScribeProcessorTests.exe <name
 | QA-206 | Low | Copying a selection of only muted notes shows "1 note copied…" and the error "Select some notes that are not muted first." at once. The internal copy works but the system copy does not. "Drag notes" stays enabled for such a selection. | Mute a note, select only it, then Ctrl+C. | `qa3_copy_muted_only_selection` |
 | QA-207 | Low | The two new mute buttons and "Use detected key" change parameters without `beginChangeGesture`/`endChangeGesture`. Hosts may not record these clicks as automation or as undoable steps. | Click the mute button with an `AudioProcessorListener` attached. | `qa3_toolbar_mute_buttons_send_change_gestures` |
 | QA-208 | Low | LV2: the bundle declares a preset with an empty name. The LV2 ports are fixed at stereo in/out, but `DAW-Compatibility.md` says "any mono/stereo pairing" without limiting that to VST3 and the app. | Read `HumScribe.lv2/manifest.ttl`. | `qa3_lv2_bundle_ttl_review` (tests/qa) |
-| QA-209 | Low | At the minimum window size with Advanced open, the input meter (and its clip light) sticks 5 px out of the piano-roll panel. This is cosmetic and new with the added toolbar buttons. | Use 820×540 with Advanced open (`qa3/toolbar_min_adv.png`). | `qa3_toolbar_at_smallest_size` |
+| QA-209 | Low | At the minimum window size with Advanced open, the input meter (and its clip light) sticks 5 px out of the piano-roll panel. This is cosmetic and new with the added toolbar buttons. | Use 820×540 with Advanced open (`results3/png/toolbar_min_adv.png`). | `qa3_toolbar_at_smallest_size` |
 | QA-210 | Low | At the default preview level, an 8-note chord at full velocity peaks above 0 dBFS: Acoustic Piano 1.03, Guitar 1.15 (16 notes: up to 1.38). The old Soft Piano peaks at 0.64. There is no limiter, so the Standalone output clips. | Play an 8-note chord at velocity 127 with Guitar. | `qa3_instrument_peak_levels_by_chord_size` |
 | QA-211 | Low | With every note muted, Export MIDI (click or drag) reports success and writes a MIDI file with 0 notes, with no message. An empty document is refused with "There are no notes to export yet". | Mute all notes, then Export. | `qa3_export_with_every_note_muted_explains` |
 | QA-212 | Low | `scripts\package-windows.ps1` hangs after "Building (Release)..." for as long as MSBuild's reused worker nodes stay alive, because `Start-Process -Wait` waits for the whole process tree. | Run the script on a machine where node reuse is on (the default). | none (script; see section 4.8) |
