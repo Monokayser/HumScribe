@@ -105,24 +105,27 @@ if (-not $SkipTests) {
 # --- Stage ------------------------------------------------------------------
 $stage = Join-Path $dist 'stage'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-New-Item -ItemType Directory -Force "$stage\VST3", "$stage\LV2", "$stage\Standalone", "$stage\Docs" | Out-Null
+New-Item -ItemType Directory -Force "$stage\VST3", "$stage\LV2", "$stage\Standalone", "$stage\Runtime", "$stage\Docs" | Out-Null
 
 $redist = Find-VcRedistDir
 $runtimeDlls = 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'
 
 Copy-Item -Recurse (Join-Path $art 'VST3\HumScribe.vst3') "$stage\VST3\"
-$vstBin = "$stage\VST3\HumScribe.vst3\Contents\x86_64-win"
 Copy-Item -Recurse (Join-Path $art 'LV2\HumScribe.lv2') "$stage\LV2\"
-$lv2Bin = "$stage\LV2\HumScribe.lv2"
 Copy-Item (Join-Path $art 'Standalone\HumScribe.exe') "$stage\Standalone\"
-Copy-Item (Join-Path $art 'Standalone\onnxruntime.dll') "$stage\Standalone\"
-foreach ($d in $runtimeDlls) {
-    Copy-Item (Join-Path $redist $d) $vstBin
-    Copy-Item (Join-Path $redist $d) $lv2Bin
-    Copy-Item (Join-Path $redist $d) "$stage\Standalone\"
+
+# One shared copy of the AI runtime (ONNX Runtime + the VC++ runtime it needs) for all three builds;
+# the build copies onnxruntime.dll next to each binary for development, so remove those copies here.
+Copy-Item (Join-Path $art 'Standalone\onnxruntime.dll') "$stage\Runtime\"
+foreach ($d in $runtimeDlls) { Copy-Item (Join-Path $redist $d) "$stage\Runtime\" }
+foreach ($bin in @("$stage\VST3\HumScribe.vst3\Contents\x86_64-win", "$stage\LV2\HumScribe.lv2")) {
+    foreach ($d in @('onnxruntime.dll') + $runtimeDlls) {
+        $f = Join-Path $bin $d
+        if (Test-Path $f) { Remove-Item -Force $f }
+    }
 }
-foreach ($bin in @($vstBin, $lv2Bin, "$stage\Standalone")) {
-    if (-not (Test-Path (Join-Path $bin 'onnxruntime.dll'))) { throw "onnxruntime.dll missing in $bin" }
+foreach ($d in @('onnxruntime.dll') + $runtimeDlls) {
+    if (-not (Test-Path (Join-Path "$stage\Runtime" $d))) { throw "$d missing in the staged Runtime folder" }
 }
 
 foreach ($f in 'User-Manual.html', 'Installation-Guide.md', 'Release-Notes.md') {

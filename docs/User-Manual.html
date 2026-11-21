@@ -115,10 +115,21 @@
 </ul>
 
 <h2 id="drag">Moving notes into your DAW</h2>
+<h3>Into FL Studio's piano roll</h3>
+<ol>
+  <li>In HumScribe, select the notes you want (click, <kbd>Shift</kbd>+click, or drag a box; <kbd>Ctrl</kbd>+<kbd>A</kbd> for all).</li>
+  <li><b>Either</b> drag the <b>Drag notes</b> button (toolbar) onto FL Studio's piano roll,
+      <b>or</b> press <kbd>Ctrl</kbd>+<kbd>C</kbd> in HumScribe, then in FL Studio's piano roll press <kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>V</kbd>
+      (<i>Paste from MIDI clipboard</i> in the piano roll menu). Plain <kbd>Ctrl</kbd>+<kbd>V</kbd> in FL Studio only pastes notes copied inside FL Studio.</li>
+  <li>FL Studio shows its <i>MIDI import</i> dialog. Tick <b>Blend with existing data</b> to <b>add</b> the notes; without it FL Studio replaces the notes already in that piano roll.</li>
+</ol>
+<div class="tip">Want all the notes? Drag the big <b>3 · Export MIDI</b> button instead (or click it to save a <code>.mid</code> file).
+The notes keep their place in the bar: a note on beat 3 lands on beat 3.</div>
+<h3>Into other DAWs and programs</h3>
 <ul>
-  <li><b>All notes</b>: drag the <b>3 · Export MIDI</b> button onto FL Studio's piano roll or playlist (or any DAW), or click it to save a <code>.mid</code> file.</li>
-  <li><b>Only some notes</b>: select them, then drag the <b>Drag notes</b> button in the toolbar onto your DAW's piano roll. The selection keeps its place in the bar (a note on beat 3 lands on beat 3).</li>
-  <li><b>Copy and paste</b>: <kbd>Ctrl</kbd>+<kbd>C</kbd> also puts a MIDI file of the selection on the Windows clipboard, so it can be pasted into File Explorer or into programs that accept pasted files. FL Studio's piano roll itself takes notes by dragging, so use <b>Drag notes</b> for it.</li>
+  <li>Drag <b>Drag notes</b> (selection) or <b>Export MIDI</b> (everything) onto a MIDI track or clip, as you would drop any <code>.mid</code> file.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>C</kbd> puts the selection on the Windows clipboard both as MIDI data and as a <code>.mid</code> file, so programs that paste MIDI, and File Explorer, can take it.</li>
+  <li>Muted notes are never included.</li>
 </ul>
 
 <h2 id="advanced">Advanced settings</h2>

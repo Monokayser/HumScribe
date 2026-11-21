@@ -31,7 +31,7 @@ juce_add_plugin(HumScribe
     DESCRIPTION "Turn humming, singing, drums and instruments into editable MIDI"
     # App icon (window, taskbar, Start menu); regenerate with scripts/make-icon.py
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon/icon_1024.png"
-    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon/icon_256.png")
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon/icon_small_32.png")   # bold minimal variant for the taskbar
 
 file(GLOB_RECURSE HS_PLUGIN_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp"
@@ -70,6 +70,7 @@ target_link_libraries(HumScribe
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags      # link-time optimisation: smaller, faster binaries
         juce::juce_recommended_warning_flags)
 
 # Headless tools that link the plugin's shared code (processor + editor + JUCE):

@@ -3,8 +3,10 @@
 ;   /DAppVersion=1.0.0  /DStageDir=<abs path>  /DOutputDir=<abs path>
 ;
 ; Layout installed:
-;   <VST3 folder>\HumScribe.vst3\                      (bundle; onnxruntime + VC runtime inside x86_64-win)
-;   {app}\HumScribe.exe + onnxruntime.dll + VC runtime  (standalone app, optional)
+;   <VST3 folder>\HumScribe.vst3\                      (VST3 bundle)
+;   <LV2 folder>\HumScribe.lv2\                        (LV2 bundle)
+;   Common Files\HumScribe\                           (shared AI runtime: onnxruntime + VC++ runtime, once)
+;   {app}\HumScribe.exe                                (standalone app, optional; uses the shared runtime)
 ;   {app}\Docs\                                        (manual, licences)
 ; User settings live in %APPDATA%\HumScribe and are never touched by setup or uninstall.
 
@@ -66,7 +68,28 @@ Name: "standalone"; Description: "Standalone app (record and convert without a D
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut for the standalone app"; Components: standalone; Flags: unchecked
 
+[InstallDelete]
+; Versions before 1.0.1 kept a private copy of the AI runtime inside every plugin and the app.
+; It now lives once in the shared runtime folder, so remove the old copies on upgrade.
+Type: files; Name: "{code:GetVst3Dir}\HumScribe.vst3\Contents\x86_64-win\onnxruntime.dll"
+Type: files; Name: "{code:GetVst3Dir}\HumScribe.vst3\Contents\x86_64-win\msvcp140.dll"
+Type: files; Name: "{code:GetVst3Dir}\HumScribe.vst3\Contents\x86_64-win\msvcp140_1.dll"
+Type: files; Name: "{code:GetVst3Dir}\HumScribe.vst3\Contents\x86_64-win\vcruntime140.dll"
+Type: files; Name: "{code:GetVst3Dir}\HumScribe.vst3\Contents\x86_64-win\vcruntime140_1.dll"
+Type: files; Name: "{code:GetLv2Dir}\HumScribe.lv2\onnxruntime.dll"
+Type: files; Name: "{code:GetLv2Dir}\HumScribe.lv2\msvcp140.dll"
+Type: files; Name: "{code:GetLv2Dir}\HumScribe.lv2\msvcp140_1.dll"
+Type: files; Name: "{code:GetLv2Dir}\HumScribe.lv2\vcruntime140.dll"
+Type: files; Name: "{code:GetLv2Dir}\HumScribe.lv2\vcruntime140_1.dll"
+Type: files; Name: "{app}\onnxruntime.dll"
+Type: files; Name: "{app}\msvcp140.dll"
+Type: files; Name: "{app}\msvcp140_1.dll"
+Type: files; Name: "{app}\vcruntime140.dll"
+Type: files; Name: "{app}\vcruntime140_1.dll"
+
 [Files]
+; Shared AI runtime (ONNX Runtime + its VC++ runtime), installed once for the plugins and the app.
+Source: "{#StageDir}\Runtime\*"; DestDir: "{code:GetRuntimeDir}"; Flags: ignoreversion
 ; VST3 bundle: copied as a whole folder into the chosen VST3 directory.
 Source: "{#StageDir}\VST3\HumScribe.vst3\*"; DestDir: "{code:GetVst3Dir}\HumScribe.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 ; LV2 bundle (standard Windows LV2 folder)
@@ -89,6 +112,7 @@ Filename: "{app}\Docs\User-Manual.html"; Description: "Read the quick start guid
 ; Only the folders setup created. %APPDATA%\HumScribe (your settings) is kept on purpose.
 Type: filesandordirs; Name: "{code:GetVst3Dir}\HumScribe.vst3"
 Type: filesandordirs; Name: "{code:GetLv2Dir}\HumScribe.lv2"
+Type: filesandordirs; Name: "{code:GetRuntimeDir}"
 
 [Registry]
 ; Listed first on purpose: uninstall undoes these entries in reverse order, so the publisher key
@@ -120,6 +144,15 @@ begin
     Result := ExpandConstant('{commoncf64}\LV2')
   else
     Result := ExpandConstant('{userappdata}\LV2');
+end;
+
+function GetRuntimeDir(Param: String): String;
+begin
+  // Must match findAiRuntime() in PluginProcessor.cpp.
+  if IsAdminInstallMode() then
+    Result := ExpandConstant('{commoncf64}\HumScribe')
+  else
+    Result := ExpandConstant('{localappdata}\Programs\Common\HumScribe');
 end;
 
 function SettingsRoot(): Integer;

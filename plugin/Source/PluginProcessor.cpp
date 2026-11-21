@@ -252,6 +252,35 @@ namespace
 }
 
 //==============================================================================
+namespace
+{
+    /** Where the AI runtime (ONNX Runtime) is looked for, in order:
+         1. next to this module (development builds; also a self-contained copy if someone puts one there).
+            On Windows currentExecutableFile is the module containing this code (GetModuleHandleEx
+            FROM_ADDRESS in juce_Threads_windows), i.e. the .vst3/.dll inside a host, not the host's .exe;
+         2. the shared folder the installer uses for all users: Common Files\HumScribe;
+         3. the shared folder of a "me only" install: %LOCALAPPDATA%\Programs\Common\HumScribe.
+        One shared copy serves the VST3, LV2 and Standalone builds, so it is installed once, not three
+        times. When nothing is found, the first location is returned so the error message names it. */
+    juce::File findAiRuntime()
+    {
+        const auto sibling = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                                 .getSiblingFile (HS_ORT_RUNTIME_NAME);
+        juce::Array<juce::File> candidates { sibling };
+       #if JUCE_WINDOWS
+        candidates.add (juce::File (juce::SystemStats::getEnvironmentVariable ("CommonProgramFiles", {}))
+                            .getChildFile ("HumScribe").getChildFile (HS_ORT_RUNTIME_NAME));
+        candidates.add (juce::File (juce::SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {}))
+                            .getChildFile ("Programs").getChildFile ("Common").getChildFile ("HumScribe")
+                            .getChildFile (HS_ORT_RUNTIME_NAME));
+       #endif
+        for (const auto& f : candidates)
+            if (f.getFullPathName().isNotEmpty() && f.existsAsFile())
+                return f;
+        return sibling;
+    }
+}
+
 struct HumScribeProcessor::Impl : private juce::Timer,
                                   private juce::AsyncUpdater,
                                   private juce::ChangeListener,
@@ -294,12 +323,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
         formats.registerBasicFormats();
 
-        // ONNX Runtime ships next to the plugin module. On Windows currentExecutableFile is the
-        // module containing this code (GetModuleHandleEx FROM_ADDRESS in juce_Threads_windows),
-        // i.e. the .vst3 DLL inside a host, not the host's .exe.
-        const auto runtime = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
-                                 .getSiblingFile (HS_ORT_RUNTIME_NAME);
-        engine.configureAi (runtime.getFullPathName().toStdString(),
+        engine.configureAi (findAiRuntime().getFullPathName().toStdString(),
                             HumScribeData::nmp_onnx, (size_t) HumScribeData::nmp_onnxSize);
 
         captureData.allocate ((size_t) kCaptureFifoSize, true);
