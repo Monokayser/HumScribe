@@ -315,11 +315,30 @@ HS_TEST (qa3_all_notes_mute_button_mid_playback)
     const double afterLate = rms (out, muteAt + 4 * 9600, muteAt + 6 * 9600); // 0.8 .. 1.2 s after
     std::printf ("    preview RMS before %.4f, 0.2-0.4 s after mute %.4f, 0.8-1.2 s after %.4f\n", before, after200, afterLate);
     HS_CHECK (before > 1.0e-3);
-    HS_CHECK_MSG (after200 < before * 0.01, "QA-203: notes already sounding keep playing after 'mute all notes'");
+
+    // Reference: the same note simply ending (note-off) at the moment of the mute. Muting may leave
+    // the instrument's natural release tail, but no more than a normal note-off does. (The first
+    // version of this check demanded < 1 % after 0.2 s, which a violin's own release does not meet;
+    // changed after the fix in 77246ff, see QA-203 in the report.)
+    double refAfter200 = 0.0;
+    {
+        pt::Rig ref;
+        pt::setParam (*ref.p, ParamID::instrument, (float) Instrument::Violin);
+        ref.p->getDocument().setNotes ({ note (0.1, (double) muteAt / 48000.0, 60) }, hs::Mode::Instrument, "ref");
+        pt::pump (50);
+        std::vector<float> refOut;
+        ref.p->startPlayback();
+        ref.runFixed (48000 * 2, 512, nullptr, &refOut);
+        refAfter200 = rms (refOut, muteAt + 9600, muteAt + 19200);
+    }
+    std::printf ("    normal note-off at the same moment: RMS 0.2-0.4 s after %.4f\n", refAfter200);
+    HS_CHECK_MSG (after200 <= refAfter200 * 1.5 + 1.0e-4, "QA-203: notes already sounding keep playing after 'mute all notes'");
+    HS_CHECK_MSG (afterLate < before * 0.01, "QA-203: notes already sounding keep playing after 'mute all notes'");
 
     bool midiAfter = false;
     for (const auto& e : rig.midi) midiAfter = midiAfter || (e.on && e.pos >= (juce::int64) muteAt);
     std::printf ("    MIDI note-ons still sent to the host while all notes are muted: %s\n", midiAfter ? "yes" : "no");
+    HS_CHECK_MSG (! midiAfter, "QA-203: note-ons still go to the host while all notes are muted");
     p.stopPlayback();
     rig.runFixed (4096, 512);
     HS_CHECK (pt::countStuckNotes (rig.midi) == 0);

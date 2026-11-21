@@ -1,0 +1,35 @@
+﻿
+  Checking File Globs
+  HumScribe_rc_lib.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\HumScribe_rc_lib.dir\Release\HumScribe_rc_lib.lib
+  Building VST3 manifest helper for HumScribe
+  -- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+  -- Configuring done (0.0s)
+  -- Generating done (0.2s)
+  -- Build files have been written to: H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/build/vst3_helpers/HumScribe
+  MSBuild version 17.14.60+43b635718 for .NET Framework
+  
+    vst3_helper.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\vst3_helpers\HumScribe\vst3_helper.exe
+  HumScribeData.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\Release\HumScribeData.lib
+  hs_core.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\core\Release\hs_core.lib
+  PluginEditor.cpp
+  PluginProcessor.cpp
+  PianoRoll.cpp
+  juce_lv2_helper.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\Release\juce_lv2_helper.exe
+  HumScribe.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\HumScribe_artefacts\Release\HumScribe_SharedCode.lib
+     Creating library H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/build/plugin/HumScribe_artefacts/Release/LV2/HumScribe.lib and object H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/build/plugin/HumScribe_artefacts/Release/LV2/HumScribe.exp
+  HumScribe_LV2.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\HumScribe_artefacts\Release\LV2\HumScribe.lv2\HumScribe.dll
+     Creating library H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/build/plugin/HumScribe_artefacts/Release/VST3/HumScribe.lib and object H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/build/plugin/HumScribe_artefacts/Release/VST3/HumScribe.exp
+  HumScribe_VST3.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\HumScribe_artefacts\Release\VST3\HumScribe.vst3\Contents\x86_64-win\HumScribe.vst3
+  removing moduleinfo.json
+  creating H:/FL STUDIO PLUGIN/.claude/worktrees/agent-a974fbdd2a738bcc6/build/plugin/HumScribe_artefacts/Release/VST3/HumScribe.vst3/Contents/Resources/moduleinfo.json
+  hs_cli.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\tools\hs_cli\Release\hs_cli.exe
+  hs_tests_ai.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\tests\Release\hs_tests_ai.exe
+  qa3_features.cpp
+  test_fixes_qa3.cpp
+  hs_tests_core.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\tests\Release\hs_tests_core.exe
+  hs_tests_dsp.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\tests\Release\hs_tests_dsp.exe
+  qa3_lv2_ttl.cpp
+  HumScribeUiSnapshot.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\Release\HumScribeUiSnapshot.exe
+  HumScribe_Standalone.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\HumScribe_artefacts\Release\Standalone\HumScribe.exe
+  hs_tests_qa.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\tests\Release\hs_tests_qa.exe
+  HumScribeProcessorTests.vcxproj -> H:\FL STUDIO PLUGIN\.claude\worktrees\agent-a974fbdd2a738bcc6\build\plugin\Release\HumScribeProcessorTests.exe
