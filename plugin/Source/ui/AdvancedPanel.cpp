@@ -34,6 +34,7 @@ public:
         scale.attach (state, ParamID::scaleType, scaleNames());
         previewLevel.attach (state, ParamID::previewLevel);
         noteSound.attach (state, ParamID::instrument, instrumentNames());
+        correction.attach (state, ParamID::autoScaleStrength, correctionStrengthNames());
 
         setupToggle (splitRepeated, ParamID::splitRepeated, "Split repeated notes",
                      "Starts a new note when you re-attack the same pitch (\"da-da-da\"). Turn off to join them.");
@@ -45,8 +46,8 @@ public:
         setupToggle (playNotes, ParamID::playNotes, "Play notes",
                      "Plays the detected notes with the chosen sound when you press Play.");
         setupToggle (autoScale, ParamID::autoScale, "Auto scale correction",
-                     "Finds the key of your melody and corrects short off-key slips. Held notes and accidentals you keep "
-                     "using stay as sung. For strict correction of every note, turn it off and choose Key and Scale.");
+                     "Finds the key of your melody after Analyze and fixes notes that are off the key, as chosen under "
+                     "Correction. Turn it off to keep every note as sung, or to choose Key and Scale yourself.");
 
         useDetected.setTooltip ("Copies the detected key into Key and Scale, so you can adjust it by hand.");
         useDetected.onClick = [this] { processor.applyDetectedScale(); };
@@ -83,7 +84,7 @@ public:
 
         for (auto* c : std::initializer_list<juce::Component*> { &sensitivity, &importContent, &minNote, &smoothing,
                                                                  &quantize, &quantizeStrength, &tempo, &key, &scale,
-                                                                 &previewLevel, &velocity, &noteSound })
+                                                                 &previewLevel, &velocity, &noteSound, &correction })
             addAndMakeVisible (c);
 
         setSize (Metrics::panelW - 10, 10);
@@ -122,6 +123,7 @@ public:
         scale.setVisible (pitched);
         octave.setVisible (pitched);
         autoScale.setVisible (engine == hs::Mode::Voice);   // measured to help on singing only (QA-201)
+        correction.setVisible (engine == hs::Mode::Voice);
         useDetected.setVisible (pitched);
         noteSound.setVisible (pitched);
 
@@ -163,7 +165,17 @@ public:
         {
             scaleText = "Detected key: " + keyNames()[detected.root] + " " + scaleNames()[detected.scale].toLowerCase()
                       + " (" + juce::String (juce::roundToInt (detected.confidence * 100.0f)) + " % sure)";
-            scaleText += autoOn ? ". Short off-key slips are corrected." : ".";
+            if (autoOn)
+            {
+                const int strength = juce::roundToInt (processor.apvts.getRawParameterValue (ParamID::autoScaleStrength)->load());
+                scaleText += strength == 0 ? ". Quick off-key slips are corrected."
+                           : strength == 2 ? ". Every note is moved into this key."
+                                           : ". Notes sung out of tune are corrected.";
+            }
+            else
+            {
+                scaleText += ".";
+            }
         }
         else
         {
@@ -171,6 +183,7 @@ public:
                                                 : "The key is detected after Analyze.";
         }
         useDetected.setEnabled (detected.valid && ! autoOn);
+        correction.setEnabled (autoOn);
         if (scaleText != scaleInfo)
         {
             scaleInfo = scaleText;
@@ -248,6 +261,8 @@ public:
         {
             section ("Pitch");
             place (autoScale, kToggleH);
+            if (correction.isVisible())
+                place (correction, LabelledCombo::kHeight);
             scaleInfoArea = { kPad, y - 4, w, 36 };
             y += 34;
             place (useDetected, 30);
@@ -320,6 +335,9 @@ private:
     juce::ToggleButton splitRepeated, monophonic, monitor, playAudio, playNotes, autoScale;
     juce::TextButton useDetected { "Use detected key" };
     LabelledCombo noteSound { "Note sound", "The instrument HumScribe plays your notes with (also in the toolbar)." };
+    LabelledCombo correction { "Correction",
+                               "Gentle fixes only quick slips. Smart (recommended) also fixes notes you sang out of tune, using "
+                               "how far off they were. Strong moves every note into the key, accidentals included." };
     juce::String scaleInfo;
     juce::Rectangle<int> scaleInfoArea;
     LabelledCombo quantize { "Quantize grid", "The grid notes snap to when you quantize; also the piano-roll snap." };

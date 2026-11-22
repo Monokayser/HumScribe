@@ -292,6 +292,55 @@ HS_TEST (stray_note_correction_keeps_intentional_accidentals)
     HS_CHECK (correctStrayNotes (unsure, none) == 0);
 }
 
+HS_TEST (smart_correction_uses_where_the_note_was_sung)
+{
+    // C major melody; note 6 (index 5) was meant as F but sung 0.4 semitone sharp of F# (so it was
+    // rounded to F#), note 12 is an F# sung squarely on pitch (meant). The pitch track says so.
+    auto notes = melodyFromPitches ({ 60, 62, 64, 65, 67, 66, 67, 69, 71, 72, 67, 66, 67, 64, 62, 60 });
+    VoiceAnalysis track;
+    track.frameRate = 100.0;
+    const size_t frames = (size_t) (notes.back().end * track.frameRate) + 10;
+    track.midiPitch.assign (frames, 0.0f);
+    track.voicedProb.assign (frames, 0.0f);
+    for (size_t i = 0; i < notes.size(); ++i)
+    {
+        const double sung = notes[i].pitch + (i == 5 ? -0.4 : 0.0);
+        for (size_t f = (size_t) (notes[i].start * 100.0) + 1; f < (size_t) (notes[i].end * 100.0); ++f)
+        {
+            track.midiPitch[f] = (float) sung;
+            track.voicedProb[f] = 0.95f;
+        }
+    }
+    ScaleGuess key;   // C major, as if detected with fair confidence
+    key.root = 0;
+    key.scale = Scale::Major;
+    key.confidence = 0.6f;
+
+    auto smart = notes;
+    KeyCorrectionOptions o;   // Smart
+    HS_CHECK (correctToKey (smart, key, o, &track) == 1);
+    HS_CHECK (smart[5].pitch == 65 && smart[11].pitch == 66);
+
+    // Without the pitch track Smart cannot tell, and does nothing to held notes.
+    auto blind = notes;
+    HS_CHECK (correctToKey (blind, key, o, nullptr) == 0);
+
+    // Strong moves both; Gentle neither (they are held, not slips).
+    auto strong = notes;
+    o.strength = CorrectionStrength::Strong;
+    HS_CHECK (correctToKey (strong, key, o, &track) == 2);
+    HS_CHECK (strong[5].pitch == 65 && strong[11].pitch == 65);
+    auto gentle = notes;
+    o.strength = CorrectionStrength::Gentle;
+    HS_CHECK (correctToKey (gentle, key, o, &track) == 0);
+
+    // An octave shift after analysis does not confuse the evidence.
+    auto shifted = notes;
+    transpose (shifted, 12);
+    o.strength = CorrectionStrength::Smart;
+    HS_CHECK (correctToKey (shifted, key, o, &track) == 1 && shifted[5].pitch == 77);
+}
+
 HS_TEST (midi_export_skips_muted_notes_and_writes_program)
 {
     std::vector<Note> notes = { { 0.0, 0.5, 60, 0.8f, 1.0f }, { 0.5, 1.0, 62, 0.8f, 1.0f, true } };

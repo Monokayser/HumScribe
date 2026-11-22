@@ -65,7 +65,8 @@ namespace
     const char* const kRedetectParams[] = {
         ParamID::sensitivity, ParamID::minNoteMs, ParamID::smoothing, ParamID::splitRepeated,
         ParamID::monophonic, ParamID::quantize, ParamID::quantizeStrength, ParamID::scaleKey,
-        ParamID::scaleType, ParamID::octave, ParamID::tempoMode, ParamID::tempo, ParamID::autoScale
+        ParamID::scaleType, ParamID::octave, ParamID::tempoMode, ParamID::tempo, ParamID::autoScale,
+        ParamID::autoScaleStrength
     };
 
     juce::String formatDuration (double seconds)
@@ -375,6 +376,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         pPlayNotes     = vts.getRawParameterValue (ParamID::playNotes);
         pPreviewLevel  = vts.getRawParameterValue (ParamID::previewLevel);
         pAutoScale     = vts.getRawParameterValue (ParamID::autoScale);
+        pAutoStrength  = vts.getRawParameterValue (ParamID::autoScaleStrength);
         pInstrument    = vts.getRawParameterValue (ParamID::instrument);
 
         for (auto* id : kRedetectParams)
@@ -439,6 +441,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
     std::atomic<float>* pMode = nullptr;
     std::atomic<float>* pAutoScale = nullptr;
+    std::atomic<float>* pAutoStrength = nullptr;
     std::atomic<float>* pInstrument = nullptr;
     // Key found by the last detection (written on the message thread, read from anywhere).
     mutable std::atomic<int> detectedRoot { 0 }, detectedScale { 0 };
@@ -668,8 +671,9 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         return s;
     }
 
-    void postProcess (std::vector<hs::Note>& notes, hs::Mode mode) const
+    void postProcess (std::vector<hs::Note>& notes, const hs::Analysis& source) const
     {
+        const auto mode = source.mode;
         if (mode != hs::Mode::Drums)
         {
             // Key detection runs on the notes as detected, before any correction, so the display
@@ -685,11 +689,13 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
             if (mode == hs::Mode::Voice && pAutoScale->load() > 0.5f)
             {
-                // Only stray notes are corrected, and only when the key is clear; accidentals the
-                // performance keeps using stay (QA-201). Voice mode only: on piano (Instrument mode)
-                // the errors are extra notes, not slips, and correction lowered F1 (0.724 -> 0.698).
-                // Manual Key/Scale below stays strict and works in both modes.
-                hs::correctStrayNotes (notes, guess);
+                // Gentle: short slips only. Smart (default): also notes the singer audibly leaned toward
+                // a key note, judged from the pitch track. Strong: every note into the key. Voice mode
+                // only: on piano (Instrument mode) the errors are extra notes, not slips, and correction
+                // lowered F1 (QA-201). Manual Key/Scale below stays strict and works in both modes.
+                hs::KeyCorrectionOptions options;
+                options.strength = (hs::CorrectionStrength) juce::jlimit (0, 2, juce::roundToInt (pAutoStrength->load()));
+                hs::correctToKey (notes, guess, options, &source.voice);
             }
             else
             {
@@ -718,7 +724,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     std::vector<hs::Note> buildNotes (const hs::Analysis& a) const
     {
         auto notes = hs::Engine::decode (a, makeSettings());
-        postProcess (notes, a.mode);
+        postProcess (notes, a);
         return notes;
     }
 
@@ -947,7 +953,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             if (l.analysis != nullptr)
             {
                 notes = hs::Engine::decode (*l.analysis, makeSettings());
-                postProcess (notes, l.mode);
+                postProcess (notes, *l.analysis);
             }
             if (! notes.empty())
                 summary.add (layerName (l.stem) + " " + juce::String ((int) notes.size()));
@@ -1630,7 +1636,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             layers[(size_t) activeLayer].analysis = shared;
             layers[(size_t) activeLayer].mode = shared->mode;
         }
-        postProcess (notes, shared->mode);
+        postProcess (notes, *shared);
 
         const auto count = notes.size();
         owner.document.setNotes (std::move (notes), shared->mode, "Detect notes");

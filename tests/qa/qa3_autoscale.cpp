@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <tuple>
 
 namespace fs = std::filesystem;
 using hs_test::RefNote;
@@ -105,7 +106,7 @@ struct Row
     std::string name;
     std::string refKey, estKey;
     float conf = 0.0f;
-    double f1Raw = 0, f1Auto = 0, f1Oracle = 0;
+    double f1Raw = 0, f1Auto = 0, f1Oracle = 0, f1Smart = 0, f1Strong = 0;
     int changed = 0, fixed = 0, broken = 0;   // notes moved by auto; of those matching a ref note after/before
 };
 
@@ -118,7 +119,7 @@ bool hits (const hs::Note& n, const std::vector<RefNote>& ref)
     return false;
 }
 
-std::pair<double, double> evaluate (const char* label, hs::Mode mode, const std::vector<std::pair<fs::path, std::vector<RefNote>>>& files)
+std::tuple<double, double, double> evaluate (const char* label, hs::Mode mode, const std::vector<std::pair<fs::path, std::vector<RefNote>>>& files)
 {
     hs::Engine engine;
     std::vector<uint8_t> model;
@@ -167,6 +168,22 @@ std::pair<double, double> evaluate (const char* label, hs::Mode mode, const std:
         r.f1Raw = hs_test::matchNotes (ref, raw, 0.05, 0).f1();
         r.f1Auto = hs_test::matchNotes (ref, autoNotes, 0.05, 0).f1();
         r.f1Oracle = hs_test::matchNotes (ref, oracle, 0.05, 0).f1();
+
+        // Smart and Strong correction (what the plugin does for those choices).
+        hs::KeyCorrectionOptions smartOptions;
+        if (const char* e = std::getenv ("HS_TUNE_LEAN"))   // tuning aid, not set in normal runs
+            smartOptions.leanSemitones = std::atof (e);
+        if (const char* e = std::getenv ("HS_TUNE_CONF"))
+            smartOptions.stray.minConfidence = (float) std::atof (e);
+        const auto* track = mode == hs::Mode::Voice ? &analysis.voice : nullptr;
+        auto smart = raw;
+        hs::correctToKey (smart, guess, smartOptions, track);
+        r.f1Smart = hs_test::matchNotes (ref, smart, 0.05, 0).f1();
+        hs::KeyCorrectionOptions strongOptions;
+        strongOptions.strength = hs::CorrectionStrength::Strong;
+        auto strong = raw;
+        hs::correctToKey (strong, guess, strongOptions, track);
+        r.f1Strong = hs_test::matchNotes (ref, strong, 0.05, 0).f1();
         // Correction keeps order and count unless an overlap is removed; notes pair up by index.
         if (autoNotes.size() == raw.size())
             for (size_t i = 0; i < raw.size(); ++i)
@@ -181,15 +198,16 @@ std::pair<double, double> evaluate (const char* label, hs::Mode mode, const std:
     }
 
     std::printf ("    %s: %zu files (onset +-50 ms, exact pitch)\n", label, rows.size());
-    std::printf ("    %-34s %-10s %-10s %5s %6s %6s %6s %5s %5s %5s\n", "file", "ref key", "detected", "conf",
-                 "F1raw", "F1auto", "F1orcl", "moved", "fixed", "broke");
-    double sRaw = 0, sAuto = 0, sOracle = 0;
+    std::printf ("    %-34s %-10s %-10s %5s %6s %6s %6s %6s %6s %5s %5s %5s\n", "file", "ref key", "detected", "conf",
+                 "F1raw", "Gentle", "Smart", "Strong", "F1orcl", "moved", "fixed", "broke");
+    double sRaw = 0, sAuto = 0, sOracle = 0, sSmart = 0, sStrong = 0;
     int agree = 0;
     for (const auto& r : rows)
     {
-        std::printf ("    %-34s %-10s %-10s %5.2f %6.3f %6.3f %6.3f %5d %5d %5d\n", r.name.substr (0, 34).c_str(),
-                     r.refKey.c_str(), r.estKey.c_str(), r.conf, r.f1Raw, r.f1Auto, r.f1Oracle, r.changed, r.fixed, r.broken);
-        sRaw += r.f1Raw; sAuto += r.f1Auto; sOracle += r.f1Oracle;
+        std::printf ("    %-34s %-10s %-10s %5.2f %6.3f %6.3f %6.3f %6.3f %6.3f %5d %5d %5d\n", r.name.substr (0, 34).c_str(),
+                     r.refKey.c_str(), r.estKey.c_str(), r.conf, r.f1Raw, r.f1Auto, r.f1Smart, r.f1Strong, r.f1Oracle,
+                     r.changed, r.fixed, r.broken);
+        sRaw += r.f1Raw; sAuto += r.f1Auto; sOracle += r.f1Oracle; sSmart += r.f1Smart; sStrong += r.f1Strong;
         agree += r.refKey == r.estKey ? 1 : 0;
     }
     const double n = (double) std::max<size_t> (1, rows.size());
@@ -197,7 +215,11 @@ std::pair<double, double> evaluate (const char* label, hs::Mode mode, const std:
                  sRaw / n, sAuto / n, (sAuto - sRaw) / n, sOracle / n, agree, rows.size());
     HS_METRIC ((std::string (label) + "_f1_raw").c_str(), sRaw / n);
     HS_METRIC ((std::string (label) + "_f1_auto").c_str(), sAuto / n);
-    return { sRaw / n, sAuto / n };
+    std::printf ("    mean F1 by correction strength: off %.3f, Gentle %.3f, Smart %.3f, Strong %.3f\n",
+                 sRaw / n, sAuto / n, sSmart / n, sStrong / n);
+    HS_METRIC ((std::string (label) + "_f1_smart").c_str(), sSmart / n);
+    HS_METRIC ((std::string (label) + "_f1_strong").c_str(), sStrong / n);
+    return { sRaw / n, sAuto / n, sSmart / n };
 }
 } // namespace
 
@@ -282,8 +304,9 @@ HS_TEST (qa3_autoscale_real_singing_csd)
                 files.push_back ({ wav, readCsdLab (lab) });
         }
     HS_REQUIRE (! files.empty());
-    const auto [raw, autoF1] = evaluate ("csd_voice", hs::Mode::Voice, files);
+    const auto [raw, autoF1, smartF1] = evaluate ("csd_voice", hs::Mode::Voice, files);
     HS_CHECK_MSG (autoF1 >= raw - 0.005, "QA-201: auto scale correction lowers note F1 on real singing (" + std::to_string (raw) + " -> " + std::to_string (autoF1) + ")");
+    HS_CHECK_MSG (smartF1 >= raw - 0.005, "Smart correction lowers note F1 on real singing");
 }
 
 HS_TEST (qa3_autoscale_real_piano_maestro)
@@ -313,4 +336,121 @@ HS_TEST (qa3_autoscale_real_piano_maestro)
     // Informational: since the QA-201 fix the processor applies auto correction in Voice mode only,
     // because on piano it still lowered F1 (0.724 -> 0.698 with stray-note correction).
     evaluate ("maestro_instrument", hs::Mode::Instrument, files);
+}
+
+//==============================================================================
+// Out-of-tune singing: does automatic correction recover the melody the singer meant?
+// The intended melodies are the real CSD note annotations (first 30 s of each of the 8 takes, with
+// their accidentals). They are hummed with HumScribe's test synthesizer like an untrained singer:
+// every note off by a random amount (sd 30 cents), one note in five clearly missed (50-95 cents,
+// up or down), the whole take 20 cents flat, with the usual vibrato and scoops. Partly synthetic:
+// the melodies and their accidentals are real, the voice and its errors are generated.
+HS_TEST (qa_scale_correction_recovers_out_of_tune_singing)
+{
+    const auto dir = qaDataDir() / "csd" / "ChoralSingingDataset";
+    if (! fs::exists (dir))
+    {
+        std::printf ("    SKIP: %s not found (set HS_QA_DATA)\n", dir.string().c_str());
+        return;
+    }
+
+    hs::Engine engine;
+    hs::Settings settings;
+    settings.voice.minNoteMs = 90.0f;
+
+    double sum[4] = {};
+    int files = 0;
+    std::printf ("    %-28s %5s %6s %6s %6s %6s %6s\n", "melody", "notes", "key", "Off", "Gentle", "Smart", "Strong");
+    for (const char* piece : { "ER", "ND" })
+        for (const char* section : { "soprano", "alto", "tenor", "bass" })
+        {
+            const auto lab = dir / (std::string ("CSD_") + piece + "_" + section + "_notes.lab");
+            if (! fs::exists (lab))
+                continue;
+            std::vector<RefNote> intended;
+            for (auto n : readCsdLab (lab))
+                if (n.end <= 30.0)
+                    intended.push_back (n);
+            if (intended.size() < 8)
+                continue;
+            // Bass lines move up an octave so they suit a hummed range.
+            if (std::string (section) == "bass" || std::string (section) == "tenor")
+                for (auto& n : intended)
+                    n.pitch += 12;
+
+            hs_test::HumOptions o;
+            o.seed = 7u + (uint32_t) files;
+            o.detuneCents = -20.0;
+            std::mt19937 rng (1000u + (uint32_t) files);
+            std::normal_distribution<double> small (0.0, 30.0);
+            std::uniform_real_distribution<double> unit (0.0, 1.0);
+            for (size_t i = 0; i < intended.size(); ++i)
+            {
+                double c = std::clamp (small (rng), -45.0, 45.0);
+                if (unit (rng) < 0.2)
+                    c = (unit (rng) < 0.5 ? -1.0 : 1.0) * (50.0 + 45.0 * unit (rng));
+                o.noteCents.push_back (c);
+            }
+            const double length = intended.back().end + 0.5;
+            const auto audio = hs_test::synthHum (intended, 44100.0, length, o);
+            const auto analysis = engine.analyze ({ audio.data(), audio.size(), 44100.0 }, hs::Mode::Voice);
+            HS_CHECK (analysis.ok);
+            if (! analysis.ok)
+                continue;
+
+            const auto raw = hs::Engine::decode (analysis, settings);
+            const auto key = hs::detectScale (raw);
+            double f1[4];
+            f1[0] = hs_test::matchNotes (intended, raw, 0.05, 0).f1();
+            for (int k = 0; k < 3; ++k)
+            {
+                hs::KeyCorrectionOptions opt;
+                opt.strength = (hs::CorrectionStrength) k;
+                if (const char* e = std::getenv ("HS_TUNE_LEAN"))
+                    opt.leanSemitones = std::atof (e);
+                if (const char* e = std::getenv ("HS_TUNE_CONF"))
+                    opt.stray.minConfidence = (float) std::atof (e);
+                auto notes = raw;
+                hs::correctToKey (notes, key, opt, &analysis.voice);
+                f1[k + 1] = hs_test::matchNotes (intended, notes, 0.05, 0).f1();
+            }
+            // How many decoded notes are off-key, and how many of those are wrong (no intended note
+            // with that pitch at that time) but have an intended note a semitone away.
+            int offKey = 0, offKeyWrong = 0, fixable = 0;
+            for (const auto& n : raw)
+            {
+                const int degree = ((n.pitch - key.root) % 12 + 12) % 12;
+                static const int major[12] = { 1,0,1,0,1,1,0,1,0,1,0,1 }, minor[12] = { 1,0,1,1,0,1,0,1,1,0,1,0 };
+                const bool in = key.scale == hs::Scale::Major ? major[degree] : minor[degree];
+                if (in || key.scale == hs::Scale::Chromatic)
+                    continue;
+                ++offKey;
+                bool exact = false, near = false;
+                for (const auto& r : intended)
+                    if (std::abs (r.start - n.start) <= 0.05)
+                    {
+                        exact = exact || r.pitch == n.pitch;
+                        near = near || std::abs (r.pitch - n.pitch) == 1;
+                    }
+                offKeyWrong += exact ? 0 : 1;
+                fixable += (! exact && near) ? 1 : 0;
+            }
+            std::printf ("    %-28s %5zu %6s %6.3f %6.3f %6.3f %6.3f   conf %.2f, off-key %d (wrong %d, a semitone off %d)\n",
+                         (std::string (piece) + " " + section).c_str(), intended.size(), keyText (key).c_str(),
+                         f1[0], f1[1], f1[2], f1[3], key.confidence, offKey, offKeyWrong, fixable);
+            for (int k = 0; k < 4; ++k)
+                sum[k] += f1[k];
+            ++files;
+        }
+
+    HS_REQUIRE (files > 0);
+    std::printf ("    mean F1 against the intended melody: Off %.3f, Gentle %.3f, Smart %.3f, Strong %.3f (%d melodies)\n",
+                 sum[0] / files, sum[1] / files, sum[2] / files, sum[3] / files, files);
+    HS_METRIC ("offkey_f1_off", sum[0] / files);
+    HS_METRIC ("offkey_f1_gentle", sum[1] / files);
+    HS_METRIC ("offkey_f1_smart", sum[2] / files);
+    HS_METRIC ("offkey_f1_strong", sum[3] / files);
+    // Smart must recover part of the misses without the env tuning knobs set.
+    if (std::getenv ("HS_TUNE_LEAN") == nullptr && std::getenv ("HS_TUNE_CONF") == nullptr)
+        HS_CHECK_MSG (sum[2] > sum[0] + 0.02 * files, "Smart correction should improve out-of-tune singing");
 }

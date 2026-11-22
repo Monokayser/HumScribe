@@ -21,6 +21,11 @@ QuantizeChoice quantizeChoiceFromIndex (int index)
 }
 
 juce::StringArray inputModeNames()     { return { "Voice & Humming", "Drums", "Instrument", "Audio Import" }; }
+juce::StringArray correctionStrengthNames()
+{
+    return { "Gentle (quick slips only)", "Smart (out-of-tune notes)", "Strong (every note into the key)" };
+}
+
 juce::StringArray importContentNames() { return { "Chords & melody (AI)", "Single melody", "Drums", "Full song: separate layers (AI)" }; }
 juce::StringArray quantizeNames()      { return { "Off", "1/4", "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32" }; }
 juce::StringArray keyNames()           { return { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }; }
@@ -74,7 +79,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::quantizeStrength, 1 }, "Quantize strength", unit, 1.0f, percent));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::scaleKey, 1 }, "Key", keyNames(), 0));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::scaleType, 1 }, "Scale", scaleNames(), 0));
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamID::autoScale, 1 }, "Auto scale correction", false));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamID::autoScale, 1 }, "Auto scale correction", true));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::autoScaleStrength, 1 }, "Correction strength",
+                                                        correctionStrengthNames(), 1));
     layout.add (std::make_unique<AudioParameterInt> (ParameterID { ParamID::octave, 1 }, "Octave shift", -3, 3, 0));
 
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::tempoMode, 1 }, "Tempo", StringArray { "Auto", "Manual" }, 0));

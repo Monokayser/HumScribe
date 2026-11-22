@@ -137,6 +137,8 @@ HS_TEST (auto_scale_detects_the_key_and_corrects_notes)
     const auto file = pt::outputDir().getChildFile ("auto_scale.wav");
     HS_REQUIRE (pt::writeWav (file, { hs_test::synthHum (hum, 44100.0, 7.5) }, 44100.0, 32));
     p.setInputMode (humscribe::InputMode::Voice);
+    pt::setParam (p, ParamID::autoScale, 0.0f);          // on by default; start from the notes as sung
+    pt::setParam (p, ParamID::autoScaleStrength, 0.0f);  // Gentle: only the slip
     HS_REQUIRE (p.loadAudioFile (file).wasOk());
     HS_REQUIRE (p.startAnalysis());
     HS_REQUIRE (pt::pumpUntil ([&] { return ! p.isAnalyzing(); }, 60000));
@@ -160,6 +162,15 @@ HS_TEST (auto_scale_detects_the_key_and_corrects_notes)
     pt::setParam (p, ParamID::autoScale, 1.0f);
     HS_CHECK (pt::pumpUntil ([&] { return ! hasPitch (63); }, 3000));   // on: the slip moves into C major
     HS_CHECK (hasPitch (66));                                           // the held F# is meant and stays
+
+    // Smart keeps it too (it is sung squarely on F#); Strong moves every note into the key.
+    pt::setParam (p, ParamID::autoScaleStrength, 1.0f);
+    pt::pump (300);
+    HS_CHECK (hasPitch (66) && ! hasPitch (63));
+    pt::setParam (p, ParamID::autoScaleStrength, 2.0f);
+    HS_CHECK (pt::pumpUntil ([&] { return ! hasPitch (66); }, 3000));
+    pt::setParam (p, ParamID::autoScaleStrength, 1.0f);
+    HS_CHECK (pt::pumpUntil ([&] { return hasPitch (66); }, 3000));
 
     // "Use detected key" copies C major into the manual settings and turns auto off.
     p.applyDetectedScale();

@@ -256,6 +256,152 @@ int correctStrayNotes (std::vector<Note>& notes, const ScaleGuess& key, const St
     return moved;
 }
 
+namespace
+{
+    /** Overall tuning of a take in semitones (-0.5..0.5): circular mean of the fractional pitch over
+        steady voiced frames, as the voice engine computes it. */
+    double trackTuning (const VoiceAnalysis& v)
+    {
+        double sx = 0.0, sy = 0.0;
+        const size_t n = v.numFrames();
+        for (size_t f = 1; f + 1 < n; ++f)
+        {
+            const float p = v.midiPitch[f];
+            if (! (p > 0.0f) || ! (v.midiPitch[f - 1] > 0.0f) || ! (v.midiPitch[f + 1] > 0.0f)
+                || ! (f < v.voicedProb.size() && v.voicedProb[f] >= 0.5f))
+                continue;
+            if (std::abs (v.midiPitch[f + 1] - v.midiPitch[f - 1]) > 0.3f)
+                continue;
+            const double phase = 2.0 * 3.14159265358979323846 * p;
+            sx += std::cos (phase);
+            sy += std::sin (phase);
+        }
+        return (sx != 0.0 || sy != 0.0) ? std::atan2 (sy, sx) / (2.0 * 3.14159265358979323846) : 0.0;
+    }
+
+    /** Where a note was sung relative to its pitch, in semitones (tuning removed, octave ignored):
+        the median over its steady middle (the first and last fifth hold scoops and releases).
+        Returns NaN when the note has too little pitched audio or was moved by more than a semitone
+        (an edit), so the evidence no longer belongs to it. */
+    double sungDeviation (const Note& n, const VoiceAnalysis& v, double tuning)
+    {
+        if (! (v.frameRate > 0.0) || ! (n.end > n.start))
+            return std::nan ("");
+        const double len = n.end - n.start;
+        const auto first = (long long) std::ceil ((n.start + 0.2 * len) * v.frameRate);
+        const auto last = (long long) std::floor ((n.end - 0.2 * len) * v.frameRate);
+        std::vector<double> d;
+        for (long long f = std::max (0LL, first); f <= last && f < (long long) v.numFrames(); ++f)
+        {
+            const float p = v.midiPitch[(size_t) f];
+            if (! (p > 0.0f) || ! ((size_t) f < v.voicedProb.size() && v.voicedProb[(size_t) f] >= 0.5f))
+                continue;
+            double x = std::fmod ((double) p - tuning - (double) n.pitch, 12.0);
+            if (x > 6.0) x -= 12.0;
+            if (x < -6.0) x += 12.0;
+            d.push_back (x);
+        }
+        if (d.size() < 3)
+            return std::nan ("");
+        std::nth_element (d.begin(), d.begin() + (std::ptrdiff_t) (d.size() / 2), d.end());
+        const double median = d[d.size() / 2];
+        return std::abs (median) <= 1.0 ? median : std::nan ("");
+    }
+}
+
+int correctToKey (std::vector<Note>& notes, const ScaleGuess& key, const KeyCorrectionOptions& options,
+                  const VoiceAnalysis* pitchTrack)
+{
+    if (key.scale == Scale::Chromatic || key.scale == Scale::Count || key.root < 0 || key.root > 11)
+        return 0;
+
+    if (options.strength == CorrectionStrength::Strong)
+    {
+        if (! (key.confidence >= options.strongMinConfidence))
+            return 0;
+        const double tuning = pitchTrack != nullptr ? trackTuning (*pitchTrack) : 0.0;
+        int moved = 0;
+        for (auto& n : notes)
+        {
+            if (n.muted || inScale (n.pitch, key.root, key.scale))
+                continue;
+            const bool down = n.pitch - 1 >= 0 && inScale (n.pitch - 1, key.root, key.scale);
+            const bool up = n.pitch + 1 <= 127 && inScale (n.pitch + 1, key.root, key.scale);
+            int target = n.pitch;
+            if (down && up)
+            {
+                // Between two key notes: go the way it was clearly sung (more than 10 cents off,
+                // beyond the tuning estimate's noise), else down (as manual Key/Scale).
+                const double d = pitchTrack != nullptr ? sungDeviation (n, *pitchTrack, tuning) : std::nan ("");
+                target = std::isfinite (d) && d > 0.1 ? n.pitch + 1 : n.pitch - 1;
+            }
+            else if (down)
+                target = n.pitch - 1;
+            else if (up)
+                target = n.pitch + 1;
+            else
+            {
+                std::vector<Note> one { n };
+                snapToScale (one, key.root, key.scale);
+                target = one.front().pitch;
+            }
+            if (target != n.pitch)
+            {
+                n.pitch = target;
+                ++moved;
+            }
+        }
+        if (moved > 0)
+        {
+            sortNotes (notes);
+            removeOverlaps (notes);
+        }
+        return moved;
+    }
+
+    auto stray = options.stray;
+    if (options.strength == CorrectionStrength::Smart)
+        stray.minConfidence = options.smartMinConfidence;
+    int moved = correctStrayNotes (notes, key, stray);
+    if (options.strength != CorrectionStrength::Smart || pitchTrack == nullptr || pitchTrack->numFrames() == 0
+        || ! (key.confidence >= options.smartMinConfidence))
+        return moved;
+
+    // Smart: off-key notes the singer leaned toward a key note (sung out of tune, not on purpose).
+    const double tuning = trackTuning (*pitchTrack);
+    int leaned = 0;
+    for (auto& n : notes)
+    {
+        if (n.muted || inScale (n.pitch, key.root, key.scale))
+            continue;
+        if (key.scale == Scale::Minor)
+        {
+            const int degree = ((n.pitch - key.root) % 12 + 12) % 12;
+            if (degree == 9 || degree == 11)
+                continue;   // raised 6th and 7th belong to minor keys
+        }
+        const double d = sungDeviation (n, *pitchTrack, tuning);
+        if (! std::isfinite (d))
+            continue;
+        if (d <= -options.leanSemitones && n.pitch - 1 >= 0 && inScale (n.pitch - 1, key.root, key.scale))
+        {
+            --n.pitch;
+            ++leaned;
+        }
+        else if (d >= options.leanSemitones && n.pitch + 1 <= 127 && inScale (n.pitch + 1, key.root, key.scale))
+        {
+            ++n.pitch;
+            ++leaned;
+        }
+    }
+    if (leaned > 0)
+    {
+        sortNotes (notes);
+        removeOverlaps (notes);
+    }
+    return moved + leaned;
+}
+
 void transpose (std::vector<Note>& notes, int semitones)
 {
     for (auto& n : notes)

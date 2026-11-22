@@ -36,6 +36,7 @@ struct HumOptions
     double scoopCents = 120.0;    // each note starts this flat and glides up
     double scoopMs = 60.0;
     double detuneCents = 0.0;     // whole performance sharp/flat
+    std::vector<double> noteCents;  // optional extra error per note (same order as the notes), cents
     double noiseDb = -45.0;       // broadband noise floor (dBFS RMS)
     double breathDb = -32.0;      // noise that follows the voice envelope
     double attackMs = 25.0;
@@ -52,14 +53,16 @@ inline std::vector<float> synthHum (const std::vector<RefNote>& notes, double sa
     std::mt19937 rng (o.seed);
     std::normal_distribution<float> gauss (0.0f, 1.0f);
 
-    for (const auto& note : notes)
+    for (size_t noteIndex = 0; noteIndex < notes.size(); ++noteIndex)
     {
+        const auto& note = notes[noteIndex];
+        const double noteError = noteIndex < o.noteCents.size() ? o.noteCents[noteIndex] : 0.0;
         const size_t s0 = (size_t) std::max (0.0, note.start * sampleRate);
         const size_t s1 = std::min (n, (size_t) (note.end * sampleRate));
         if (s1 <= s0)
             continue;
 
-        const double f0 = midiToHz (note.pitch + o.detuneCents / 100.0);
+        const double f0 = midiToHz (note.pitch + (o.detuneCents + noteError) / 100.0);
         const double attack = o.attackMs * 0.001 * sampleRate;
         const double release = o.releaseMs * 0.001 * sampleRate;
         const double scoop = o.scoopMs * 0.001 * sampleRate;
