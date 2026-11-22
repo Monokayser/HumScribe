@@ -21,18 +21,19 @@ Basic Pitch model checksum and fetches pluginval 1.0.4 into `tools\` for validat
 needs itself during configure.
 
 #### The layer separation model
-`models\spleeter-5stems.onnx` (about 98 MB) is not in git. `fetch-deps.ps1` downloads it from this
-repository's `models-1` release when the GitHub CLI (`gh`) is installed and signed in with access to
+`models\spleeter-5stems.onnx` (about 54 MB) is not in git. `fetch-deps.ps1` downloads it from this
+repository's `models-2` release when the GitHub CLI (`gh`) is installed and signed in with access to
 the repository, and checks its SHA-256. To rebuild it from Deezer's original checkpoint instead
 (Python 3.12 in a short folder path, because PyTorch's file names exceed Windows' default path limit):
 ```powershell
 python -m venv build\pyenv
 build\pyenv\Scripts\python -m pip install tensorflow-cpu torch onnx onnxruntime numpy soundfile --extra-index-url https://download.pytorch.org/whl/cpu
 # download and extract https://github.com/deezer/spleeter/releases/download/v1.4.0/5stems.tar.gz, then:
-build\pyenv\Scripts\python -I tools\python\convert_spleeter.py <extracted 5stems folder> models\spleeter-5stems.onnx
+build\pyenv\Scripts\python -I tools\python\convert_spleeter.py <extracted 5stems folder> models\spleeter-5stems.onnx int8
 ```
 The converter rebuilds the five U-Nets in PyTorch, checks them against the original TensorFlow graph
-(differences below 1e-5) and stores the weights as 16-bit floats. Without the model the layer tests
+(differences below 1e-5) and stores the large layers as 8-bit integers with a scale per kernel
+and the small ones as 16-bit floats (same separation quality as all 16-bit, 45% smaller). Without the model the layer tests
 are skipped and `package-windows.ps1` stops with a message. `tools\python\separation_reference.py`
 builds the real-mix QA material for `qa_separation_*` and `layers_*` tests from `qa_data`.
 
@@ -89,7 +90,7 @@ The version comes from `project(HumScribe VERSION x.y.z)` in the top-level `CMak
 Releases are built and verified locally (the installer is tested by installing it), then
 uploaded with the GitHub CLI:
 ```powershell
-gh release create v1.2.0 dist\HumScribe-1.2.0-Windows-x64-Setup.exe dist\HumScribe-1.2.0-Windows-x64.zip dist\SHA256SUMS.txt --title "HumScribe 1.2.0" --notes-file docs\Release-Notes.md
+gh release create v1.3.0 dist\HumScribe-1.3.0-Windows-x64-Setup.exe dist\HumScribe-1.3.0-Windows-x64.zip dist\SHA256SUMS.txt --title "HumScribe 1.3.0" --notes-file docs\Release-Notes.md
 ```
 The CI workflow builds and tests every push to `main` on Windows and keeps the installer as a
 workflow artifact; it does not publish releases.

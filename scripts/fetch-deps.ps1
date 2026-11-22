@@ -69,7 +69,8 @@ if ($hash -ne $ModelSha256) {
 
 # --- Layer separation model (Spleeter 5 stems, MIT) ---------------------------
 # About 54 MB, so it is not in git. It is published as an asset of this repository's "models-2"
-# release (models-1 holds the 98 MB float16 version used by 1.1.0 and 1.2.0) (gh CLI with access to the repository), or can be rebuilt from Deezer's checkpoint with
+# release (gh CLI with access to the repository; "models-1" holds the 98 MB float16 version used by
+# 1.1.0 and 1.2.0), or can be rebuilt from Deezer's checkpoint with
 # tools/python/convert_spleeter.py. Without it, layer separation tests are skipped and packaging stops.
 $separation = Join-Path $models 'spleeter-5stems.onnx'
 $SeparationSha256 = '097277f91a9e5833bc80dff79152919c07ca62f3033245fc54baf49c1f248753'

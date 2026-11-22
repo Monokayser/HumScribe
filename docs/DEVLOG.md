@@ -151,6 +151,15 @@ loading them with PyTorch) was blocked by the session's safety check, so Demucs 
 user's decision; Spleeter got the speed and quality work. All tracks: NoteList items now carry their
 own channel and drum flag so several layers play together; a TracksView draws one lane per track.
 
+**1.3.0: size and speed (2026-11-23).** Request: optimise size and performance, run every test,
+rebuild. 94 of the installer's 104 MB were the separation model, already behind solid LZMA2/max
+compression. Measured options on the real QA mix: all convolutions int8 with per-channel scales:
+49.3 MB but vocals 10.14 → 8.77 dB SDR; per-kernel scales: 53.2 MB, still 8.58 dB; int8 only for layers
+with 200k+ / 120k+ / 60k+ / 20k+ weights: 54.1 / 54.1 / 53.6 / 53.3 MB, all at full quality. The loss came
+from the tiny first/last layers. Chosen: 60k+ (53.6 MB). Batching 2 or 4 segments per Run: no gain.
+Layers 35 dB below the mix are treated as silent (the empty bass layer of the QA mix is -42.3 dB, real
+parts -4.8 to -9.2 dB): 3 minutes 36.7 → 33.0 s. The new model is published as release "models-2".
+
 ## Task checklist
 
 - [x] Reference video analysis

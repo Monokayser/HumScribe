@@ -64,7 +64,7 @@ Name: "custom"; Description: "Custom"; Flags: iscustom
 Name: "vst3"; Description: "VST3 plugin (FL Studio, Ableton Live, Cubase, Studio One, REAPER, Bitwig, Cakewalk, ...)"; Types: full plugin custom; Flags: fixed
 Name: "lv2"; Description: "LV2 plugin (Ardour, Mixbus, Carla, Qtractor, ...)"; Types: full plugin custom
 Name: "standalone"; Description: "Standalone app (record and convert without a DAW)"; Types: full custom
-Name: "layers"; Description: "Layer separation: split songs into vocals, drums, bass, piano and other (AI model, about 100 MB)"; Types: full plugin custom
+Name: "layers"; Description: "Layer separation: split songs into vocals, drums, bass, piano and other (AI model, about 54 MB)"; Types: full plugin custom
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut for the standalone app"; Components: standalone; Flags: unchecked

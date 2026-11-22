@@ -104,13 +104,21 @@ Measured on this machine with `layers_*` and `qa_separation_*` tests (Release bu
 |---|---|
 | Separation alone, 17 s real mix | 2.6 s with 7 threads (0.15x real time); 3.0 s with 4 threads |
 | Separation + notes of every layer, 17 s | 5.4 s |
-| Separation + notes of every layer, 3-minute song | 36.7 s in 1.2.0 (separation 22.8 s, notes 13.9 s; 0.20x real time); 42.9 s in 1.1.0 |
+| Separation + notes of every layer, 3-minute song | 33.0 s in 1.3.0 (separation 23.1 s; 0.18x real time); 36.7 s in 1.2.0; 42.9 s in 1.1.0 |
 | Peak working set during a 3-minute song | about 650 MB |
-| Memory kept after it finished | 150 MB private (the model is unloaded after separating; before this change: 341 MB) |
+| Memory kept after it finished | 139 MB private in 1.3.0 (the model is unloaded after separating; 1.1.0 before that change: 341 MB) |
 | Separated audio in the temporary folder, 3-minute song | 151 MB (16-bit stereo; was 227 MB at 24-bit); deleted with the session |
 | Match with Spleeter's TensorFlow pipeline | 107-117 dB per stem (same output) |
 | Quality on a real mix (SDR gain over the unseparated mix) | vocals +13.1 dB, drums +12.5 dB, piano +6.7 dB |
 | Sung melody F1 on that mix | 0.600 from the vocal layer, 0.109 from Voice mode on the whole mix |
+
+**1.3.0 optimisation:** the separation model's large layers (60,000+ weights) are stored as 8-bit
+integers with a float16 scale per kernel and rebuilt as float32 when ONNX Runtime loads the model:
+98.4 MB → 53.6 MB with unchanged quality (vocals/drums/piano SDR 10.15/9.79/3.69 dB against
+10.14/9.81/3.69 dB). Storing every layer as 8-bit cost 1.4 dB on vocals (the tiny first and last layers
+are sensitive), so those stay 16-bit. Inference speed is unchanged (1.15 s per 12 s segment with
+7 threads); running 2 or 4 segments per call was measured and gave no gain. Layers more than 35 dB
+below the song (leakage only) are no longer analysed: 3 minutes 36.7 s → 33.0 s.
 
 **1.2.0 optimisation:** separation uses every logical core but one (measured 0.18x real time with
 4 threads, 0.16x with 6, 0.15x with 8 on a 4-core / 8-thread CPU), and the notes of the vocal and
