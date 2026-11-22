@@ -1,16 +1,27 @@
 name: build
 
+# Windows: build, test, validate and package on every push to main and on pull requests.
+# macOS: not tested yet, and macOS minutes cost 10x on private repositories, so it only runs
+# when started by hand (Actions > build > Run workflow > macos = true).
+# Releases are not published from CI: they are built and install-tested locally, then uploaded
+# with `gh release create` (see docs/developer/Build-Instructions.md).
+
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    paths-ignore: ['docs/**', '**.md']
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: 'Also build on macOS (untested)'
+        type: boolean
+        default: false
 
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +41,7 @@ jobs:
         if: always()
         with:
           name: HumScribe-Windows
+          if-no-files-found: warn
           path: |
             dist/*.exe
             dist/*.zip
@@ -37,6 +49,7 @@ jobs:
             dist/test-logs/
 
   macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
     runs-on: macos-14
     timeout-minutes: 90
     steps:
@@ -56,26 +69,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: HumScribe-macOS-unsigned
+          if-no-files-found: warn
           path: |
             build/plugin/HumScribe_artefacts/Release/VST3/
             build/plugin/HumScribe_artefacts/Release/AU/
             build/plugin/HumScribe_artefacts/Release/Standalone/
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: HumScribe-Windows
-          path: dist
-      - uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: |
-            dist/*.exe
-            dist/*.zip
-            dist/SHA256SUMS.txt

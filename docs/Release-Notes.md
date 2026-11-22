@@ -55,7 +55,7 @@ Also included:
 
 ## Known limitations
 - **Not yet tried in any DAW**, including FL Studio. It is validated with pluginval and as a
-  standalone app. See `DAW-Compatibility.md`.
+  standalone app. See `docs/user/DAW-Compatibility.md`.
 - Voice mode handles one voice at a time. Reverb, background music and same-pitch legato without
   a consonant reduce accuracy. Bass voices are weaker (F1 about 0.58).
 - Drums mode is for beatboxing and isolated drums, not full mixes. Toms and open hats were not
@@ -66,7 +66,7 @@ Also included:
 - Analysis runs after recording, not live.
 - The recorded audio is not stored in the DAW project; the notes and settings are.
 - The standalone app takes about 4–5 s to open while Windows audio devices are scanned.
-- No macOS/AU, CLAP, VST2 or AAX builds in this release (see `DAW-Compatibility.md` for why). macOS is configured in CMake/CI but has not
+- No macOS/AU, CLAP, VST2 or AAX builds in this release (see `docs/user/DAW-Compatibility.md` for why). macOS is configured in CMake/CI but has not
   been built or tested.
 - Opus-in-Ogg files are not supported; convert them to WAV.
 

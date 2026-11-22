@@ -128,7 +128,7 @@ foreach ($d in @('onnxruntime.dll') + $runtimeDlls) {
     if (-not (Test-Path (Join-Path "$stage\Runtime" $d))) { throw "$d missing in the staged Runtime folder" }
 }
 
-foreach ($f in 'User-Manual.html', 'Installation-Guide.md', 'Release-Notes.md') {
+foreach ($f in 'user\User-Manual.html', 'user\Installation-Guide.md', 'Release-Notes.md') {
     $src = Join-Path $Root "docs\$f"
     if (-not (Test-Path $src)) { throw "Missing documentation file docs\$f" }
     Copy-Item $src "$stage\Docs\"

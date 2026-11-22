@@ -14,22 +14,38 @@ set(HS_THIRD_PARTY_DIR "${CMAKE_SOURCE_DIR}/third_party" CACHE PATH "Folder hold
 # --- ONNX Runtime (prebuilt, loaded dynamically at run time) ----------------
 # Only the C API header is needed at build time; the engine opens the shared
 # library itself, so there is no import library and no load-time dependency.
-set(HS_ORT_DIR "${HS_THIRD_PARTY_DIR}/onnxruntime" CACHE PATH "Extracted ONNX Runtime package")
+# Source: Microsoft's official NuGet package Microsoft.ML.OnnxRuntime (the GitHub
+# release downloads are no longer reachable). The package is pinned by SHA-256;
+# its win-x64 onnxruntime.dll is byte-identical to the former GitHub zip.
+set(HS_ORT_NUGET_SHA256 "a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db")
+set(HS_ORT_DIR "${HS_THIRD_PARTY_DIR}/onnxruntime" CACHE PATH "ONNX Runtime with include/ and lib/")
 
 if(NOT EXISTS "${HS_ORT_DIR}/include/onnxruntime_c_api.h")
     if(WIN32)
-        set(_ort_pkg "onnxruntime-win-x64-${HS_ORT_VERSION}.zip")
+        set(_ort_rid "win-x64")
     elseif(APPLE)
-        set(_ort_pkg "onnxruntime-osx-universal2-${HS_ORT_VERSION}.tgz")
+        set(_ort_rid "osx-arm64")
     else()
-        set(_ort_pkg "onnxruntime-linux-x64-${HS_ORT_VERSION}.tgz")
+        set(_ort_rid "linux-x64")
     endif()
-    message(STATUS "Fetching ${_ort_pkg}")
-    FetchContent_Declare(hs_onnxruntime
-        URL "https://github.com/microsoft/onnxruntime/releases/download/v${HS_ORT_VERSION}/${_ort_pkg}"
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-    FetchContent_MakeAvailable(hs_onnxruntime)
-    set(HS_ORT_DIR "${hs_onnxruntime_SOURCE_DIR}" CACHE PATH "" FORCE)
+    set(_ort_pkg "${CMAKE_BINARY_DIR}/_deps/microsoft.ml.onnxruntime.${HS_ORT_VERSION}.nupkg")
+    set(_ort_tmp "${CMAKE_BINARY_DIR}/_deps/onnxruntime_nupkg")
+    set(HS_ORT_DIR "${CMAKE_BINARY_DIR}/_deps/onnxruntime" CACHE PATH "" FORCE)
+    message(STATUS "Fetching ONNX Runtime ${HS_ORT_VERSION} (NuGet, ${_ort_rid})")
+    file(DOWNLOAD
+        "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${HS_ORT_VERSION}/microsoft.ml.onnxruntime.${HS_ORT_VERSION}.nupkg"
+        "${_ort_pkg}"
+        EXPECTED_HASH SHA256=${HS_ORT_NUGET_SHA256}
+        SHOW_PROGRESS)
+    file(REMOVE_RECURSE "${_ort_tmp}")
+    file(ARCHIVE_EXTRACT INPUT "${_ort_pkg}" DESTINATION "${_ort_tmp}"
+         PATTERNS "build/native/include/*" "runtimes/${_ort_rid}/native/*" "LICENSE" "ThirdPartyNotices.txt")
+    file(MAKE_DIRECTORY "${HS_ORT_DIR}/include" "${HS_ORT_DIR}/lib")
+    file(GLOB _ort_headers "${_ort_tmp}/build/native/include/*")
+    file(COPY ${_ort_headers} DESTINATION "${HS_ORT_DIR}/include")
+    file(GLOB _ort_libs "${_ort_tmp}/runtimes/${_ort_rid}/native/*")
+    file(COPY ${_ort_libs} DESTINATION "${HS_ORT_DIR}/lib")
+    file(COPY "${_ort_tmp}/LICENSE" "${_ort_tmp}/ThirdPartyNotices.txt" DESTINATION "${HS_ORT_DIR}")
 endif()
 
 set(HS_ORT_INCLUDE_DIR "${HS_ORT_DIR}/include")
@@ -37,11 +53,11 @@ if(WIN32)
     set(HS_ORT_SHARED_LIB "${HS_ORT_DIR}/lib/onnxruntime.dll")
     set(HS_ORT_RUNTIME_NAME "onnxruntime.dll")
 elseif(APPLE)
-    file(GLOB _ort_dylibs "${HS_ORT_DIR}/lib/libonnxruntime.*.dylib")
+    file(GLOB _ort_dylibs "${HS_ORT_DIR}/lib/libonnxruntime*.dylib")
     list(GET _ort_dylibs 0 HS_ORT_SHARED_LIB)
     set(HS_ORT_RUNTIME_NAME "libonnxruntime.dylib")
 else()
-    file(GLOB _ort_sos "${HS_ORT_DIR}/lib/libonnxruntime.so.*")
+    file(GLOB _ort_sos "${HS_ORT_DIR}/lib/libonnxruntime.so*")
     list(GET _ort_sos 0 HS_ORT_SHARED_LIB)
     set(HS_ORT_RUNTIME_NAME "libonnxruntime.so")
 endif()

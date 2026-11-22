@@ -1,7 +1,7 @@
 # Fetches the pinned third-party dependencies into third_party/ and models/.
-# Everything comes from the projects' official GitHub locations.
+# Everything comes from the projects' official locations (GitHub, NuGet for ONNX Runtime).
 #   JUCE 9.0.5            (AGPLv3 / commercial)   -> third_party/JUCE
-#   ONNX Runtime 1.32.0   (MIT)                   -> third_party/onnxruntime
+#   ONNX Runtime 1.32.0   (MIT, NuGet package)    -> third_party/onnxruntime
 #   Basic Pitch nmp.onnx  (Apache-2.0, Spotify)   -> models/nmp.onnx
 #   pluginval 1.0.4       (GPLv3, test tool only) -> tools/pluginval
 param(
@@ -13,6 +13,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $JuceTag      = '9.0.5'
 $OrtVersion   = '1.32.0'
+$OrtNugetSha256 = 'a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db'
 $ModelSha256  = '2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec'
 $PluginvalTag = 'v1.0.4'
 
@@ -34,18 +35,26 @@ if (-not (Test-Path (Join-Path $juce 'CMakeLists.txt'))) {
 } else { Write-Host 'JUCE already present' }
 
 # --- ONNX Runtime -----------------------------------------------------------
+# From Microsoft's official NuGet package (the GitHub release downloads are no longer
+# reachable). Pinned by SHA-256; laid out as include/ and lib/ like the old zip.
 $ort = Join-Path $tp 'onnxruntime'
 if (-not (Test-Path (Join-Path $ort 'include\onnxruntime_c_api.h'))) {
-    $zip = Join-Path $tp "onnxruntime-win-x64-$OrtVersion.zip"
-    Get-File "https://github.com/microsoft/onnxruntime/releases/download/v$OrtVersion/onnxruntime-win-x64-$OrtVersion.zip" $zip
+    $pkg = Join-Path $tp "microsoft.ml.onnxruntime.$OrtVersion.nupkg"
+    Get-File "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$OrtVersion/microsoft.ml.onnxruntime.$OrtVersion.nupkg" $pkg
+    $got = (Get-FileHash $pkg -Algorithm SHA256).Hash.ToLower()
+    if ($got -ne $OrtNugetSha256) { Remove-Item -Force $pkg; throw "ONNX Runtime package SHA-256 is $got, expected $OrtNugetSha256" }
     $tmp = Join-Path $tp '_ort_extract'
     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
-    Expand-Archive -Path $zip -DestinationPath $tmp
-    $inner = Get-ChildItem $tmp -Directory | Select-Object -First 1
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($pkg, $tmp)
     if (Test-Path $ort) { Remove-Item -Recurse -Force $ort }
-    Move-Item $inner.FullName $ort
+    New-Item -ItemType Directory -Force (Join-Path $ort 'include'), (Join-Path $ort 'lib') | Out-Null
+    Copy-Item (Join-Path $tmp 'build\native\include\*') (Join-Path $ort 'include') -Recurse
+    Copy-Item (Join-Path $tmp 'runtimes\win-x64\native\*') (Join-Path $ort 'lib')
+    Copy-Item (Join-Path $tmp 'LICENSE'), (Join-Path $tmp 'ThirdPartyNotices.txt') $ort
+    Set-Content (Join-Path $ort 'VERSION_NUMBER') $OrtVersion
     Remove-Item -Recurse -Force $tmp
-    Remove-Item -Force $zip
+    Remove-Item -Force $pkg
 } else { Write-Host 'ONNX Runtime already present' }
 
 # --- Basic Pitch model ------------------------------------------------------

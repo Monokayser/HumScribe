@@ -4,19 +4,19 @@
 
 **Phase 1 — reference video.** Read the full auto-caption track and eleven frames of
 <https://www.youtube.com/shorts/M2GHiD0HtUo> (noteGRABBER2 in FL Studio) and the product
-site. Requirements written to `docs/01-reference-video-analysis.md`.
+site. Requirements written to `docs/design/Reference-Video-Analysis.md`.
 
 **Phase 2 — skills and research.** No relevant skills on the account or in the plugin
 directory; community JUCE skills evaluated and not installed (unvetted, pre-JUCE-9). Stack
 chosen: JUCE 9.0.5, VST3 + Standalone, pYIN for voice, Basic Pitch (ONNX Runtime 1.32) for
-polyphonic, band-wise onset + rule classifier for drums. See `docs/02-research-and-skills.md`.
+polyphonic, band-wise onset + rule classifier for drums. See `docs/design/Research-and-Skills.md`.
 
 **Environment findings.** MSVC Build Tools 2022 present; CMake only inside Build Tools; no
 DAW installed (FL Studio ASIO driver only); Inno Setup absent.
 
 **Phase 3 — architecture.** Two-stage engine (analyse once, decode on every knob move),
 JUCE-free `hs_core`, frozen contracts in `core/include/hs` and `plugin/Source/PluginProcessor.h`.
-See `docs/03-architecture.md`.
+See `docs/developer/Architecture.md`.
 
 **Skeleton.** Dependencies fetched by `scripts/fetch-deps.ps1` (model checksum verified).
 Lead-owned code written: resampler, MIDI file writer/reader, note ops, engine facade, CLI,
@@ -127,7 +127,7 @@ and the lead's fixes for QA-202/203/204/206/207 were verified. Fixed the rest:
 - [x] pluginval strictness 10 (built and installed bundles)
 - [x] Independent QA pass 1, fixes, real-recording accuracy work
 - [x] Independent QA pass 2, fixes
-- [x] Profiling and optimisation (Performance-Report.md)
+- [x] Profiling and optimisation (docs/developer/Performance-Report.md)
 - [x] Installer, release package, checksums, install/uninstall verified
 - [x] User manual, install guide, build instructions, reports, release notes
 - [ ] Manual smoke test inside FL Studio (no DAW on the build machine)

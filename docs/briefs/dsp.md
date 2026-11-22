@@ -6,7 +6,7 @@ accuracy tests.
 
 ## Read first
 1. `docs/AGENT_BRIEF.md` — environment, build commands, rules, how to finish.
-2. `docs/03-architecture.md` — two-stage engine (expensive `analyze*` once, cheap `decode*` on every knob move).
+2. `docs/developer/Architecture.md` — two-stage engine (expensive `analyze*` once, cheap `decode*` on every knob move).
 3. Contracts you implement: `core/include/hs/Voice.h`, `Drums.h`, `Tempo.h`, plus `Types.h`, `Settings.h`, `Analysis.h`, `Resampler.h` (`hs::resample` already exists).
 4. `tests/harness/hs_test.h`, `tests/harness/TestSignals.h` — test macros, synthetic generators with ground truth (`synthHum`, `synthDrums`, `synthPiano`), `matchNotes` (onset ±50 ms + exact pitch).
 

@@ -1,7 +1,7 @@
 // HumScribe audio processor: capture, import, background analysis, instant re-detection,
 // playback with preview synth and MIDI output, MIDI export, state and per-user settings.
 //
-// Thread hand-offs (see docs/03-architecture.md):
+// Thread hand-offs (see docs/developer/Architecture.md):
 //   audio -> capture thread : lock-free FIFO of mono samples (the take grows off the audio thread)
 //   message -> audio        : RtHandoff (atomic pointer swap, old objects freed on the message thread)
 //   analysis -> message     : result slot + AsyncUpdater

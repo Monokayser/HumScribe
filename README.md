@@ -1,39 +1,87 @@
-# HumScribe
+<p align="center">
+  <img src="plugin/Resources/icon/icon_256.png" width="96" alt="HumScribe icon">
+</p>
 
-Turn humming, singing, beatboxing, drums and instrument recordings into editable MIDI:
-**Record → Analyze → Export MIDI.** VST3 plugin (FL Studio first) and standalone app for Windows.
+<h1 align="center">HumScribe</h1>
 
-* **Users:** run the installer, then read the [User Manual](docs/User-Manual.html) and the
-  [Installation Guide](docs/Installation-Guide.md).
-* **Developers:** [Build Instructions](docs/Build-Instructions.md) · [Architecture](docs/03-architecture.md)
+<p align="center">
+  Turn humming, singing, beatboxing, drums and instrument recordings into editable MIDI.<br>
+  <b>Record → Analyze → Export MIDI</b>, as a plugin in your DAW (FL Studio first) or as a standalone app.
+</p>
 
-## Documentation
+<p align="center">
+  <a href="../../releases/latest"><b>⬇ Download the latest installer</b></a> ·
+  <a href="docs/user/User-Manual.html">User Manual</a> ·
+  <a href="docs/user/Installation-Guide.md">Installation Guide</a> ·
+  <a href="docs/Release-Notes.md">Release Notes</a>
+</p>
 
-| Document | Contents |
+![HumScribe: a hummed melody turned into notes](docs/images/screenshot-voice.png)
+
+## Features
+
+| | |
 |---|---|
-| [01 Reference video analysis](docs/01-reference-video-analysis.md) | The reference product, its gaps, and the functional requirements |
-| [02 Research and skills](docs/02-research-and-skills.md) | Skill discovery, algorithm and library comparison, licensing |
-| [03 Architecture](docs/03-architecture.md) | Modules, threads, the two-stage engine, failure containment |
-| [User Manual](docs/User-Manual.html) | For end users |
-| [Installation Guide](docs/Installation-Guide.md) | Install, DAW setup, troubleshooting |
-| [Build Instructions](docs/Build-Instructions.md) | Building, testing, packaging |
-| [Performance Report](docs/Performance-Report.md) | CPU, memory, latency, before/after optimisation |
-| [DAW Compatibility](docs/DAW-Compatibility.md) | What was verified, and what remains untested |
-| [QA pass 1](docs/qa/QA-Report-pass1.md) / [QA pass 2](docs/qa/QA-Report-pass2.md) | Independent QA reports |
-| [Release Notes](docs/Release-Notes.md) | Version 1.0.0 |
-| [Development log](docs/DEVLOG.md) | Decisions and history |
+| **Voice & Humming** | Sing, hum or whistle a melody and get clean notes (pYIN pitch tracker; vibrato, scoops and drift handled). |
+| **Drums** | Beatbox or record drums; hits become General MIDI kick, snare, hats, toms and cymbals. |
+| **Instrument** | Polyphonic transcription of piano, guitar and more with Spotify's Basic Pitch model, fully offline. |
+| **Audio Import** | WAV, AIFF, FLAC, OGG and MP3. |
+| **Piano roll** | Edit, undo/redo, quantize, octave shift, key and scale correction, mute single notes (**M**). |
+| **Auto scale correction** | Detects the key and fixes short off-key slips in sung melodies. |
+| **Note sounds** | Preview with Acoustic Piano (real samples), Piano, Guitar, Violin, Flute or Harmonium. |
+| **Into your DAW** | Drag the whole take or just the selected notes into a piano roll, or copy them with **Ctrl+C**. |
+| **Private** | Everything runs on your computer; no account, no internet, no data sent anywhere. |
 
-## Layout
+<p>
+  <img src="docs/images/screenshot-drums.png" width="49%" alt="Drums mode">
+  <img src="docs/images/screenshot-advanced.png" width="49%" alt="Advanced settings">
+</p>
+
+## Install
+
+1. Download `HumScribe-1.0.0-Windows-x64-Setup.exe` from the [latest release](../../releases/latest).
+2. Run it and choose **Install for all users** (or **only for me** if you are not an administrator).
+3. **FL Studio:** *Options → Manage plugins → Find installed plugins*. On a **Mixer** track,
+   open an empty effect slot and choose **HumScribe**; set that track's *Input* to your microphone.
+4. Press **Record**, hum, press **Stop**, then **Analyze**.
+5. Drag **Export MIDI** (or **Drag notes** for a selection) into FL Studio's piano roll or
+   playlist. In the piano roll you can also paste with *Paste from MIDI clipboard* (Shift+Ctrl+V)
+   after pressing Ctrl+C in HumScribe.
+
+Formats: **VST3**, **LV2** and a **standalone app** for Windows 10/11 (64-bit). Other DAWs that
+load VST3 or LV2 (REAPER, Cubase, Studio One, Bitwig, Ableton Live, SoundCraft, …) should work the
+same way; only SoundCraft has been tested so far. See [DAW Compatibility](docs/user/DAW-Compatibility.md).
+
+## Project status
+
+Version 1.0.0. 178 automated tests, 66 UI checks and pluginval (strictness 10, VST3 and LV2) pass,
+and every defect found by three independent QA passes is fixed. Tested inside SoundCraft; **not yet tested
+inside FL Studio** (no DAW on the build machine). Details: [Final QA summary](docs/qa/Final-QA-Summary.md).
+
+## Repository layout
 
 ```
-core/      transcription engine (C++17, no JUCE): voice (pYIN), drums, Basic Pitch via ONNX Runtime, MIDI
-plugin/    JUCE 9 plugin: processor, editor, piano roll
-tools/     hs_cli command-line converter
-tests/     engine, AI, processor, UI and QA test suites
-installer/ Inno Setup script and licence notices
-scripts/   fetch-deps.ps1, package-windows.ps1
-models/    Basic Pitch model (Apache-2.0)
+core/          transcription engine (C++17, no JUCE): voice (pYIN), drums, Basic Pitch via ONNX Runtime, MIDI
+plugin/        JUCE 9 plugin: processor, editor, piano roll, preview instruments, resources (icon, piano samples)
+tests/         engine, AI, processor, UI and QA test suites
+tools/         hs_cli command-line converter, Python helpers
+installer/     Inno Setup script, icon, licence notices
+scripts/       fetch-deps.ps1, package-windows.ps1, make-icon.py
+models/        Basic Pitch model (Apache-2.0)
+docs/          user, developer, design and QA documents (see docs/README.md)
 ```
+
+## For developers
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\fetch-deps.ps1
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release -- /m
+```
+
+Full steps, tests and packaging: [Build Instructions](docs/developer/Build-Instructions.md) ·
+[Architecture](docs/developer/Architecture.md) · [Performance Report](docs/developer/Performance-Report.md) ·
+[all documents](docs/README.md)
 
 ## Licence note
 HumScribe is built on JUCE. JUCE is available under AGPLv3 or a commercial licence; a commercial

@@ -110,7 +110,7 @@ its training files. With that set left out entirely, snare precision drops to 0.
 
 ## Not tested
 * Any DAW except SoundCraft, FL Studio included: plugin scan, Smart Disable, MIDI routing, drag-and-drop into the
-  Playlist or piano roll, project reload. A checklist is in `docs/DAW-Compatibility.md`.
+  Playlist or piano roll, project reload. A checklist is in `docs/user/DAW-Compatibility.md`.
 * Real mouse, keyboard and DPI interaction; recording through an audio interface; real humming
   (no annotated humming set could be downloaded); beatboxing; a second real drum kit.
 * All-users (admin) install and upgrade-over-previous; Steinberg's own VST3 validator; macOS.

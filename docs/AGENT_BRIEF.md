@@ -1,6 +1,6 @@
 # Working rules for implementation agents
 
-Read this file, `docs/03-architecture.md` and the headers you implement before writing code.
+Read this file, `docs/developer/Architecture.md` and the headers you implement before writing code.
 
 ## Environment
 * Windows 11, PowerShell. Visual Studio **Build Tools 2022** (MSVC 14.44). No IDE.
