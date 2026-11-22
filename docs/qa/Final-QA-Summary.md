@@ -8,6 +8,29 @@ two independent QA passes are fixed and covered by regression tests. QA pass 2 n
 conditions: QA-101 fixed (done), QA-010 fixed (done), and **a manual check in FL Studio, which is
 still open** because no DAW is installed on the build machine.
 
+## Release-build verification 1.2.0 (lead, 2026-11-22)
+
+Built by `scripts\package-windows.ps1` from commit `65d24d2`.
+
+| Check | Result |
+|---|---|
+| Test suites on the release build | **189 tests, 0 failed**: core 15, AI 32, DSP 23, QA 20, processor 99 |
+| UI snapshot checks (dev build of the same code) | 84/84 |
+| pluginval strictness 10, staged VST3 and installed VST3 | SUCCESS (both) |
+| Silent per-user install next to the user's all-users 1.1.0 | Exit 0; model SHA-256 verified; app reports 1.2.0; manual updated |
+| Installed standalone app | Runs (10 s), closes with exit 0 |
+| Silent uninstall | Exit 0; no files or registry entries left |
+| The user's all-users 1.1.0 install | Unchanged (22 files hashed before and after) |
+
+Found by the full regression run and fixed before release: with automatic correction on by default, a
+Key/Scale chosen by hand was ignored in Voice mode (`qa_workflow` test). A chosen key now always takes
+priority, and "Use detected key" stays available.
+
+```
+a68c0be14e93054deefc5f62196c6000474db43ff46780f2018a3fa8af5d1bfc  HumScribe-1.2.0-Windows-x64-Setup.exe
+d8c31f253c6881b6d571e32ae7a59458e959b56a4dde6e22db3fd5852028ecc1  HumScribe-1.2.0-Windows-x64.zip
+```
+
 ## 1.2.0 changes (lead, 2026-11-22)
 
 New and extended tests: `smart_correction_uses_where_the_note_was_sung` (core: leaned note fixed,
