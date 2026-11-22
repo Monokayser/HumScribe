@@ -8,6 +8,32 @@ two independent QA passes are fixed and covered by regression tests. QA pass 2 n
 conditions: QA-101 fixed (done), QA-010 fixed (done), and **a manual check in FL Studio, which is
 still open** because no DAW is installed on the build machine.
 
+## Release-build verification 1.1.0 (lead, 2026-11-22)
+
+Built by `scripts\package-windows.ps1` from commit `39bf4aa`.
+
+| Check | Result |
+|---|---|
+| Test suites on the release build | **186 tests, 0 failed**: core 14, AI 32, DSP 23, QA 19, processor 98 |
+| UI snapshot checks (dev build of the same code) | 77/77 |
+| pluginval strictness 10, staged VST3 | SUCCESS |
+| pluginval, staged LV2 | Skipped by the script: the user's installed 1.0.0 LV2 has the same URI and shadows it |
+| Silent per-user install next to an existing all-users 1.0.0 | Exit 0; separation model installed beside the per-user runtime, SHA-256 verified; no DLL copies in the bundles |
+| pluginval strictness 10, installed VST3 | SUCCESS |
+| Installed standalone app | Window after 4.6 s; loads the AI runtime; runs and closes with exit 0 (one run ended early with exit 0 and no crash report; it was closed, not crashed) |
+| Silent uninstall | Exit 0; VST3, LV2, runtime, model, app and registry entry removed |
+| The user's all-users 1.0.0 install | Unchanged (21 files hashed before and after) |
+| Installer size | 104.3 MB (the separation model is 93.8 MB of it) |
+
+Found during this check and fixed before release: a "me only" install next to an older all-users install
+took the AI runtime from the all-users folder and looked for the separation model only there, so layer
+separation was unavailable. The model is now searched in every HumScribe runtime folder.
+
+```
+8ffbe463a6619a814aab8f500afbab28f8e0162c757aec22b8ac4a4656d9c718  HumScribe-1.1.0-Windows-x64-Setup.exe
+0eda3c03047426130ae97ed8be994db4a2902b13b86dfc3985926a5d53b6b09f  HumScribe-1.1.0-Windows-x64.zip
+```
+
 ## Layer separation and full screen (1.1.0, lead, 2026-11-22)
 
 New tests: `separation_stems_add_up_to_the_mix` and `separation_handles_mono_48k_short_and_cancel`
