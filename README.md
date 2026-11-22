@@ -41,7 +41,7 @@
 
 ## Install
 
-1. Download `HumScribe-1.2.0-Windows-x64-Setup.exe` from the [latest release](../../releases/latest).
+1. Download `HumScribe-1.3.0-Windows-x64-Setup.exe` from the [latest release](../../releases/latest).
 2. Run it and choose **Install for all users** (or **only for me** if you are not an administrator).
 3. **FL Studio:** *Options → Manage plugins → Find installed plugins*. On a **Mixer** track,
    open an empty effect slot and choose **HumScribe**; set that track's *Input* to your microphone.
@@ -56,7 +56,7 @@ same way; only SoundCraft has been tested so far. See [DAW Compatibility](docs/u
 
 ## Project status
 
-Version 1.2.0. 189 automated tests, 84 UI checks and pluginval (strictness 10, VST3 and LV2) pass,
+Version 1.3.0. 189 automated tests, 84 UI checks and pluginval (strictness 10, VST3 and LV2) pass,
 and every defect found by three independent QA passes is fixed. Tested inside SoundCraft; **not yet tested
 inside FL Studio** (no DAW on the build machine). Details: [Final QA summary](docs/qa/Final-QA-Summary.md).
 

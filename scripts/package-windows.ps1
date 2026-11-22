@@ -130,7 +130,7 @@ foreach ($d in @('onnxruntime.dll') + $runtimeDlls) {
 
 # Layer separation model (installer component "layers"), checked against the pinned hash.
 $separationModel = Join-Path $Root 'models\spleeter-5stems.onnx'
-$separationSha256 = '72dc59ebf6f5d706559f790f41c3578c933682724ffdc3062c2eaae35df56801'
+$separationSha256 = '097277f91a9e5833bc80dff79152919c07ca62f3033245fc54baf49c1f248753'
 if (-not (Test-Path $separationModel)) { throw 'models\spleeter-5stems.onnx is missing - run scripts\fetch-deps.ps1 first' }
 if ((Get-FileHash $separationModel -Algorithm SHA256).Hash.ToLower() -ne $separationSha256) {
     throw 'models\spleeter-5stems.onnx does not match the pinned SHA-256 - run scripts\fetch-deps.ps1 again'

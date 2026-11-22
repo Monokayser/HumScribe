@@ -62,4 +62,8 @@ constexpr int kLayerPeakBlock = 1024;
 /** Below this peak a separated layer counts as silent (about -46 dBFS). */
 constexpr float kSilentLayerPeak = 0.005f;
 
+/** A layer this far below the whole song (RMS) holds only leakage from the others, so its notes are
+    not looked for. Measured on the QA mix: real parts -4.8 to -9.2 dB, the empty bass layer -42.3 dB. */
+constexpr float kLeakageBelowMixDb = -35.0f;
+
 } // namespace humscribe::engine

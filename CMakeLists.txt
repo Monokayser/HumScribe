@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(HumScribe VERSION 1.2.0 LANGUAGES C CXX)
+project(HumScribe VERSION 1.3.0 LANGUAGES C CXX)
 
 option(HS_BUILD_PLUGIN "Build the JUCE plugin (VST3 / Standalone / AU)" ON)
 option(HS_BUILD_TESTS  "Build the engine test executables" ON)

@@ -106,6 +106,15 @@ LayerJobOutput runLayerJob (const LayerJobInput& input, hs::StemSeparator& separ
         rate = input.monoClip->sampleRate;
     }
 
+    // Loudness of the whole song, to tell a real layer from leakage.
+    double mixSquares = 0.0;
+    for (size_t i = 0; i < left.size(); ++i)
+    {
+        const float m = right.empty() ? left[i] : 0.5f * (left[i] + right[i]);
+        mixSquares += (double) m * m;
+    }
+    const double mixRms = left.empty() ? 0.0 : std::sqrt (mixSquares / (double) left.size());
+
     // 3. Separate, streaming every layer into its own WAV file.
     if (! input.outputFolder.isDirectory() && ! input.outputFolder.createDirectory().wasOk())
     {
@@ -170,7 +179,8 @@ LayerJobOutput runLayerJob (const LayerJobInput& input, hs::StemSeparator& separ
         auto& layer = out.layers[(size_t) s];
         layer.peak = w.peak;
         layer.rms = w.count > 0 ? (float) std::sqrt (w.sumSquares / (double) w.count) : 0.0f;
-        layer.silent = layer.peak < kSilentLayerPeak;
+        layer.silent = layer.peak < kSilentLayerPeak
+                    || (double) layer.rms < mixRms * std::pow (10.0, kLeakageBelowMixDb / 20.0);
         if (w.inBlock > 0)
         {
             w.peakMin.push_back (w.blockMin);

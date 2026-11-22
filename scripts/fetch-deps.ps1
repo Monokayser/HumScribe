@@ -68,17 +68,17 @@ if ($hash -ne $ModelSha256) {
 } else { Write-Host 'nmp.onnx checksum OK' }
 
 # --- Layer separation model (Spleeter 5 stems, MIT) ---------------------------
-# About 98 MB, so it is not in git. It is published as an asset of this repository's "models-1"
-# release (gh CLI with access to the repository), or can be rebuilt from Deezer's checkpoint with
+# About 54 MB, so it is not in git. It is published as an asset of this repository's "models-2"
+# release (models-1 holds the 98 MB float16 version used by 1.1.0 and 1.2.0) (gh CLI with access to the repository), or can be rebuilt from Deezer's checkpoint with
 # tools/python/convert_spleeter.py. Without it, layer separation tests are skipped and packaging stops.
 $separation = Join-Path $models 'spleeter-5stems.onnx'
-$SeparationSha256 = '72dc59ebf6f5d706559f790f41c3578c933682724ffdc3062c2eaae35df56801'
+$SeparationSha256 = '097277f91a9e5833bc80dff79152919c07ca62f3033245fc54baf49c1f248753'
 $haveSeparation = (Test-Path $separation) -and ((Get-FileHash $separation -Algorithm SHA256).Hash.ToLower() -eq $SeparationSha256)
 if (-not $haveSeparation) {
     $gh = Get-Command gh -ErrorAction SilentlyContinue
     if ($gh) {
         Write-Host 'Downloading spleeter-5stems.onnx (release models-1)'
-        & $gh.Source release download models-1 --repo Monokayser/HumScribe --pattern 'spleeter-5stems.onnx' --dir $models --clobber
+        & $gh.Source release download models-2 --repo Monokayser/HumScribe --pattern 'spleeter-5stems.onnx' --dir $models --clobber
     }
     $haveSeparation = (Test-Path $separation) -and ((Get-FileHash $separation -Algorithm SHA256).Hash.ToLower() -eq $SeparationSha256)
 }

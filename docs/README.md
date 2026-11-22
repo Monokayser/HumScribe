@@ -7,7 +7,7 @@
 | [User Manual](user/User-Manual.html) | Every mode, control and shortcut; moving notes into FL Studio and other DAWs; troubleshooting |
 | [Installation Guide](user/Installation-Guide.md) | Install, DAW setup, uninstall |
 | [DAW Compatibility](user/DAW-Compatibility.md) | Supported formats and hosts, what was verified, what is untested |
-| [Release Notes](Release-Notes.md) | What is new in 1.2.0, 1.1.0 and 1.0.0, known limitations, checksums |
+| [Release Notes](Release-Notes.md) | What is new in 1.3.0, 1.2.0, 1.1.0 and 1.0.0, known limitations, checksums |
 
 ## For developers — [`developer/`](developer/)
 
