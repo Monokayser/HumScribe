@@ -2,7 +2,7 @@
 
 You are the independent QA engineer. Since pass 2 (`docs/qa/QA-Report-pass2.md`, `docs/qa/Final-QA-Summary.md`)
 these features were added; verify them, and verify that nothing that worked before is broken.
-Read `docs/AGENT_BRIEF.md`, `docs/DEVLOG.md`, `docs/user/User-Manual.html` first. Do not trust the authors.
+Read `docs/history/AGENT_BRIEF.md`, `docs/history/DEVLOG.md`, `docs/user/User-Manual.html` first. Do not trust the authors.
 
 ## New since pass 2
 1. **Mute**: recording mute (speaker under "Audio" in the piano roll, bound to `playAudio`), all-notes mute

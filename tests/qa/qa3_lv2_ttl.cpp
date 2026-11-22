@@ -1,5 +1,5 @@
 // Independent QA pass 3: static review of the generated LV2 bundle (pluginval cannot load a build
-// LV2 on a machine with HumScribe installed system-wide, see docs/briefs/qa3.md). Reads the TTL
+// LV2 on a machine with HumScribe installed system-wide, see docs/history/briefs/qa3.md). Reads the TTL
 // files next to the Release build; skips when the plugin was not built.
 #include "hs_test.h"
 

@@ -63,14 +63,16 @@ inside FL Studio** (no DAW on the build machine). Details: [Final QA summary](do
 ## Repository layout
 
 ```
-core/          transcription engine (C++17, no JUCE): voice (pYIN), drums, Basic Pitch via ONNX Runtime, MIDI
-plugin/        JUCE 9 plugin: processor, editor, piano roll, preview instruments, resources (icon, piano samples)
-tests/         engine, AI, processor, UI and QA test suites
-tools/         hs_cli command-line converter, Python helpers
+core/          engine (C++17, no JUCE): voice (pYIN), drums, Basic Pitch and Spleeter layer separation
+               on ONNX Runtime, pitch/scale correction, MIDI
+plugin/        JUCE 9 plugin: processor, editor, piano roll, layers and All tracks views, preview
+               instruments, resources (icon, piano samples)
+tests/         core, DSP, AI, processor, UI snapshot and QA (real recordings) test suites
+tools/         hs_cli command-line converter, model conversion and reference scripts (see tools/README.md)
 installer/     Inno Setup script, icon, licence notices
 scripts/       fetch-deps.ps1, package-windows.ps1, make-icon.py
-models/        Basic Pitch model (Apache-2.0)
-docs/          user, developer, design and QA documents (see docs/README.md)
+models/        Basic Pitch model in git; the separation model is downloaded (see models/README.md)
+docs/          user, developer, design, QA and history documents (see docs/README.md)
 ```
 
 ## For developers

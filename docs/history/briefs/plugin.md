@@ -6,7 +6,7 @@ playback/preview, MIDI output, MIDI export, state persistence — behind a froze
 headless tests and a pluginval run.
 
 ## Read first
-1. `docs/AGENT_BRIEF.md` — environment, build commands, rules, how to finish.
+1. `docs/history/AGENT_BRIEF.md` — environment, build commands, rules, how to finish.
 2. `docs/developer/Architecture.md` (threads, two-stage engine, failure containment); section 4 of `docs/design/Reference-Video-Analysis.md` (R1–R15).
 3. **Contract:** `plugin/Source/PluginProcessor.h` — every public method and comment is a requirement. Also `Parameters.h/.cpp`, `NoteDocument.h/.cpp`. Frozen.
 4. Engine API: `core/include/hs/Engine.h`, `Analysis.h`, `Settings.h`, `NoteOps.h`, `MidiFile.h`, `Types.h`.

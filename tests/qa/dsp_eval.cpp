@@ -1,4 +1,4 @@
-// DSP-owned evaluation on real recordings with a tuning / validation split (docs/briefs/dsp-fix1.md).
+// DSP-owned evaluation on real recordings with a tuning / validation split (docs/history/briefs/dsp-fix1.md).
 //
 // Drums (IDMT-SMT-Drums): tune on WaveDrum + RealDrum01_00..06, validate on RealDrum01_07..13.
 // Voice (CSD):            tune on El Rossinyol (ER), validate on Nino Dios (ND).

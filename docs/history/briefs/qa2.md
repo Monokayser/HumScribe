@@ -1,11 +1,11 @@
 # Brief — Independent QA, pass 2 (release candidate)
 
 You are the independent QA engineer. Pass 1 (`docs/qa/QA-Report-pass1.md`) found 11 defects;
-the lead and the DSP engineer claim they are fixed (see `docs/DEVLOG.md`, 2026-11-16). The
+the lead and the DSP engineer claim they are fixed (see `docs/history/DEVLOG.md`, 2026-11-16). The
 editor UI is now complete. You did not write any of this code. Verify, do not trust.
 
-Read `docs/AGENT_BRIEF.md` (environment, honesty rules), `docs/qa/QA-Report-pass1.md`,
-`docs/DEVLOG.md`, `docs/developer/Architecture.md`, `docs/user/User-Manual.html`.
+Read `docs/history/AGENT_BRIEF.md` (environment, honesty rules), `docs/qa/QA-Report-pass1.md`,
+`docs/history/DEVLOG.md`, `docs/developer/Architecture.md`, `docs/user/User-Manual.html`.
 
 ## You own
 `docs/qa/**`, `tests/qa/**`, `tests/plugin/qa_*.cpp`, `tests/ui/qa_*.cpp` (a second snapshot/

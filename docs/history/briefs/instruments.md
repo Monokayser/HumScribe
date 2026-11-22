@@ -2,7 +2,7 @@
 
 HumScribe's built-in preview synth plays the detected notes. The user wants to choose the sound:
 **Acoustic Piano (realistic), Soft Piano, Guitar, Violin, Flute, Harmonium** (`plugin/Source/engine/Instruments.h`).
-Read `docs/AGENT_BRIEF.md` first (environment, build, rules, commit-early, honesty).
+Read `docs/history/AGENT_BRIEF.md` first (environment, build, rules, commit-early, honesty).
 
 ## You own
 `plugin/Source/engine/PreviewSynth.h/.cpp` (keep the public API; you may add private members and

@@ -28,7 +28,7 @@ and documented as an inherent ambiguity.
 **Agent interruptions.** The first four implementation agents (on Fable 5.2) were stopped
 twice by account usage limits, first the 5-hour limit and then the Fable weekly limit,
 before saving more than the AI agent's Python reference script and data. That work was merged.
-Agent briefs were moved into `docs/briefs/` and a commit-early rule was added. The session
+Agent briefs were moved into `docs/history/briefs/` and a commit-early rule was added. The session
 switched to Opus 5.5 and all four agents were restarted on it.
 
 **Installer.** Inno Setup 6.7.3 downloaded with its SHA-256 and Authenticode signature

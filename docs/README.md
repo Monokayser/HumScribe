@@ -32,10 +32,10 @@
 | [QA pass 1](qa/QA-Report-pass1.md) · [pass 2](qa/QA-Report-pass2.md) · [pass 3](qa/QA-Report-pass3.md) | Independent QA reports |
 | `qa/results*/` | Raw logs, metrics and screenshots from each QA pass |
 
-## Project history
+## Project history — [`history/`](history/)
 
 | Document | Contents |
 |---|---|
-| [Development log](DEVLOG.md) | Decisions and history, dated |
-| [Agent brief](AGENT_BRIEF.md) and [`briefs/`](briefs/) | The instructions given to the AI agents that built and tested HumScribe |
+| [Development log](history/DEVLOG.md) | Decisions and history, dated |
+| [Agent brief](history/AGENT_BRIEF.md) and [`briefs/`](history/briefs/) | The instructions given to the AI agents that built and tested HumScribe |
 | [`images/`](images/) | Screenshots used in the README (rendered by `HumScribeUiSnapshot`) |

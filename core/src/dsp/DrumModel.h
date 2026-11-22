@@ -2,7 +2,7 @@
 //
 // Three logistic detectors over spectral-shape, rise and decay features of each onset
 // (DrumFeatures.cpp): low drum (kick / tom), snare, hat family (closed / open hat, cymbal).
-// Trained only on the tuning split of docs/briefs/dsp-fix1.md: IDMT-SMT-Drums WaveDrum
+// Trained only on the tuning split of docs/history/briefs/dsp-fix1.md: IDMT-SMT-Drums WaveDrum
 // (70 sampled kits), RealDrum01_00..06 and the synthetic test kit. RealDrum01_07..13 is
 // held out for validation.
 // Feature order:

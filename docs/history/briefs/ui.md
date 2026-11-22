@@ -5,7 +5,7 @@ waveform, an editable piano roll, the collapsible Advanced panel and a first-run
 against a frozen processor header. A beginner must get MIDI out without reading a manual.
 
 ## Read first
-1. `docs/AGENT_BRIEF.md` — environment, build commands, rules, how to finish.
+1. `docs/history/AGENT_BRIEF.md` — environment, build commands, rules, how to finish.
 2. `docs/design/Reference-Video-Analysis.md` — what the reference does well and requirements R1–R15.
 3. `docs/developer/Architecture.md`.
 4. **Contract:** `plugin/Source/PluginProcessor.h` (methods + threading notes), `Parameters.h/.cpp` (IDs, choices — use APVTS attachments), `NoteDocument.h/.cpp` (notes, undo/redo, gesture API), `core/include/hs/Types.h` (`hs::Note`, drum classes, `drumClassToMidi`, `drumClassName`), `core/include/hs/NoteOps.h`.

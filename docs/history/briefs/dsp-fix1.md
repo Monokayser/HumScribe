@@ -2,7 +2,7 @@
 
 Independent QA measured the voice and drum engines on **real recordings** and found them much
 weaker than the synthetic tests suggested. Read `docs/qa/QA-Report-pass1.md` sections 3 (defect
-table), 5.1 and 5.2 first, then `docs/AGENT_BRIEF.md` for environment and rules.
+table), 5.1 and 5.2 first, then `docs/history/AGENT_BRIEF.md` for environment and rules.
 
 Real data is already downloaded (do not download more): `H:\FL STUDIO PLUGIN\qa_data\`
 (`csd/` Choral Singing Dataset, `idmt_smt_drums/`, `maestro/`). Set the environment variable

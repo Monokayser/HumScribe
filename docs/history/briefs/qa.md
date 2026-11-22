@@ -6,8 +6,8 @@ things. A green test suite written by the authors is not evidence; synthetic aud
 real-world evidence.
 
 ## Read first
-`docs/AGENT_BRIEF.md` (environment, build, honesty rules), `docs/design/Reference-Video-Analysis.md`
-(requirements R1–R15), `docs/developer/Architecture.md`, `docs/DEVLOG.md` (what the authors claim and
+`docs/history/AGENT_BRIEF.md` (environment, build, honesty rules), `docs/design/Reference-Video-Analysis.md`
+(requirements R1–R15), `docs/developer/Architecture.md`, `docs/history/DEVLOG.md` (what the authors claim and
 the open items they reported).
 
 ## Scope of this pass

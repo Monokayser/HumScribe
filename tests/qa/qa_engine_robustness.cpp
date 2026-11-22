@@ -1,6 +1,6 @@
 // Independent QA: engine-level cancellation latency, long-clip cost and progress behaviour.
 //
-// docs/AGENT_BRIEF.md requires every analysis loop to poll cancellation at least every ~50 ms of
+// docs/history/AGENT_BRIEF.md requires every analysis loop to poll cancellation at least every ~50 ms of
 // work. The processor relies on it: cancelling, starting a new take, or closing the plugin waits
 // for the analysis thread, and AnalysisWorker::shutdown() gives up (and kills the thread) after
 // 20 s. These tests measure the time from setting the cancel flag to analyze() returning, at
