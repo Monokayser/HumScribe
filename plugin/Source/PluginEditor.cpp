@@ -10,7 +10,8 @@ using namespace ui;
 
 namespace
 {
-    constexpr int kMinW = 820, kMinH = 540, kMaxW = 1600, kMaxH = 1000;
+    // The maximum is large enough for full screen on a 4K display at 100 % scaling.
+    constexpr int kMinW = 820, kMinH = 540, kMaxW = 3840, kMaxH = 2160;
     constexpr int kDefaultW = 980, kDefaultH = 640;
     constexpr int kChevronW = 22;
 
@@ -52,6 +53,10 @@ HumScribeEditor::HumScribeEditor (HumScribeProcessor& p, std::unique_ptr<Session
     modeSwitch.setSegmentTooltip (2, "Piano, guitar, synth and other pitched instruments, chords included (AI)");
     modeSwitch.setSegmentTooltip (3, "Turn an audio file into MIDI");
     addAndMakeVisible (modeSwitch);
+
+    fullScreenButton.onClick = [this] { setFullScreen (! fullScreen); };
+    addAndMakeVisible (fullScreenButton);
+    updateFullScreenButton();
 
     helpButton.setTooltip ("Open the setup guide (audio input, AI engine, input test)");
     helpButton.onClick = [this] { setSetupGuideVisible (true); };
@@ -192,6 +197,8 @@ void HumScribeEditor::resized()
         advancedButton.setBounds (h.removeFromRight (advW).withSizeKeepingCentre (advW, 36));
         h.removeFromRight (gap);
         helpButton.setBounds (h.removeFromRight (36).withSizeKeepingCentre (36, 36));
+        h.removeFromRight (4);
+        fullScreenButton.setBounds (h.removeFromRight (36).withSizeKeepingCentre (36, 36));
         h.removeFromRight (gutter);
         const int modeW = juce::jmin (h.getWidth(), juce::jmax (modeSwitch.getIdealWidth(), 520));
         modeSwitch.setBounds (h.withSizeKeepingCentre (modeW, 40).withX (h.getX() + (h.getWidth() - modeW) / 2));
@@ -273,8 +280,8 @@ void HumScribeEditor::resized()
     pianoRoll.setBounds (content.reduced (1, 0).withTrimmedBottom (1));
     setupGuide.setBounds (getLocalBounds());
 
-    if (sizeSaveCountdown >= 0 || isVisible())
-        sizeSaveCountdown = 20;   // save the window size once resizing has settled
+    if ((sizeSaveCountdown >= 0 || isVisible()) && ! fullScreen)
+        sizeSaveCountdown = 20;   // save the window size once resizing has settled (not the full-screen size)
 }
 
 void HumScribeEditor::paint (juce::Graphics& g)
@@ -474,6 +481,8 @@ void HumScribeEditor::timerCallback()
 {
     refreshNow();
 
+    if (fullScreen)
+        sizeSaveCountdown = -1;
     if (sizeSaveCountdown > 0 && --sizeSaveCountdown == 0)
     {
         processor.setUiPreference ("windowWidth", getWidth());
@@ -897,13 +906,69 @@ void HumScribeEditor::redo()
 }
 
 //==============================================================================
+void HumScribeEditor::setFullScreen (bool shouldBeFullScreen)
+{
+    if (shouldBeFullScreen == fullScreen)
+        return;
+
+    auto& desktop = juce::Desktop::getInstance();
+    auto* top = getTopLevelComponent();
+
+    if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone && top != nullptr && top != this)
+    {
+        // The app window covers the whole monitor, taskbar included; Esc or F11 leaves.
+        desktop.setKioskModeComponent (shouldBeFullScreen ? top : nullptr, false);
+        fullScreen = desktop.getKioskModeComponent() == top;
+    }
+    else
+    {
+        // Inside a DAW the host owns the window frame, so the editor grows to fill the screen it is
+        // on (leaving room for the host's title bar) and goes back to its previous size after.
+        if (shouldBeFullScreen)
+        {
+            sizeBeforeFullScreen = getLocalBounds();
+            const auto* display = desktop.getDisplays().getDisplayForRect (getScreenBounds());
+            const auto area = display != nullptr ? display->userArea : juce::Rectangle<int> (0, 0, 1920, 1040);
+            setSize (juce::jlimit (kMinW, kMaxW, area.getWidth() - 16), juce::jlimit (kMinH, kMaxH, area.getHeight() - 64));
+        }
+        else if (! sizeBeforeFullScreen.isEmpty())
+        {
+            setSize (sizeBeforeFullScreen.getWidth(), sizeBeforeFullScreen.getHeight());
+        }
+        fullScreen = shouldBeFullScreen;
+    }
+
+    updateFullScreenButton();
+    grabKeyboardFocus();   // so Esc and F11 work straight away
+}
+
+void HumScribeEditor::updateFullScreenButton()
+{
+    fullScreenButton.setIcon (fullScreen ? ui::Icon::ExitFullScreen : ui::Icon::FullScreen);
+    fullScreenButton.setTooltip (fullScreen ? "Exit full screen (F11 or Esc)" : "Full screen (F11)");
+    fullScreenButton.setTitle (fullScreen ? "Exit full screen" : "Full screen");
+}
+
+//==============================================================================
 bool HumScribeEditor::keyPressed (const juce::KeyPress& key)
 {
     const auto mods = key.getModifiers();
     const int code = key.getKeyCode();
 
+    if (code == juce::KeyPress::F11Key && ! mods.isAnyModifierKeyDown())
+    {
+        setFullScreen (! fullScreen);
+        return true;
+    }
+
     if (setupGuide.isVisible())
         return setupGuide.keyPressed (key);
+
+    if (code == juce::KeyPress::escapeKey && fullScreen)
+    {
+        setFullScreen (false);
+        return true;
+    }
 
     if (code == juce::KeyPress::spaceKey && ! mods.isAnyModifierKeyDown())
     {

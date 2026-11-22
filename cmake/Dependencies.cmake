@@ -73,6 +73,13 @@ if(NOT EXISTS "${HS_MODEL_FILE}")
         EXPECTED_HASH SHA256=2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec)
 endif()
 
+# --- Layer separation model (Spleeter 5 stems, MIT) ---------------------------
+# About 98 MB, so it is not in git: scripts/fetch-deps.ps1 downloads it from this repository's
+# "models-1" release, or tools/python/convert_spleeter.py rebuilds it from Deezer's checkpoint.
+# It is installed as a separate file (installer component "Layer separation"), not embedded.
+set(HS_SEPARATION_MODEL_FILE "${CMAKE_SOURCE_DIR}/models/spleeter-5stems.onnx")
+set(HS_SEPARATION_MODEL_SHA256 "72dc59ebf6f5d706559f790f41c3578c933682724ffdc3062c2eaae35df56801")
+
 # --- JUCE (only when the plugin is built) -----------------------------------
 function(hs_require_juce)
     if(EXISTS "${HS_THIRD_PARTY_DIR}/JUCE/CMakeLists.txt")

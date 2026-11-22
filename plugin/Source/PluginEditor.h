@@ -40,6 +40,11 @@ public:
     void refreshNow();
     ui::PianoRoll& getPianoRoll() noexcept { return pianoRoll; }
     void setAdvancedOpen (bool shouldBeOpen);
+
+    /** Full-screen mode. The standalone app covers the whole monitor; inside a DAW the plugin
+        window grows to fill the screen it is on (the host owns the window frame). */
+    void setFullScreen (bool shouldBeFullScreen);
+    bool isFullScreen() const noexcept { return fullScreen; }
     bool isAdvancedOpen() const noexcept { return advancedOpen; }
     void setSetupGuideVisible (bool shouldShow);
     juce::String getStatusText() const { return status.text; }
@@ -68,6 +73,10 @@ private:
     // Header
     ui::SegmentedControl modeSwitch;
     ui::IconButton helpButton { "Setup guide and help", ui::Icon::Help };
+    ui::IconButton fullScreenButton { "Full screen", ui::Icon::FullScreen };
+    bool fullScreen = false;
+    juce::Rectangle<int> sizeBeforeFullScreen;   // plugin mode: the size to go back to
+    void updateFullScreenButton();
     ui::IconButton advancedButton { "Advanced settings", ui::Icon::Sliders, "Advanced" };
 
     // Workflow

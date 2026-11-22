@@ -269,6 +269,20 @@ namespace
                 f.addStar ({ 19.5f, 14.5f }, 4, 0.6f, 1.8f, 0.0f);
                 break;
 
+            case Icon::FullScreen:     // four corners pointing out
+                s.startNewSubPath (4.0f, 9.0f);   s.lineTo (4.0f, 4.0f);   s.lineTo (9.0f, 4.0f);
+                s.startNewSubPath (15.0f, 4.0f);  s.lineTo (20.0f, 4.0f);  s.lineTo (20.0f, 9.0f);
+                s.startNewSubPath (20.0f, 15.0f); s.lineTo (20.0f, 20.0f); s.lineTo (15.0f, 20.0f);
+                s.startNewSubPath (9.0f, 20.0f);  s.lineTo (4.0f, 20.0f);  s.lineTo (4.0f, 15.0f);
+                break;
+
+            case Icon::ExitFullScreen: // four corners pointing in
+                s.startNewSubPath (4.0f, 9.0f);   s.lineTo (9.0f, 9.0f);   s.lineTo (9.0f, 4.0f);
+                s.startNewSubPath (15.0f, 4.0f);  s.lineTo (15.0f, 9.0f);  s.lineTo (20.0f, 9.0f);
+                s.startNewSubPath (20.0f, 15.0f); s.lineTo (15.0f, 15.0f); s.lineTo (15.0f, 20.0f);
+                s.startNewSubPath (9.0f, 20.0f);  s.lineTo (9.0f, 15.0f);  s.lineTo (4.0f, 15.0f);
+                break;
+
             case Icon::Follow:
                 s.startNewSubPath (12.0f, 7.0f);
                 s.lineTo (12.0f, 21.0f);

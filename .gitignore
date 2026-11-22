@@ -13,3 +13,4 @@ __pycache__/
 *.pyc
 /tests/output/
 /qa_data/
+/models/spleeter-5stems.onnx

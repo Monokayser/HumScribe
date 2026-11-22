@@ -59,5 +59,7 @@ inline void reportFailure (const char* file, int line, const std::string& messag
 #define HS_REQUIRE(cond) \
     do { if (! (cond)) { ::hs_test::reportFailure (__FILE__, __LINE__, #cond); throw ::hs_test::RequireFailed (#cond); } } while (false)
 
+#define HS_REQUIRE_MSG(cond, msg)     do { if (! (cond)) { ::hs_test::reportFailure (__FILE__, __LINE__, std::string (#cond) + "  -- " + (msg));                          throw ::hs_test::RequireFailed (#cond); } } while (false)
+
 /** Prints a measurement line that the QA report can quote: "    [metric] name = value". */
 #define HS_METRIC(name, value) std::printf ("    [metric] %s = %g\n", name, (double) (value))
