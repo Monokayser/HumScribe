@@ -288,22 +288,30 @@ namespace
          3. the shared folder of a "me only" install: %LOCALAPPDATA%\Programs\Common\HumScribe.
         One shared copy serves the VST3, LV2 and Standalone builds, so it is installed once, not three
         times. When nothing is found, the first location is returned so the error message names it. */
+    /** The folders the AI runtime and models are looked for in, in order (see findAiRuntime). */
+    juce::Array<juce::File> runtimeFolders()
+    {
+        juce::Array<juce::File> folders { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory() };
+       #if JUCE_WINDOWS
+        const auto common = juce::SystemStats::getEnvironmentVariable ("CommonProgramFiles", {});
+        if (juce::File::isAbsolutePath (common))
+            folders.add (juce::File (common).getChildFile ("HumScribe"));
+        const auto local = juce::SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {});
+        if (juce::File::isAbsolutePath (local))
+            folders.add (juce::File (local).getChildFile ("Programs").getChildFile ("Common").getChildFile ("HumScribe"));
+       #endif
+        return folders;
+    }
+
     juce::File findAiRuntime()
     {
-        const auto sibling = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
-                                 .getSiblingFile (HS_ORT_RUNTIME_NAME);
-        juce::Array<juce::File> candidates { sibling };
-       #if JUCE_WINDOWS
-        candidates.add (juce::File (juce::SystemStats::getEnvironmentVariable ("CommonProgramFiles", {}))
-                            .getChildFile ("HumScribe").getChildFile (HS_ORT_RUNTIME_NAME));
-        candidates.add (juce::File (juce::SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {}))
-                            .getChildFile ("Programs").getChildFile ("Common").getChildFile ("HumScribe")
-                            .getChildFile (HS_ORT_RUNTIME_NAME));
-       #endif
-        for (const auto& f : candidates)
-            if (f.getFullPathName().isNotEmpty() && f.existsAsFile())
+        for (const auto& folder : runtimeFolders())
+        {
+            const auto f = folder.getChildFile (HS_ORT_RUNTIME_NAME);
+            if (f.existsAsFile())
                 return f;
-        return sibling;
+        }
+        return runtimeFolders().getFirst().getChildFile (HS_ORT_RUNTIME_NAME);
     }
 }
 
@@ -311,17 +319,22 @@ namespace
 {
     constexpr const char* kSeparationModelName = "spleeter-5stems.onnx";
 
-    /** The layer separation model: HUMSCRIBE_SEPARATION_MODEL (development and tests), else next to
-        the AI runtime (the installer's shared folder), else next to this module. */
+    /** The layer separation model: HUMSCRIBE_SEPARATION_MODEL (development and tests), else the first
+        runtime folder that has it (next to this module, the all-users folder, the "me only" folder). */
     juce::File findSeparationModel()
     {
         const auto env = juce::SystemStats::getEnvironmentVariable ("HUMSCRIBE_SEPARATION_MODEL", {});
         if (env.isNotEmpty() && juce::File::isAbsolutePath (env) && juce::File (env).existsAsFile())
             return juce::File (env);
-        const auto besideRuntime = findAiRuntime().getSiblingFile (kSeparationModelName);
-        if (besideRuntime.existsAsFile())
-            return besideRuntime;
-        return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile (kSeparationModelName);
+        // Every runtime folder is searched, not only the one the runtime was taken from: an older
+        // all-users install (without the model) and a newer "me only" install (with it) can coexist.
+        for (const auto& folder : runtimeFolders())
+        {
+            const auto f = folder.getChildFile (kSeparationModelName);
+            if (f.existsAsFile())
+                return f;
+        }
+        return runtimeFolders().getFirst().getChildFile (kSeparationModelName);
     }
 
     juce::File layersTempRoot()
