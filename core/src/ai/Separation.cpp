@@ -5,7 +5,8 @@
 //   * STFT: 4096-sample periodic Hann frames, hop 1024; bins 0..1023 (0..11 kHz) feed the network.
 //   * The network sees 512-frame segments (about 11.9 s; the last one zero-padded) and returns ratio
 //     masks for the five stems (computed inside the ONNX graph, see tools/python/convert_spleeter.py).
-//   * Masks above bin 1023 are zero ("mask_extension": "zeros"), so stems are band-limited to 11 kHz.
+//   * Above bin 1023 (11 kHz) each frame uses the average of its mask ("mask_extension": "average"),
+//     so the stems keep the full bandwidth and still add up to the mix.
 //   * Inverse STFT by overlap-add with the same window, divided by the window-power sum (1.5).
 // Output is streamed: samples are handed to the sink as soon as every frame covering them is done.
 #include "hs/Separation.h"
@@ -38,10 +39,12 @@ namespace
     constexpr const char* kInputName = "x";
     constexpr const char* kOutputName = "masks";
 
+    /** Every logical core but one (separation is a job the user waits for; one core stays free for
+        the DAW). Measured on 4 cores / 8 threads: 8 threads 0.15x real time, 4 threads 0.18x. */
     int separationThreadCount()
     {
-        const unsigned hw = std::thread::hardware_concurrency();
-        return std::max (1, std::min (8, (int) (hw / 2)));
+        const int hw = (int) std::thread::hardware_concurrency();
+        return std::max (1, std::min (16, hw - 1));
     }
 }
 
@@ -468,19 +471,27 @@ bool StemSeparator::separate (std::vector<float>&& left, std::vector<float>&& ri
                 for (size_t f = 0; f < framesHere; ++f)
                 {
                     const size_t o = f * kBins;
-                    // Z = A + iB for the two real outputs; bins above 1023 are masked to zero.
+                    // Z = A + iB for the two real outputs. Bins above 1023 use the frame's mean mask.
                     std::fill (re.begin(), re.end(), 0.0f);
                     std::fill (im.begin(), im.end(), 0.0f);
+                    float meanL = 0.0f, meanR = 0.0f;
                     for (int b = 0; b < kModelBins; ++b)
                     {
-                        const float ml = maskL[f * kModelBins + (size_t) b];
-                        const float mr = maskR[f * kModelBins + (size_t) b];
+                        meanL += maskL[f * kModelBins + (size_t) b];
+                        meanR += maskR[f * kModelBins + (size_t) b];
+                    }
+                    meanL /= (float) kModelBins;
+                    meanR /= (float) kModelBins;
+                    for (int b = 0; b < kBins; ++b)
+                    {
+                        const float ml = b < kModelBins ? maskL[f * kModelBins + (size_t) b] : meanL;
+                        const float mr = b < kModelBins ? maskR[f * kModelBins + (size_t) b] : meanR;
                         const float aRe = specLRe[o + (size_t) b] * ml, aIm = specLIm[o + (size_t) b] * ml;
                         const float bRe = specRRe[o + (size_t) b] * mr, bIm = specRIm[o + (size_t) b] * mr;
                         // bin k: A + iB
                         re[(size_t) b] = aRe - bIm;
                         im[(size_t) b] = aIm + bRe;
-                        if (b > 0)
+                        if (b > 0 && b < kFrame / 2)
                         {
                             // bin n-k: conj(A) + i conj(B)
                             re[(size_t) (kFrame - b)] = aRe + bIm;

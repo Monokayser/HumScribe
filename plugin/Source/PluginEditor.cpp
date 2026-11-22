@@ -141,6 +141,7 @@ HumScribeEditor::HumScribeEditor (HumScribeProcessor& p, std::unique_ptr<Session
     addAndMakeVisible (pianoRoll);
 
     addChildComponent (layersBar);
+    addChildComponent (tracksView);
 
     advancedPanel.onClose = [this] { setAdvancedOpen (false); };
     addChildComponent (advancedPanel);
@@ -292,6 +293,7 @@ void HumScribeEditor::resized()
     }
 
     pianoRoll.setBounds (content.reduced (1, 0).withTrimmedBottom (1));
+    tracksView.setBounds (pianoRoll.getBounds());
     setupGuide.setBounds (getLocalBounds());
 
     if ((sizeSaveCountdown >= 0 || isVisible()) && ! fullScreen)
@@ -523,6 +525,19 @@ void HumScribeEditor::refreshNow()
     layersBar.refresh();
     if (layersBar.hasLayers() != hadLayers)
         resized();
+
+    // "All tracks" replaces the piano roll with one lane per track.
+    const bool allTracks = processor.isShowingAllLayers();
+    if (tracksView.isVisible() != allTracks)
+    {
+        tracksView.setVisible (allTracks);
+        pianoRoll.setVisible (! allTracks);
+    }
+    if (allTracks)
+    {
+        tracksView.refresh();
+        tracksView.updateLive();
+    }
 
     if (state != lastState)
     {

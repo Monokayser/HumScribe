@@ -6,32 +6,66 @@
 namespace humscribe::engine
 {
 
+namespace
+{
+    void appendItems (NoteList& list, const std::vector<hs::Note>& notes, int channel, bool drum)
+    {
+        for (const auto& n : notes)
+        {
+            if (n.muted || ! std::isfinite (n.start) || ! std::isfinite (n.end) || n.end <= n.start)
+                continue;   // muted notes are never played
+
+            NoteList::Item item;
+            item.start = std::max (0.0, n.start);
+            item.end = std::max (item.start, n.end);
+            item.pitch = std::clamp (n.pitch, 0, 127);
+            item.velocity = std::isfinite (n.velocity) ? std::clamp (n.velocity, 0.0f, 1.0f) : 0.8f;
+            item.channel = channel;
+            item.drum = drum;
+            list.items.push_back (item);
+            list.lastEnd = std::max (list.lastEnd, item.end);
+        }
+    }
+
+    void sortItems (NoteList& list)
+    {
+        std::stable_sort (list.items.begin(), list.items.end(), [] (const NoteList::Item& a, const NoteList::Item& b)
+        {
+            return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
+        });
+    }
+}
+
 std::unique_ptr<NoteList> NoteList::fromNotes (const std::vector<hs::Note>& notes, hs::Mode kind)
 {
     auto list = std::make_unique<NoteList>();
     list->drums = kind == hs::Mode::Drums;
     list->midiChannel = list->drums ? 10 : 1;
     list->items.reserve (notes.size());
+    appendItems (*list, notes, list->midiChannel, list->drums);
+    sortItems (*list);
+    return list;
+}
 
-    for (const auto& n : notes)
+std::unique_ptr<NoteList> NoteList::fromLayers (const std::vector<Layer>& layers)
+{
+    auto list = std::make_unique<NoteList>();
+    int nextChannel = 1;
+    for (const auto& l : layers)
     {
-        if (n.muted || ! std::isfinite (n.start) || ! std::isfinite (n.end) || n.end <= n.start)
-            continue;   // muted notes are never played
-
-        Item item;
-        item.start = std::max (0.0, n.start);
-        item.end = std::max (item.start, n.end);
-        item.pitch = std::clamp (n.pitch, 0, 127);
-        item.velocity = std::isfinite (n.velocity) ? std::clamp (n.velocity, 0.0f, 1.0f) : 0.8f;
-        list->items.push_back (item);
-        list->lastEnd = std::max (list->lastEnd, item.end);
+        if (l.notes == nullptr)
+            continue;
+        const bool drum = l.kind == hs::Mode::Drums;
+        int channel = 10;
+        if (! drum)
+        {
+            channel = nextChannel++;
+            if (channel >= 10)
+                channel = std::min (16, channel + 1);
+        }
+        appendItems (*list, *l.notes, channel, drum);
     }
-
-    std::stable_sort (list->items.begin(), list->items.end(), [] (const Item& a, const Item& b)
-    {
-        return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
-    });
-
+    sortItems (*list);
     return list;
 }
 
@@ -98,7 +132,7 @@ void NotePlayer::setList (const NoteList* newList) noexcept
         auto& a = active[(size_t) i];
         bool found = false;
 
-        if (list != nullptr && a.channel == list->midiChannel)
+        if (list != nullptr)
         {
             const auto& items = list->items;
             auto it = std::lower_bound (items.begin(), items.end(), a.start - 1.0e-6,
@@ -106,7 +140,7 @@ void NotePlayer::setList (const NoteList* newList) noexcept
 
             for (; it != items.end() && it->start <= a.start + 1.0e-6; ++it)
             {
-                if (it->pitch == a.pitch)
+                if (it->pitch == a.pitch && it->channel == a.channel)
                 {
                     a.endSample = std::max ((int64_t) std::llround (it->start * sampleRate) + 1,
                                             (int64_t) std::llround (it->end * sampleRate));
@@ -176,10 +210,10 @@ void NotePlayer::process (int64_t blockStart, int numSamples, NoteEventBuffer& o
 
             const int offset = (int) (startSample - blockStart);
 
-            const int existing = findActive (list->midiChannel, it->pitch);
+            const int existing = findActive (it->channel, it->pitch);
             if (existing >= 0)
             {
-                if (! out.add ({ offset, false, list->midiChannel, it->pitch, 0.0f, list->drums }))
+                if (! out.add ({ offset, false, it->channel, it->pitch, 0.0f, it->drum }))
                     continue;   // keep the sounding note; it ends normally later
                 removeActive (existing);
             }
@@ -190,14 +224,14 @@ void NotePlayer::process (int64_t blockStart, int numSamples, NoteEventBuffer& o
             if (numActive >= kMaxActive || out.freeSlots() < numActive + 2)
                 continue;
 
-            if (! out.add ({ offset, true, list->midiChannel, it->pitch, it->velocity, list->drums }))
+            if (! out.add ({ offset, true, it->channel, it->pitch, it->velocity, it->drum }))
                 continue;
 
             Active a;
-            a.channel = list->midiChannel;
+            a.channel = it->channel;
             a.pitch = it->pitch;
             a.start = it->start;
-            a.drum = list->drums;
+            a.drum = it->drum;
             a.endSample = std::max (startSample + 1, (int64_t) std::llround (it->end * sampleRate));
             active[(size_t) numActive++] = a;
             startedAny = true;

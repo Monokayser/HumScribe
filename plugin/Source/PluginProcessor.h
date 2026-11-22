@@ -197,6 +197,22 @@ public:
     /** "Separating layers" or "Finding notes: Vocals" while a layer analysis runs, else empty. */
     juce::String getAnalysisStageText() const;
 
+    /** "All tracks": the original song and every layer side by side. Playback plays the chosen audio
+        (the original and/or layers) with the notes of the chosen layers. Choosing one layer with
+        setActiveLayer() leaves this view. */
+    void showAllLayers();
+    bool isShowingAllLayers() const;
+    /** What playback uses from a layer in "All tracks" (the original song has audio only). */
+    struct LayerPlayback { bool audio = false, notes = false; };
+    LayerPlayback getLayerPlayback (int index) const;
+    void setLayerPlayback (int index, LayerPlayback playback);
+    /** A layer's notes (copy), for drawing. */
+    std::vector<hs::Note> getLayerNotes (int index) const;
+    /** Min/max of a layer's audio between two times (mono), for drawing. Vectors are resized to numBins
+        (zeros when the layer has no audio). */
+    void getLayerWaveformPeaks (int index, double startSeconds, double endSeconds, int numBins,
+                                std::vector<float>& mins, std::vector<float>& maxs) const;
+
     //==========================================================================
     // MIDI export
     /** Writes the document to a .mid file. Drums go to channel 10. A separated session writes one

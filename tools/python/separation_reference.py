@@ -9,8 +9,9 @@ Writes <qa_data>/generated/separation/:
     true_drums.wav             the drum kit alone (IDMT-SMT-Drums, RealDrum01_00#MIX)
     true_piano.wav             the piano alone    (MAESTRO v3, first 2004 recording)
     ref_<stem>.wav             the five stems computed with TensorFlow's own stft / inverse_stft
-                               (the functions Spleeter uses) and the ONNX masks; HumScribe's C++
-                               STFT path must reproduce these (tests/qa/qa_separation.cpp)
+                               (the functions Spleeter uses) and the ONNX masks, with the frame's
+                               average mask above 11 kHz (Spleeter's "average" extension); HumScribe's
+                               C++ STFT path must reproduce these (tests/qa/qa_separation.cpp)
 """
 import glob
 import pathlib
@@ -54,7 +55,7 @@ def separate(mix, onnx_path):
     out = {}
     for i, name in enumerate(STEMS):
         m = masks[i].reshape(2, segs * T, F)[:, :frames]
-        full = np.zeros((2, frames, N // 2 + 1), np.float32)
+        full = np.repeat(m.mean(axis=2, keepdims=True), N // 2 + 1, axis=2)   # "average" mask extension
         full[:, :, :F] = m
         y = tf.signal.inverse_stft(stft * full, N, HOP,
                                    window_fn=tf.signal.inverse_stft_window_fn(HOP, forward_window_fn=window))

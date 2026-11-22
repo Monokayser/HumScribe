@@ -36,6 +36,7 @@ struct LayerJobLayer
     float peak = 0.0f, rms = 0.0f;
     bool silent = true;                          // too quiet to transcribe
     std::shared_ptr<hs::Analysis> analysis;      // null when silent or when its analysis failed
+    std::vector<float> peakMin, peakMax;         // mono min/max per kLayerPeakBlock samples (waveform overview)
     std::string error;                           // why this layer has no analysis (other than silence)
 };
 
@@ -47,12 +48,16 @@ struct LayerJobOutput
     std::vector<LayerJobLayer> layers;           // all five stems, in hs::Stem order
 };
 
-/** Stage reported while the job runs: 0 = separating, 1 + stem index = finding notes in that layer. */
+/** Stage reported while the job runs: 0 = separating, 1 + hs::kNumStems = finding the notes of every
+    layer (vocals and drums on a second thread, the instrument layers on this one). */
 LayerJobOutput runLayerJob (const LayerJobInput& input, hs::StemSeparator& separator, hs::Engine& engine,
                             const hs::RunContext& ctx, std::atomic<int>& stage);
 
 /** Reads a layer WAV as a mono clip (channels averaged) with its peak summary. Null on failure. */
 std::shared_ptr<const AudioClip> loadLayerClip (const juce::File& wav);
+
+/** Samples per entry of LayerJobLayer::peakMin / peakMax (about 23 ms at 44.1 kHz). */
+constexpr int kLayerPeakBlock = 1024;
 
 /** Below this peak a separated layer counts as silent (about -46 dBFS). */
 constexpr float kSilentLayerPeak = 0.005f;

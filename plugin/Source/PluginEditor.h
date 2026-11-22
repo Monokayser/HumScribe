@@ -8,6 +8,7 @@
 #include "ui/AdvancedPanel.h"
 #include "ui/Controls.h"
 #include "ui/LayersBar.h"
+#include "ui/TracksView.h"
 #include "ui/PianoRoll.h"
 #include "ui/SessionSource.h"
 #include "ui/SetupGuide.h"
@@ -41,6 +42,7 @@ public:
     void refreshNow();
     ui::PianoRoll& getPianoRoll() noexcept { return pianoRoll; }
     ui::LayersBar& getLayersBar() noexcept { return layersBar; }
+    ui::TracksView& getTracksView() noexcept { return tracksView; }
     void setAdvancedOpen (bool shouldBeOpen);
 
     /** Full-screen mode. The standalone app covers the whole monitor; inside a DAW the plugin
@@ -101,6 +103,7 @@ private:
 
     ui::PianoRoll pianoRoll;
     ui::LayersBar layersBar { processor };
+    ui::TracksView tracksView { processor };
     juce::Rectangle<int> layersArea;
     ui::AdvancedPanel advancedPanel;
     ui::SetupGuide setupGuide;

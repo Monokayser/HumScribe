@@ -3,6 +3,7 @@
 #include "AudioImport.h"
 
 #include <array>
+#include <future>
 #include <cmath>
 
 namespace humscribe::engine
@@ -52,6 +53,9 @@ namespace
         double sumSquares = 0.0;
         juce::int64 count = 0;
         float peak = 0.0f;
+        std::vector<float> peakMin, peakMax;   // per kLayerPeakBlock samples
+        float blockMin = 0.0f, blockMax = 0.0f;
+        int inBlock = 0;
     };
 }
 
@@ -144,6 +148,14 @@ LayerJobOutput runLayerJob (const LayerJobInput& input, hs::StemSeparator& separ
             const float m = 0.5f * (l[i] + r[i]);
             w.sumSquares += (double) m * m;
             w.peak = std::max (w.peak, std::max (std::abs (l[i]), std::abs (r[i])));
+            w.blockMin = w.inBlock == 0 ? m : std::min (w.blockMin, m);
+            w.blockMax = w.inBlock == 0 ? m : std::max (w.blockMax, m);
+            if (++w.inBlock == kLayerPeakBlock)
+            {
+                w.peakMin.push_back (w.blockMin);
+                w.peakMax.push_back (w.blockMax);
+                w.inBlock = 0;
+            }
         }
         w.count += (juce::int64) n;
         const float* channels[2] = { l, r };
@@ -159,6 +171,13 @@ LayerJobOutput runLayerJob (const LayerJobInput& input, hs::StemSeparator& separ
         layer.peak = w.peak;
         layer.rms = w.count > 0 ? (float) std::sqrt (w.sumSquares / (double) w.count) : 0.0f;
         layer.silent = layer.peak < kSilentLayerPeak;
+        if (w.inBlock > 0)
+        {
+            w.peakMin.push_back (w.blockMin);
+            w.peakMax.push_back (w.blockMax);
+        }
+        layer.peakMin = std::move (w.peakMin);
+        layer.peakMax = std::move (w.peakMax);
     }
     // The model takes about 200 MB once loaded; give it back before the note analysis (and so a
     // DAW session does not keep it). Loading it again for the next song takes about a second.
@@ -169,43 +188,66 @@ LayerJobOutput runLayerJob (const LayerJobInput& input, hs::StemSeparator& separ
         return out;
     }
 
-    // 4. Notes for every layer that is not silent.
+    // 4. Notes for every layer that is not silent. Vocals and drums (signal processing) run on a
+    //    second thread while the instrument layers (one AI model, whose runs are serialised) run here.
+    stage.store (1 + hs::kNumStems);   // "every layer"
+    std::array<std::atomic<float>, hs::kNumStems> layerProgress {};
     int audible = 0;
     for (const auto& l : out.layers)
         audible += l.silent ? 0 : 1;
-    float at = 0.55f;
-    const float step = audible > 0 ? 0.45f / (float) audible : 0.0f;
-
-    for (auto& layer : out.layers)
+    auto reportOverall = [&]
     {
-        if (layer.silent)
-            continue;
-        if (ctx.cancelled())
-        {
-            out.error = "cancelled";
-            return out;
-        }
-        stage.store (1 + (int) layer.stem);
+        float sum = 0.0f;
+        for (const auto& p : layerProgress)
+            sum += p.load();
+        ctx.report (0.55f + 0.45f * (audible > 0 ? sum / (float) audible : 1.0f));
+    };
 
+    std::atomic<bool> cancelled { false };
+    auto analyseLayer = [&] (LayerJobLayer& layer)
+    {
+        if (layer.silent || ctx.cancelled())
+            return;
         const auto clip = loadLayerClip (layer.audioFile);
         if (clip == nullptr)
         {
             layer.error = "The separated audio could not be read back.";
-            at += step;
-            continue;
+            return;
         }
+        hs::RunContext c;
+        c.cancel = ctx.cancel;
+        const auto index = (size_t) layer.stem;
+        c.progress = [&layerProgress, &reportOverall, index] (float p)
+        {
+            layerProgress[index].store (juce::jlimit (0.0f, 1.0f, p));
+            reportOverall();
+        };
         const hs::AudioView view { clip->samples.data(), clip->samples.size(), clip->sampleRate };
-        auto analysis = std::make_shared<hs::Analysis> (engine.analyze (view, hs::stemMode (layer.stem), sub (at, at + step)));
-        at += step;
+        auto analysis = std::make_shared<hs::Analysis> (engine.analyze (view, hs::stemMode (layer.stem), c));
+        layerProgress[index].store (1.0f);
         if (analysis->ok)
             layer.analysis = std::move (analysis);
         else if (analysis->error == "cancelled" || ctx.cancelled())
-        {
-            out.error = "cancelled";
-            return out;
-        }
+            cancelled.store (true);
         else
             layer.error = analysis->error;
+    };
+
+    auto side = std::async (std::launch::async, [&]
+    {
+        for (auto& layer : out.layers)
+            if (hs::stemMode (layer.stem) != hs::Mode::Instrument)
+                analyseLayer (layer);
+    });
+    for (auto& layer : out.layers)
+        if (hs::stemMode (layer.stem) == hs::Mode::Instrument)
+            analyseLayer (layer);
+    side.get();
+
+    if (cancelled.load() || ctx.cancelled())
+    {
+        out.error = "cancelled";
+        return out;
     }
 
     ctx.report (1.0f);

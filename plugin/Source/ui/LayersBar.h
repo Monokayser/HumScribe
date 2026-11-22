@@ -31,14 +31,15 @@ public:
     /** Colour used for a layer everywhere in the UI. */
     static juce::Colour layerColour (int stem);
 
-    /** For tests: the chip bounds (in this component) of each layer. */
-    juce::Rectangle<int> getChipBounds (int index) const;
+    /** For tests: the chip bounds (in this component) of a processor layer index; -1 = "All tracks". */
+    juce::Rectangle<int> getChipBounds (int layerIndex) const;
 
 private:
     struct Chip
     {
         HumScribeProcessor::LayerInfo info;
         juce::Rectangle<int> bounds;
+        int layer = -1;          // processor layer index; -1 for the "All tracks" chip
     };
 
     int chipAt (juce::Point<int>) const;

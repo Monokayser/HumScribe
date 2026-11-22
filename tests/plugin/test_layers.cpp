@@ -8,6 +8,7 @@
 
 #include <cstdlib>
 #include <fstream>
+#include <set>
 
 namespace
 {
@@ -95,7 +96,7 @@ HS_TEST (layers_full_song_end_to_end)
     {
         const auto stage = p.getAnalysisStageText();
         sawSeparating = sawSeparating || stage == "Separating layers";
-        sawFinding = sawFinding || stage.startsWith ("Finding notes: ");
+        sawFinding = sawFinding || stage.startsWith ("Finding notes");
         return ! p.isAnalyzing();
     }, 240000);
     const double seconds = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
@@ -204,7 +205,7 @@ HS_TEST (layers_full_song_end_to_end)
 
 HS_TEST (layers_without_the_model_fall_back_to_one_layer)
 {
-    ModelEnv env ("");   // and the test folder has no model next to the AI runtime
+    ModelEnv env ("none");   // ignore any installed model
     pt::Rig rig;
     auto& p = *rig.p;
     if (p.isSeparationAvailable())
@@ -308,4 +309,74 @@ HS_TEST (layers_cannot_switch_while_analysing)
     HS_CHECK (p.getDocument().getKind() == hs::Mode::Voice);
     p.setActiveLayer (shown == 0 ? 1 : 0);
     HS_CHECK (p.getActiveLayer() == (shown == 0 ? 1 : 0));
+}
+
+HS_TEST (layers_all_tracks_plays_every_layer_together)
+{
+    const auto mix = qaFile ("generated/separation/mix.wav");
+    if (! mix.existsAsFile() || ! juce::File (HS_TEST_SEPARATION_MODEL).existsAsFile())
+    {
+        std::printf ("    SKIPPED (needs the test mix and the separation model)\n");
+        return;
+    }
+    ModelEnv env (HS_TEST_SEPARATION_MODEL);
+    pt::Rig rig (44100.0);
+    auto& p = *rig.p;
+    p.setInputMode (humscribe::InputMode::Import);
+    HS_REQUIRE (p.loadAudioFile (mix).wasOk());
+    HS_REQUIRE (p.startAnalysis());
+    pt::pumpUntil ([&] { return ! p.isAnalyzing(); }, 240000);
+    HS_REQUIRE (p.getNumLayers() == 6);
+    const int drums = findLayer (p, "Drums"), vocals = findLayer (p, "Vocals"), original = findLayer (p, "Original");
+
+    p.showAllLayers();
+    pt::pump (50);
+    HS_CHECK (p.isShowingAllLayers());
+    HS_CHECK (std::abs (p.getAudioLengthSeconds() - 17.0) < 0.1);
+    HS_CHECK (p.getLayerPlayback (original).audio && ! p.getLayerPlayback (vocals).audio);
+    HS_CHECK (p.getLayerPlayback (vocals).notes && p.getLayerPlayback (drums).notes);
+
+    // Waveform overviews for every layer.
+    std::vector<float> mins, maxs;
+    p.getLayerWaveformPeaks (drums, 0.0, 17.0, 200, mins, maxs);
+    HS_CHECK (*std::max_element (maxs.begin(), maxs.end()) > 0.01f);
+    p.getLayerWaveformPeaks (original, 0.0, 17.0, 200, mins, maxs);
+    HS_CHECK (*std::max_element (maxs.begin(), maxs.end()) > 0.01f);
+
+    // Play 6 s: the notes of several layers come out together (drums on channel 10, pitched layers on others).
+    p.setPlayheadSeconds (0.0);
+    p.startPlayback();
+    std::vector<float> out;
+    rig.midi.clear();
+    rig.runFixed ((int) (6.0 * 44100.0), 512, nullptr, &out);
+    p.stopPlayback();
+    std::set<int> channels;
+    for (const auto& ev : rig.midi)
+        if (ev.on)
+            channels.insert (ev.channel);
+    std::printf ("    note-on channels while playing all tracks:");
+    for (int c : channels)
+        std::printf (" %d", c);
+    std::printf ("\n");
+    HS_CHECK (channels.count (10) == 1 && channels.size() >= 2);
+    float peak = 0.0f;
+    for (float v : out) peak = std::max (peak, std::abs (v));
+    HS_CHECK (peak > 0.01f);   // the original song is heard
+
+    // Mute the drums' notes: no more channel 10.
+    p.setLayerPlayback (drums, { false, false });
+    p.setPlayheadSeconds (0.0);
+    p.startPlayback();
+    rig.midi.clear();
+    rig.runFixed ((int) (6.0 * 44100.0), 512);
+    p.stopPlayback();
+    bool drumNote = false;
+    for (const auto& ev : rig.midi)
+        drumNote = drumNote || (ev.on && ev.channel == 10);
+    HS_CHECK (! drumNote);
+
+    // Choosing a layer leaves the view; its audio and notes come back.
+    p.setActiveLayer (vocals);
+    HS_CHECK (! p.isShowingAllLayers() && p.getActiveLayer() == vocals);
+    HS_CHECK (p.getDocument().getKind() == hs::Mode::Voice);
 }

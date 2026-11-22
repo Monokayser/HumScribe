@@ -20,6 +20,8 @@ struct NoteList
         double start = 0.0, end = 0.0;  // seconds
         int pitch = 60;
         float velocity = 0.8f;          // 0..1
+        int channel = 1;                // 1-based MIDI channel (10 for drums)
+        bool drum = false;              // General MIDI drum note (preview drum kit)
     };
 
     std::vector<Item> items;  // sorted by start, then pitch
@@ -28,6 +30,11 @@ struct NoteList
     double lastEnd = 0.0;
 
     static std::unique_ptr<NoteList> fromNotes (const std::vector<hs::Note>& notes, hs::Mode kind);
+
+    /** Several layers played together ("All tracks"): each layer keeps its kind (drums on channel 10,
+        the pitched layers on channels 1, 2, 3...). */
+    struct Layer { const std::vector<hs::Note>* notes = nullptr; hs::Mode kind = hs::Mode::Instrument; };
+    static std::unique_ptr<NoteList> fromLayers (const std::vector<Layer>& layers);
 };
 
 struct NoteEvent

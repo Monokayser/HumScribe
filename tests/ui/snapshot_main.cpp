@@ -707,6 +707,34 @@ int main (int argc, char** argv)
                 inside = inside && bar.getLocalBounds().contains (bar.getChipBounds (i));
             check (inside, "layers: every chip inside the bar at the smallest size with Advanced open");
             editor->setAdvancedOpen (false);
+
+            // All tracks: the original and every layer, one lane each.
+            check (bar.getLocalBounds().contains (bar.getChipBounds (-1)), "layers: an All tracks chip");
+            processor->showAllLayers();
+            settle (*editor, *processor);
+            render (*editor, *processor, outDir, { "27_layers_all_tracks" });
+            auto& tracks = editor->getTracksView();
+            check (tracks.isVisible() && ! editor->getPianoRoll().isVisible(), "all tracks: lanes replace the piano roll");
+            bool lanesInside = true;
+            for (int i = 0; i < processor->getNumLayers(); ++i)
+                lanesInside = lanesInside && tracks.getLocalBounds().contains (tracks.getLaneBounds (i))
+                              && ! tracks.getLaneBounds (i).isEmpty()
+                              && tracks.getLocalBounds().contains (tracks.getAudioButtonBounds (i));
+            check (lanesInside, "all tracks: six lanes with their buttons inside the view");
+            // Turn the vocals' audio on with a click on its speaker.
+            const auto speaker = tracks.getAudioButtonBounds (0).getCentre();
+            tracks.mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), speaker.toFloat(),
+                                                juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f,
+                                                juce::MouseInputSource::defaultOrientation, juce::MouseInputSource::defaultRotation,
+                                                juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY,
+                                                &tracks, &tracks, juce::Time::getCurrentTime(), speaker.toFloat(),
+                                                juce::Time::getCurrentTime(), 1, false));
+            check (processor->getLayerPlayback (0).audio, "all tracks: speaker click turns a layer's audio on");
+            render (*editor, *processor, outDir, { "28_layers_all_tracks_min_size", 820, 540 });
+            processor->setActiveLayer (0);
+            settle (*editor, *processor);
+            check (! tracks.isVisible() && editor->getPianoRoll().isVisible(), "all tracks: choosing a layer opens it");
+
             processor->clearSession();
             settle (*editor, *processor);
             check (! editor->getLayersBar().isVisible(), "layers: bar hidden after a new session");

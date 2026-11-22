@@ -24,6 +24,7 @@
 #include "hs/MidiFile.h"
 #include "hs/WavIO.h"
 #include "hs/NoteOps.h"
+#include "hs/Resampler.h"
 #include "hs/Separation.h"
 
 #include <algorithm>
@@ -325,6 +326,8 @@ namespace
     juce::File findSeparationModel()
     {
         const auto env = juce::SystemStats::getEnvironmentVariable ("HUMSCRIBE_SEPARATION_MODEL", {});
+        if (env == "none")   // tests: behave as if no model were installed
+            return {};
         if (env.isNotEmpty() && juce::File::isAbsolutePath (env) && juce::File (env).existsAsFile())
             return juce::File (env);
         // Every runtime folder is searched, not only the one the runtime was taken from: an older
@@ -491,7 +494,10 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         NoteDocument::State notes;                       // held in the document while active
         juce::ValueTree savedNotes;                      // notes as a tree, for the plugin state
         bool silent = false;
+        std::vector<float> peakMin, peakMax;             // per engine::kLayerPeakBlock samples at 44.1 kHz
+        bool hearAudio = false, hearNotes = true;        // "All tracks" playback
     };
+    bool allView = false;
     std::vector<Layer> layers;
     int activeLayer = -1;
     juce::File layersFolder;
@@ -730,7 +736,10 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
     void publishNotes()
     {
-        notesHandoff.publish (engine::NoteList::fromNotes (owner.document.getNotes(), owner.document.getKind()));
+        if (allView && ! layers.empty())
+            notesHandoff.publish (combinedNoteList());
+        else
+            notesHandoff.publish (engine::NoteList::fromNotes (owner.document.getNotes(), owner.document.getKind()));
         auto tree = owner.document.toValueTree();
         {
             std::lock_guard<std::mutex> lock (notesCacheMutex);
@@ -790,6 +799,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     {
         layers.clear();
         activeLayer = -1;
+        allView = false;
         deleteLayersFolder();
         updateLayersCache ({});
     }
@@ -829,8 +839,20 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
     void activateLayer (int index)
     {
-        if (index < 0 || index >= (int) layers.size() || index == activeLayer)
+        if (index < 0 || index >= (int) layers.size() || (index == activeLayer && ! allView))
             return;
+        if (index == activeLayer && allView)
+        {
+            allView = false;
+            auto& same = layers[(size_t) index];
+            if (same.clip == nullptr && same.audioFile.existsAsFile())
+                same.clip = engine::loadLayerClip (same.audioFile);
+            installSharedClip (same.clip, sourceFileName.isNotEmpty() ? sourceFileName + " - " + layerName (same.stem) : layerName (same.stem));
+            publishNotes();
+            broadcast();
+            return;
+        }
+        allView = false;
 
         commitLiveRedetect();
         redetectPending.store (false);
@@ -848,12 +870,87 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             l.clip = engine::loadLayerClip (l.audioFile);
 
         installSharedClip (l.clip, sourceFileName.isNotEmpty() ? sourceFileName + " - " + layerName (l.stem) : layerName (l.stem));
+        // Only the shown layer's audio (and the original song) stay in memory.
+        for (auto& other : layers)
+            if (&other != &l && other.stem >= 0)
+                other.clip.reset();
         analysis = l.analysis;
         owner.document.restoreState (std::move (l.notes));
         l.notes = {};
         activeLayer = index;
 
         updateDetectedScaleFromDocument();
+        publishNotes();
+        broadcast();
+    }
+
+    const std::vector<hs::Note>& layerNotesRef (int i) const
+    {
+        return i == activeLayer ? owner.document.getNotes() : layers[(size_t) i].notes.current.notes;
+    }
+
+    hs::Mode layerKind (int i) const
+    {
+        return i == activeLayer ? owner.document.getKind() : layers[(size_t) i].notes.current.kind;
+    }
+
+    std::unique_ptr<engine::NoteList> combinedNoteList() const
+    {
+        std::vector<engine::NoteList::Layer> parts;
+        for (int i = 0; i < (int) layers.size(); ++i)
+            if (layers[(size_t) i].hearNotes)
+                parts.push_back ({ &layerNotesRef (i), layerKind (i) });
+        return engine::NoteList::fromLayers (parts);
+    }
+
+    /** The audio of "All tracks": the original song and/or the chosen layers, mixed at 44.1 kHz. */
+    std::shared_ptr<const engine::AudioClip> buildAllTracksClip() const
+    {
+        auto mixClip = std::make_shared<engine::AudioClip>();
+        mixClip->sampleRate = hs::kSeparationSampleRate;
+        auto add = [&mixClip] (const std::vector<float>& s)
+        {
+            if (mixClip->samples.size() < s.size())
+                mixClip->samples.resize (s.size(), 0.0f);
+            for (size_t i = 0; i < s.size(); ++i)
+                mixClip->samples[i] += s[i];
+        };
+        try
+        {
+            for (const auto& l : layers)
+            {
+                if (! l.hearAudio)
+                    continue;
+                if (l.stem < 0)
+                {
+                    if (l.clip == nullptr || l.clip->samples.empty())
+                        continue;
+                    if (std::abs (l.clip->sampleRate - hs::kSeparationSampleRate) < 0.5)
+                        add (l.clip->samples);
+                    else
+                        add (hs::resample (l.clip->samples.data(), l.clip->samples.size(), l.clip->sampleRate, hs::kSeparationSampleRate));
+                }
+                else if (auto c = l.clip != nullptr ? l.clip : engine::loadLayerClip (l.audioFile))
+                {
+                    add (c->samples);
+                }
+            }
+        }
+        catch (const std::bad_alloc&)
+        {
+            mixClip->samples.clear();
+        }
+        engine::rebuildPeaks (*mixClip);
+        return mixClip;
+    }
+
+    void showAllTracks()
+    {
+        if (layers.empty())
+            return;
+        commitLiveRedetect();
+        allView = true;
+        installSharedClip (buildAllTracksClip(), sourceFileName.isNotEmpty() ? sourceFileName + " - All tracks" : juce::String ("All tracks"));
         publishNotes();
         broadcast();
     }
@@ -948,6 +1045,9 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             l.audioFile = src.audioFile;
             l.analysis = src.analysis;
             l.silent = src.silent;
+            l.peakMin = src.peakMin;
+            l.peakMax = src.peakMax;
+            l.hearNotes = ! src.silent;
 
             std::vector<hs::Note> notes;
             if (l.analysis != nullptr)
@@ -970,6 +1070,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         original.mode = hs::Mode::Instrument;
         original.clip = mix;
         original.analysis = mixAnalysis;
+        original.hearAudio = true;    // "All tracks" plays the original song with every layer's notes
+        original.hearNotes = true;
         owner.document.clear();
         original.savedNotes = owner.document.toValueTree();
         original.notes = owner.document.takeState();
@@ -1534,6 +1636,9 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             setStatus ("The audio is silent, so there are no notes to find. Check your input and record again.", true);
             return false;
         }
+
+        if (allView && ! layersRequested() && activeLayer >= 0)
+            activateLayer (activeLayer);   // back to the shown layer's own audio
 
         if (layersRequested())
         {
@@ -2509,6 +2614,83 @@ HumScribeProcessor::LayerInfo HumScribeProcessor::getLayer (int index) const
     return info;
 }
 
+void HumScribeProcessor::showAllLayers()
+{
+    if (impl->getState() == SessionState::Analyzing || impl->getState() == SessionState::Recording)
+        return;
+    impl->showAllTracks();
+}
+
+bool HumScribeProcessor::isShowingAllLayers() const { return impl->allView && ! impl->layers.empty(); }
+
+HumScribeProcessor::LayerPlayback HumScribeProcessor::getLayerPlayback (int index) const
+{
+    if (index < 0 || index >= (int) impl->layers.size())
+        return {};
+    const auto& l = impl->layers[(size_t) index];
+    return { l.hearAudio, l.stem >= 0 && l.hearNotes };
+}
+
+void HumScribeProcessor::setLayerPlayback (int index, LayerPlayback playback)
+{
+    if (index < 0 || index >= (int) impl->layers.size())
+        return;
+    auto& l = impl->layers[(size_t) index];
+    const bool notes = l.stem >= 0 && playback.notes;
+    if (l.hearAudio == playback.audio && l.hearNotes == notes)
+        return;
+    const bool audioChanged = l.hearAudio != playback.audio;
+    l.hearAudio = playback.audio;
+    l.hearNotes = notes;
+    if (impl->allView)
+    {
+        if (audioChanged)
+            impl->installSharedClip (impl->buildAllTracksClip(), impl->sourceName);
+        impl->publishNotes();
+    }
+    impl->broadcast();
+}
+
+std::vector<hs::Note> HumScribeProcessor::getLayerNotes (int index) const
+{
+    if (index < 0 || index >= (int) impl->layers.size())
+        return {};
+    return impl->layerNotesRef (index);
+}
+
+void HumScribeProcessor::getLayerWaveformPeaks (int index, double startSeconds, double endSeconds, int numBins,
+                                                std::vector<float>& mins, std::vector<float>& maxs) const
+{
+    mins.assign ((size_t) juce::jmax (0, numBins), 0.0f);
+    maxs.assign ((size_t) juce::jmax (0, numBins), 0.0f);
+    if (index < 0 || index >= (int) impl->layers.size() || numBins <= 0 || ! (endSeconds > startSeconds))
+        return;
+    const auto& l = impl->layers[(size_t) index];
+    if (l.stem < 0)
+    {
+        if (l.clip != nullptr)
+            engine::computeWaveformPeaks (*l.clip, startSeconds, endSeconds, numBins, mins, maxs);
+        return;
+    }
+    if (l.peakMin.empty())
+        return;
+    const double blocksPerSecond = hs::kSeparationSampleRate / (double) engine::kLayerPeakBlock;
+    const double perBin = (endSeconds - startSeconds) * blocksPerSecond / numBins;
+    for (int b = 0; b < numBins; ++b)
+    {
+        const auto first = (long long) std::floor ((startSeconds * blocksPerSecond) + b * perBin);
+        const auto last = std::max (first, (long long) std::floor ((startSeconds * blocksPerSecond) + (b + 1) * perBin) - 1);
+        float lo = 0.0f, hi = 0.0f;
+        for (long long k = std::max (0LL, first); k <= last && k < (long long) l.peakMin.size(); ++k)
+        {
+            lo = std::min (lo, l.peakMin[(size_t) k]);
+            hi = std::max (hi, l.peakMax[(size_t) k]);
+        }
+        mins[(size_t) b] = lo;
+        maxs[(size_t) b] = hi;
+    }
+}
+
 juce::File HumScribeProcessor::getLayerAudioFile (int index) const
 {
     if (index < 0 || index >= (int) impl->layers.size())
@@ -2524,6 +2706,8 @@ juce::String HumScribeProcessor::getAnalysisStageText() const
         return {};
     if (stage == 0)
         return "Separating layers";
+    if (stage > hs::kNumStems)
+        return "Finding notes in every layer";
     return "Finding notes: " + layerName (stage - 1);
 }
 

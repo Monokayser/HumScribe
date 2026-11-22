@@ -14,6 +14,8 @@ namespace
 
     juce::String chipText (const HumScribeProcessor::LayerInfo& l)
     {
+        if (l.stem == -2)
+            return l.name;
         if (l.stem < 0)
             return l.noteCount > 0 ? l.name + "  " + juce::String (l.noteCount) : l.name;
         if (l.silent)
@@ -39,6 +41,7 @@ juce::Colour LayersBar::layerColour (int stem)
         case 2:  return juce::Colour (0xffffb547);   // drums
         case 3:  return juce::Colour (0xff5aa9ff);   // bass
         case 4:  return juce::Colour (0xffff7eb6);   // other
+        case -2: return Colours::text;               // all tracks
         default: return Colours::textDim;            // original song
     }
 }
@@ -46,9 +49,17 @@ juce::Colour LayersBar::layerColour (int stem)
 void LayersBar::refresh()
 {
     std::vector<Chip> next;
+    if (processor.getNumLayers() > 0)
+    {
+        HumScribeProcessor::LayerInfo all;
+        all.name = "All tracks";
+        all.stem = -2;
+        all.hasAudio = true;
+        next.push_back ({ all, {}, -1 });
+    }
     for (int i = 0; i < processor.getNumLayers(); ++i)
-        next.push_back ({ processor.getLayer (i), {} });
-    const int nextActive = processor.getActiveLayer();
+        next.push_back ({ processor.getLayer (i), {}, i });
+    const int nextActive = processor.isShowingAllLayers() ? 0 : processor.getActiveLayer() + 1;
 
     bool same = next.size() == chips.size() && nextActive == active;
     for (size_t i = 0; same && i < next.size(); ++i)
@@ -80,7 +91,7 @@ void LayersBar::layoutChips()
     for (const auto& c : chips)
     {
         // 10 + 10 padding, 10 dot + 6 gap, 14 speaker + 4 gap, and a little slack for rounding.
-        const int w = (int) std::ceil (textWidth (f, chipText (c.info))) + (c.info.hasAudio ? 60 : 42);
+        const int w = (int) std::ceil (textWidth (f, chipText (c.info))) + (c.info.hasAudio && c.layer >= 0 ? 60 : 42);
         wanted.push_back (w);
         totalWanted += w + kChipGap;
     }
@@ -94,9 +105,12 @@ void LayersBar::layoutChips()
     }
 }
 
-juce::Rectangle<int> LayersBar::getChipBounds (int index) const
+juce::Rectangle<int> LayersBar::getChipBounds (int layerIndex) const
 {
-    return index >= 0 && index < (int) chips.size() ? chips[(size_t) index].bounds : juce::Rectangle<int>();
+    for (const auto& c : chips)
+        if (c.layer == layerIndex)
+            return c.bounds;
+    return {};
 }
 
 void LayersBar::paint (juce::Graphics& g)
@@ -111,6 +125,7 @@ void LayersBar::paint (juce::Graphics& g)
         const auto b = c.bounds.toFloat();
         const bool isActive = i == active;
         const bool dim = c.info.silent || (c.info.stem >= 0 && c.info.noteCount == 0 && ! isActive);
+        const bool isAll = c.layer < 0;
         const auto colour = layerColour (c.info.stem);
 
         g.setColour (isActive ? colour.withAlpha (0.18f) : (i == hover ? Colours::raisedHover : Colours::raised));
@@ -125,7 +140,7 @@ void LayersBar::paint (juce::Graphics& g)
         inner.removeFromLeft (6);
 
         // Speaker mark when the layer's audio can be heard.
-        if (c.info.hasAudio && inner.getWidth() > 40)
+        if (c.info.hasAudio && ! isAll && inner.getWidth() > 40)
         {
             const auto speaker = inner.removeFromRight (14).withSizeKeepingCentre (14, 14).toFloat();
             drawIcon (g, Icon::Speaker, speaker, (isActive ? Colours::text : Colours::textFaint).withAlpha (dim ? 0.5f : 1.0f));
@@ -172,7 +187,8 @@ void LayersBar::mouseDown (const juce::MouseEvent& e)
     dragStarted = false;
     if (pressed >= 0 && e.mods.isPopupMenu())
     {
-        showMenu (pressed);
+        if (chips[(size_t) pressed].layer >= 0)
+            showMenu (chips[(size_t) pressed].layer);
         pressed = -1;
     }
 }
@@ -182,7 +198,8 @@ void LayersBar::mouseDrag (const juce::MouseEvent& e)
     if (pressed < 0 || dragStarted || e.getDistanceFromDragStart() < 6)
         return;
     dragStarted = true;
-    const auto file = processor.createTempMidiFileForLayer (pressed);
+    const int layer = chips[(size_t) pressed].layer;
+    const auto file = layer < 0 ? processor.createTempMidiFile() : processor.createTempMidiFileForLayer (layer);
     if (file.existsAsFile())
         juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
 }
@@ -191,7 +208,11 @@ void LayersBar::mouseUp (const juce::MouseEvent& e)
 {
     if (pressed >= 0 && ! dragStarted && chipAt (e.getPosition()) == pressed)
     {
-        processor.setActiveLayer (pressed);
+        const int layer = chips[(size_t) pressed].layer;
+        if (layer < 0)
+            processor.showAllLayers();
+        else
+            processor.setActiveLayer (layer);
         refresh();
     }
     pressed = -1;
