@@ -141,9 +141,9 @@ the binaries also embed the CC0 acoustic-piano samples (1.9 MB).
 | `HumScribe.vst3` (plugin binary, model and piano samples embedded) | 12.0 MB |
 | `HumScribe.dll` (LV2) and `HumScribe.exe` (standalone) | 11.7 MB each |
 | Shared AI runtime (`onnxruntime.dll` 19.7 MB + 4 VC runtime DLLs), installed **once** in `Common Files\HumScribe` | 20.4 MB |
-| Installed total, all three formats | about 56 MB (about 97 MB with one runtime copy per format, as before) |
-| Installer | 20.1 MB (previous build: 25.3 MB) |
-| Zip | 24.8 MB (previous build: 35.3 MB) |
+| Installed total, all three formats | about 56 MB without layer separation (about 97 MB with one runtime copy per format, as before); plus 53.6 MB for the separation model |
+| Installer (1 MB = 1,000,000 bytes) | 72.3 MB in 1.3.0 with the separation model (1.2.0: 109.4 MB; 1.0.0 without layer separation: 21.1 MB) |
+| Zip | 77.2 MB in 1.3.0 (1.2.0: 117.1 MB) |
 
 LTO made the binaries about 7 % smaller.
 

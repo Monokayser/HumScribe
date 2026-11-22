@@ -8,6 +8,27 @@ two independent QA passes are fixed and covered by regression tests. QA pass 2 n
 conditions: QA-101 fixed (done), QA-010 fixed (done), and **a manual check in FL Studio, which is
 still open** because no DAW is installed on the build machine.
 
+## Release-build verification 1.3.0 (lead, 2026-11-23)
+
+Built by `scripts\package-windows.ps1` from commit `3aad324`.
+
+| Check | Result |
+|---|---|
+| Test suites on the release build | **189 tests, 0 failed**: core 15, AI 32, DSP 23, QA 20, processor 99 |
+| UI snapshot checks (dev build of the same code) | 84/84 |
+| pluginval strictness 10, staged VST3 and LV2 | SUCCESS (both; the LV2 run loaded the staged bundle) |
+| Silent per-user install | Exit 0; separation model (53.6 MB) SHA-256 verified; app reports 1.3.0 |
+| pluginval strictness 10, installed VST3 and LV2 | SUCCESS (both) |
+| Installed standalone app | Runs (10 s), closes with exit 0 |
+| Silent uninstall | Exit 0; no files or registry entries left |
+| Separation quality with the smaller model (QA mix, SDR) | vocals 10.1, drums 9.8, piano 3.7 dB: unchanged |
+| Installer size | 72.3 MB (1.2.0: 109.4 MB), 1 MB = 1,000,000 bytes |
+
+```
+e0c82464e096492ad6b2d1257d3a609f6ffafb40913427d3f5ad8fad64da0292  HumScribe-1.3.0-Windows-x64-Setup.exe
+c32b1181ce9679f722239dd5f261ded9f6497b27043fb47e10291d6107a0ed85  HumScribe-1.3.0-Windows-x64.zip
+```
+
 ## Release-build verification 1.2.0 (lead, 2026-11-22)
 
 Built by `scripts\package-windows.ps1` from commit `65d24d2`.

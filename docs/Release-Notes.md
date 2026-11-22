@@ -27,8 +27,8 @@ Also included:
 ## New in 1.3.0: smaller and faster
 - **The separation model is 45% smaller** (98.4 MB → 53.6 MB) with the same quality: its large layers
   are stored as 8-bit numbers with a scale per kernel, the small sensitive ones stay 16-bit. Measured on
-  the real QA mix: vocals 10.1, drums 9.8, piano 3.7 dB SDR, the same as before. The installer shrinks
-  accordingly.
+  the real QA mix: vocals 10.1, drums 9.8, piano 3.7 dB SDR, the same as before. The installer is
+  72.3 MB instead of 109.4 MB (34% smaller).
 - **Faster layer analysis:** a layer that holds only leakage from the others (more than 35 dB below the
   song) is marked silent and skipped. A 3-minute song now takes 33.0 s (1.2.0: 36.7 s, 1.1.0: 42.9 s).
 - Less memory kept after separating (139 MB).
