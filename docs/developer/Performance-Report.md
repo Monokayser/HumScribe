@@ -95,6 +95,29 @@ all devices on Windows 10/11) halved it. The rest is the scan of the three WASAP
 the JUCE standalone wrapper does not let us skip. This only affects the standalone app; the
 plugin opens inside the DAW without it.
 
+## 6b. Layer separation (1.1.0)
+
+Spleeter 5 stems on ONNX Runtime (CPU, up to 8 threads), then the note engines on each layer.
+Measured on this machine with `layers_*` and `qa_separation_*` tests (Release build).
+
+| Measurement | Result |
+|---|---|
+| Separation alone, 17 s real mix | 2.9 s (0.17x real time) |
+| Separation + notes of every layer, 17 s | 5.4 s |
+| Separation + notes of every layer, 3-minute song | 42.9 s (separation 23.7 s; 0.24x real time) |
+| Peak working set during a 3-minute song | about 650 MB |
+| Memory kept after it finished | 150 MB private (the model is unloaded after separating; before this change: 341 MB) |
+| Separated audio in the temporary folder, 3-minute song | 151 MB (16-bit stereo; was 227 MB at 24-bit); deleted with the session |
+| Match with Spleeter's TensorFlow pipeline | 107-117 dB per stem (same output) |
+| Quality on a real mix (SDR gain over the unseparated mix) | vocals +13.1 dB, drums +12.5 dB, piano +6.7 dB |
+| Sung melody F1 on that mix | 0.600 from the vocal layer, 0.109 from Voice mode on the whole mix |
+
+**Optimisation:** the model is unloaded as soon as the separation is done (it is about 200 MB once
+ONNX Runtime has expanded the 16-bit weights), which cut the memory a DAW session keeps by 191 MB.
+The layers are written as 16-bit WAV files, which cut the temporary disk use by a third. The
+song is processed in 12-second segments and every layer is streamed to disk, so memory does not
+grow with the number of layers.
+
 ## 7. Size
 
 Release build with link-time optimisation (`juce_recommended_lto_flags`), 2026-11-22. Since QA pass 3,

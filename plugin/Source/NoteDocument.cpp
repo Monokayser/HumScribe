@@ -149,6 +149,28 @@ void NoteDocument::clear()
         notifyChanged();
 }
 
+NoteDocument::State NoteDocument::takeState()
+{
+    if (inGesture)
+        endGesture ("Edit");
+    State state { std::move (current), std::move (undoStack), std::move (redoStack) };
+    current = Snapshot {};
+    undoStack.clear();
+    redoStack.clear();
+    notifyChanged();
+    return state;
+}
+
+void NoteDocument::restoreState (State&& state)
+{
+    inGesture = false;
+    current = std::move (state.current);
+    sanitise (current.notes);
+    undoStack = std::move (state.undoStack);
+    redoStack = std::move (state.redoStack);
+    notifyChanged();
+}
+
 juce::ValueTree NoteDocument::toValueTree() const
 {
     juce::ValueTree tree ("NOTES");

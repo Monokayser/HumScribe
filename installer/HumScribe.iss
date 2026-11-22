@@ -64,11 +64,13 @@ Name: "custom"; Description: "Custom"; Flags: iscustom
 Name: "vst3"; Description: "VST3 plugin (FL Studio, Ableton Live, Cubase, Studio One, REAPER, Bitwig, Cakewalk, ...)"; Types: full plugin custom; Flags: fixed
 Name: "lv2"; Description: "LV2 plugin (Ardour, Mixbus, Carla, Qtractor, ...)"; Types: full plugin custom
 Name: "standalone"; Description: "Standalone app (record and convert without a DAW)"; Types: full custom
+Name: "layers"; Description: "Layer separation: split songs into vocals, drums, bass, piano and other (AI model, about 100 MB)"; Types: full plugin custom
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut for the standalone app"; Components: standalone; Flags: unchecked
 
 [InstallDelete]
+Type: files; Name: "{code:GetRuntimeDir}\spleeter-5stems.onnx"; Components: not layers
 ; Versions before 1.0.1 kept a private copy of the AI runtime inside every plugin and the app.
 ; It now lives once in the shared runtime folder, so remove the old copies on upgrade.
 Type: files; Name: "{code:GetVst3Dir}\HumScribe.vst3\Contents\x86_64-win\onnxruntime.dll"
@@ -90,6 +92,8 @@ Type: files; Name: "{app}\vcruntime140_1.dll"
 [Files]
 ; Shared AI runtime (ONNX Runtime + its VC++ runtime), installed once for the plugins and the app.
 Source: "{#StageDir}\Runtime\*"; DestDir: "{code:GetRuntimeDir}"; Flags: ignoreversion
+; Spleeter 5-stem separation model (MIT, Deezer). HumScribe looks for it next to onnxruntime.dll.
+Source: "{#StageDir}\Models\spleeter-5stems.onnx"; DestDir: "{code:GetRuntimeDir}"; Components: layers; Flags: ignoreversion
 ; VST3 bundle: copied as a whole folder into the chosen VST3 directory.
 Source: "{#StageDir}\VST3\HumScribe.vst3\*"; DestDir: "{code:GetVst3Dir}\HumScribe.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 ; LV2 bundle (standard Windows LV2 folder)

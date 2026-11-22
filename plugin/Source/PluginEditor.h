@@ -7,6 +7,7 @@
 
 #include "ui/AdvancedPanel.h"
 #include "ui/Controls.h"
+#include "ui/LayersBar.h"
 #include "ui/PianoRoll.h"
 #include "ui/SessionSource.h"
 #include "ui/SetupGuide.h"
@@ -39,6 +40,7 @@ public:
     // Used by the headless snapshot tool
     void refreshNow();
     ui::PianoRoll& getPianoRoll() noexcept { return pianoRoll; }
+    ui::LayersBar& getLayersBar() noexcept { return layersBar; }
     void setAdvancedOpen (bool shouldBeOpen);
 
     /** Full-screen mode. The standalone app covers the whole monitor; inside a DAW the plugin
@@ -98,6 +100,8 @@ private:
     void updateToolbarToggles();
 
     ui::PianoRoll pianoRoll;
+    ui::LayersBar layersBar { processor };
+    juce::Rectangle<int> layersArea;
     ui::AdvancedPanel advancedPanel;
     ui::SetupGuide setupGuide;
 

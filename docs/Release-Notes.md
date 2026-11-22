@@ -1,6 +1,6 @@
-# HumScribe 1.0.0 — release notes
+# HumScribe 1.1.0 — release notes
 
-First release. Windows 10/11 x64: VST3 and LV2 plugins and a standalone app.
+Windows 10/11 x64: VST3 and LV2 plugins and a standalone app. 1.1.0 adds layer separation and full screen; everything from 1.0.0 is included.
 
 ## What it does
 Records or imports audio and turns it into editable MIDI in three steps:
@@ -24,7 +24,19 @@ Also included:
 - a first-run setup guide
 - an installer with per-user (no administrator) and all-users modes
 
-## Added in this build
+## New in 1.1.0
+- **Layer separation (Audio Import):** a full song is split automatically into **vocals, drums,
+  bass, piano and other** (Deezer's Spleeter 5-stem model, MIT, on the same offline AI runtime),
+  and the notes of every layer are found with the engine that suits it. A row of layer chips
+  shows each layer's note count. Click a chip to see and hear that layer alone. Drag a chip into
+  the DAW for that layer's MIDI, or right-click it to copy the notes or save the layer's audio as
+  WAV. **Export MIDI** writes one track per layer. On a real mix of a singer, a drum kit and a
+  piano, the sung melody's note F1 went from 0.11 (whole mix) to 0.60 (vocal layer). Separation
+  runs at about 0.17x real time. It is an installer component of about 100 MB.
+- **Full screen:** a button at the top right and **F11**. The standalone app covers the whole
+  screen; inside a DAW the plugin window grows to fill its screen.
+
+## In 1.0.0
 - **Note sounds:** Acoustic Piano (real CC0 piano samples), Piano, Guitar, Violin, Flute and
   Harmonium for the preview. The exported MIDI file carries the matching General MIDI program.
   A peak limiter keeps big chords below −1 dBFS.
@@ -69,6 +81,12 @@ Also included:
 - No macOS/AU, CLAP, VST2 or AAX builds in this release (see `docs/user/DAW-Compatibility.md` for why). macOS is configured in CMake/CI but has not
   been built or tested.
 - Opus-in-Ogg files are not supported; convert them to WAV.
+- Layer separation is an estimate: some sound leaks between layers, piano separates less cleanly
+  than vocals and drums, and separated audio stops at about 11 kHz (notes are unaffected). The
+  separated audio is not stored in the DAW project; every layer's notes are.
+- The licence of Spleeter's trained weights is the MIT licence of the repository they are published
+  in (Deezer states no separate terms). Demucs, which separates better, was not used because its
+  author states that the licence of its weights is unclear.
 
 ## Licensing
 - **JUCE** is dual-licensed (AGPLv3 or the commercial JUCE licence). Distributing HumScribe

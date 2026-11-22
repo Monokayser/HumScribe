@@ -315,44 +315,68 @@ void StemSeparator::unload() { impl->release(); }
 
 bool StemSeparator::separate (StereoView input, const StemSink& sink, std::string& error, const RunContext& ctx)
 {
+    if (input.left == nullptr || input.numSamples == 0)
+    {
+        error = "There is no audio to separate.";
+        return false;
+    }
+    try
+    {
+        std::vector<float> l (input.left, input.left + input.numSamples), r;
+        if (input.right != nullptr && input.right != input.left)
+            r.assign (input.right, input.right + input.numSamples);
+        return separate (std::move (l), std::move (r), input.sampleRate, sink, error, ctx);
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = "There is not enough memory to separate this file. Try a shorter file.";
+        return false;
+    }
+}
+
+bool StemSeparator::separate (std::vector<float>&& left, std::vector<float>&& right, double sampleRate, const StemSink& sink,
+                              std::string& error, const RunContext& ctx)
+{
     if (! isLoaded())
     {
         error = "The layer separation model is not loaded.";
         return false;
     }
-    if (input.left == nullptr || input.numSamples == 0 || ! (input.sampleRate >= 1000.0 && input.sampleRate <= 1.0e6) || ! sink)
+    if (left.empty() || ! (sampleRate >= 1000.0 && sampleRate <= 1.0e6) || ! sink
+        || (! right.empty() && right.size() != left.size()))
     {
         error = "There is no audio to separate.";
         return false;
     }
-    const float* right = input.right != nullptr ? input.right : input.left;
 
     try
     {
-        // 1. 44.1 kHz, sanitised (NaN/Inf -> 0, clamped).
-        std::vector<float> l, r;
-        const bool resampleNeeded = std::abs (input.sampleRate - kSeparationSampleRate) > 0.5;
-        const bool mono = right == input.left;
-        if (resampleNeeded)
+        // 1. 44.1 kHz, sanitised (NaN/Inf -> 0, clamped). Mono is used for both channels.
+        std::vector<float> l = std::move (left), r = std::move (right);
+        const bool mono = r.empty();
+        if (std::abs (sampleRate - kSeparationSampleRate) > 0.5)
         {
-            if (! resample (input.left, input.numSamples, input.sampleRate, kSeparationSampleRate, l, ctx, 0.0f, mono ? 0.04f : 0.02f))
+            std::vector<float> out;
+            if (! resample (l.data(), l.size(), sampleRate, kSeparationSampleRate, out, ctx, 0.0f, mono ? 0.04f : 0.02f))
             {
                 error = ctx.cancelled() ? "cancelled" : "The audio could not be resampled for separation.";
                 return false;
             }
-            if (mono)
-                r = l;
-            else if (! resample (right, input.numSamples, input.sampleRate, kSeparationSampleRate, r, ctx, 0.02f, 0.04f))
+            l.swap (out);
+            if (! mono)
             {
-                error = ctx.cancelled() ? "cancelled" : "The audio could not be resampled for separation.";
-                return false;
+                out.clear();
+                if (! resample (r.data(), r.size(), sampleRate, kSeparationSampleRate, out, ctx, 0.02f, 0.04f))
+                {
+                    error = ctx.cancelled() ? "cancelled" : "The audio could not be resampled for separation.";
+                    return false;
+                }
+                r.swap (out);
+                r.resize (l.size(), 0.0f);
             }
         }
-        else
-        {
-            l.assign (input.left, input.left + input.numSamples);
-            r.assign (right, right + input.numSamples);
-        }
+        if (mono)
+            r = l;
         for (auto* v : { &l, &r })
             for (auto& s : *v)
                 s = std::isfinite (s) ? std::clamp (s, -4.0f, 4.0f) : 0.0f;

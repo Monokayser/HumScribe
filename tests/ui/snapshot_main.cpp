@@ -654,6 +654,69 @@ int main (int argc, char** argv)
         const auto midi = processor->createTempMidiFile();
         check (midi.existsAsFile() && midi.getSize() > 20, "drag-out MIDI file is created");
     }
+    // Layers: the real 17 s mix of a singer, drums and piano, separated (needs the separation model
+    // and tools/python/separation_reference.py output under HS_QA_DATA).
+    {
+        juce::String qa = juce::SystemStats::getEnvironmentVariable ("HS_QA_DATA", {});
+        if (qa.isEmpty())
+            qa = juce::File (__FILE__).getParentDirectory().getParentDirectory().getParentDirectory().getChildFile ("qa_data").getFullPathName();
+        const auto mix = juce::File (qa).getChildFile ("generated/separation/mix.wav");
+        if (mix.existsAsFile() && juce::File (HS_TEST_SEPARATION_MODEL).existsAsFile())
+        {
+            std::printf ("Layers (real mix, separation)\n");
+           #ifdef _WIN32
+            _putenv_s ("HUMSCRIBE_SEPARATION_MODEL", HS_TEST_SEPARATION_MODEL);
+           #endif
+            setParam (ParamID::importContent, 3.0f);   // Full song: separate layers
+            check (processor->loadAudioFile (mix).wasOk(), "layers: mix loads");
+            settle (*editor, *processor);
+            render (*editor, *processor, outDir, { "22_layers_loaded" });
+            bool renderedProgress = false;
+            if (processor->startAnalysis())
+            {
+                const auto deadline = juce::Time::getMillisecondCounterHiRes() + 240000.0;
+                while (processor->isAnalyzing() && juce::Time::getMillisecondCounterHiRes() < deadline)
+                {
+                    pump (10);
+                    editor->refreshNow();
+                    if (! renderedProgress && processor->getAnalysisStageText() == "Separating layers"
+                        && processor->getAnalysisProgress() > 0.2f)
+                    {
+                        render (*editor, *processor, outDir, { "23_layers_separating" });
+                        renderedProgress = true;
+                    }
+                }
+            }
+            pump (50);
+            settle (*editor, *processor);
+            check (processor->getNumLayers() == 6, "layers: six layers");
+            render (*editor, *processor, outDir, { "24_layers_vocals" });
+            auto& bar = editor->getLayersBar();
+            check (bar.isVisible() && bar.getHeight() > 20, "layers: bar visible");
+            bool inside = true;
+            for (int i = 0; i < processor->getNumLayers(); ++i)
+                inside = inside && bar.getLocalBounds().contains (bar.getChipBounds (i));
+            check (inside, "layers: every chip inside the bar at 980 px");
+            processor->setActiveLayer (1);   // Drums
+            settle (*editor, *processor);
+            render (*editor, *processor, outDir, { "25_layers_drums" });
+            editor->setAdvancedOpen (true);
+            render (*editor, *processor, outDir, { "26_layers_min_size_advanced", 820, 540 });
+            inside = true;
+            for (int i = 0; i < processor->getNumLayers(); ++i)
+                inside = inside && bar.getLocalBounds().contains (bar.getChipBounds (i));
+            check (inside, "layers: every chip inside the bar at the smallest size with Advanced open");
+            editor->setAdvancedOpen (false);
+            processor->clearSession();
+            settle (*editor, *processor);
+            check (! editor->getLayersBar().isVisible(), "layers: bar hidden after a new session");
+        }
+        else
+        {
+            std::printf ("Layers: SKIPPED (no separation model or test mix)\n");
+        }
+    }
+
     processor->releaseResources();
 
     editor.reset();

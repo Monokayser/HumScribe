@@ -12,6 +12,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace hs
 {
@@ -69,6 +70,11 @@ public:
         cancellation between segments (about 12 s of audio each). Returns false with `error` set on
         failure, or "cancelled". */
     bool separate (StereoView input, const StemSink& sink, std::string& error, const RunContext& ctx = {});
+
+    /** Same, taking ownership of the channels (no extra copy of a long song). `right` may be empty
+        for mono. */
+    bool separate (std::vector<float>&& left, std::vector<float>&& right, double sampleRate, const StemSink& sink,
+                   std::string& error, const RunContext& ctx = {});
 
 private:
     struct Impl;

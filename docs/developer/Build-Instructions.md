@@ -20,6 +20,22 @@ pinned SHA-256; the GitHub release downloads are no longer reachable). It also v
 Basic Pitch model checksum and fetches pluginval 1.0.4 into `tools\` for validation. If you skip this step, CMake fetches what it
 needs itself during configure.
 
+#### The layer separation model
+`models\spleeter-5stems.onnx` (about 98 MB) is not in git. `fetch-deps.ps1` downloads it from this
+repository's `models-1` release when the GitHub CLI (`gh`) is installed and signed in with access to
+the repository, and checks its SHA-256. To rebuild it from Deezer's original checkpoint instead
+(Python 3.12 in a short folder path, because PyTorch's file names exceed Windows' default path limit):
+```powershell
+python -m venv build\pyenv
+build\pyenv\Scripts\python -m pip install tensorflow-cpu torch onnx onnxruntime numpy soundfile --extra-index-url https://download.pytorch.org/whl/cpu
+# download and extract https://github.com/deezer/spleeter/releases/download/v1.4.0/5stems.tar.gz, then:
+build\pyenv\Scripts\python -I tools\python\convert_spleeter.py <extracted 5stems folder> models\spleeter-5stems.onnx
+```
+The converter rebuilds the five U-Nets in PyTorch, checks them against the original TensorFlow graph
+(differences below 1e-5) and stores the weights as 16-bit floats. Without the model the layer tests
+are skipped and `package-windows.ps1` stops with a message. `tools\python\separation_reference.py`
+builds the real-mix QA material for `qa_separation_*` and `layers_*` tests from `qa_data`.
+
 ### 2. Configure and build
 If `cmake` is not on your PATH, use the copy inside Visual Studio:
 `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`.
@@ -73,7 +89,7 @@ The version comes from `project(HumScribe VERSION x.y.z)` in the top-level `CMak
 Releases are built and verified locally (the installer is tested by installing it), then
 uploaded with the GitHub CLI:
 ```powershell
-gh release create v1.0.0 dist\HumScribe-1.0.0-Windows-x64-Setup.exe dist\HumScribe-1.0.0-Windows-x64.zip dist\SHA256SUMS.txt --title "HumScribe 1.0.0" --notes-file docs\Release-Notes.md
+gh release create v1.1.0 dist\HumScribe-1.1.0-Windows-x64-Setup.exe dist\HumScribe-1.1.0-Windows-x64.zip dist\SHA256SUMS.txt --title "HumScribe 1.1.0" --notes-file docs\Release-Notes.md
 ```
 The CI workflow builds and tests every push to `main` on Windows and keeps the installer as a
 workflow artifact; it does not publish releases.

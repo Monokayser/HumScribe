@@ -13,6 +13,7 @@
 #include "engine/AudioImport.h"
 #include "engine/ClipData.h"
 #include "engine/Instruments.h"
+#include "engine/LayerJob.h"
 #include "engine/NotePlayer.h"
 #include "engine/PreviewSynth.h"
 #include "engine/RtHandoff.h"
@@ -23,6 +24,7 @@
 #include "hs/MidiFile.h"
 #include "hs/WavIO.h"
 #include "hs/NoteOps.h"
+#include "hs/Separation.h"
 
 #include <algorithm>
 #include <array>
@@ -48,6 +50,16 @@ namespace
 
     const juce::Identifier kStateType ("HumScribeState");
     const juce::Identifier kNotesType ("NOTES");
+    const juce::Identifier kLayersType ("LAYERS");
+    const juce::Identifier kLayerType ("LAYER");
+
+    // Display order of the layers; the original song comes last.
+    constexpr hs::Stem kLayerOrder[] = { hs::Stem::Vocals, hs::Stem::Drums, hs::Stem::Bass, hs::Stem::Piano, hs::Stem::Other };
+
+    juce::String layerName (int stem)
+    {
+        return stem < 0 ? juce::String ("Original") : juce::String (hs::stemName ((hs::Stem) stem));
+    }
 
     // Parameters whose change re-creates the notes from the stored analysis.
     const char* const kRedetectParams[] = {
@@ -121,12 +133,15 @@ namespace
             std::shared_ptr<const engine::AudioClip> clip;
             hs::Mode mode = hs::Mode::Voice;
             int id = 0;
+            /** When set, runs instead of a single analysis (layer separation). */
+            std::function<std::shared_ptr<engine::LayerJobOutput> (const hs::RunContext&)> layerTask;
         };
 
         struct Result
         {
             int id = 0;
             hs::Analysis analysis;
+            std::shared_ptr<engine::LayerJobOutput> layers;   // set for a layer task
         };
 
         AnalysisWorker (hs::Engine& e, std::function<void()> onFinishedIn)
@@ -208,6 +223,17 @@ namespace
                         progress.store (juce::jlimit (0.0f, 1.0f, p));
                 };
 
+                if (job->layerTask)
+                {
+                    auto layers = job->layerTask (ctx);
+                    {
+                        std::lock_guard<std::mutex> lock (mutex);
+                        result = Result { job->id, {}, std::move (layers) };
+                    }
+                    onFinished();
+                    continue;
+                }
+
                 const hs::AudioView view { job->clip->samples.data(), job->clip->samples.size(), job->clip->sampleRate };
                 auto analysis = engine.analyze (view, job->mode, ctx);
 
@@ -219,7 +245,7 @@ namespace
 
                 {
                     std::lock_guard<std::mutex> lock (mutex);
-                    result = Result { job->id, std::move (analysis) };
+                    result = Result { job->id, std::move (analysis), nullptr };
                 }
 
                 onFinished();
@@ -278,6 +304,29 @@ namespace
             if (f.getFullPathName().isNotEmpty() && f.existsAsFile())
                 return f;
         return sibling;
+    }
+}
+
+namespace
+{
+    constexpr const char* kSeparationModelName = "spleeter-5stems.onnx";
+
+    /** The layer separation model: HUMSCRIBE_SEPARATION_MODEL (development and tests), else next to
+        the AI runtime (the installer's shared folder), else next to this module. */
+    juce::File findSeparationModel()
+    {
+        const auto env = juce::SystemStats::getEnvironmentVariable ("HUMSCRIBE_SEPARATION_MODEL", {});
+        if (env.isNotEmpty() && juce::File::isAbsolutePath (env) && juce::File (env).existsAsFile())
+            return juce::File (env);
+        const auto besideRuntime = findAiRuntime().getSiblingFile (kSeparationModelName);
+        if (besideRuntime.existsAsFile())
+            return besideRuntime;
+        return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile (kSeparationModelName);
+    }
+
+    juce::File layersTempRoot()
+    {
+        return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("HumScribe").getChildFile ("Layers");
     }
 }
 
@@ -341,6 +390,12 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
         drainer.startThread();
         startTimer (kTimerIntervalMs);
+
+        // Separated layers of sessions that ended without cleaning up (a crash, a killed host).
+        const auto cutoff = juce::Time::getCurrentTime() - juce::RelativeTime::days (2.0);
+        for (const auto& entry : juce::RangedDirectoryIterator (layersTempRoot(), false, "*", juce::File::findDirectories))
+            if (entry.getModificationTime() < cutoff)
+                entry.getFile().deleteRecursively();
     }
 
     ~Impl() override
@@ -366,6 +421,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     HumScribeProcessor& owner;
     juce::SharedResourcePointer<engine::UserSettings> settings;
     hs::Engine engine;
+    hs::StemSeparator separator;   // analysis thread only (loaded on first use)
     juce::AudioFormatManager formats;
 
     std::atomic<float>* pMode = nullptr;
@@ -402,6 +458,30 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     std::atomic<double> detectedTempo { 0.0 };
     std::atomic<double> audioLength { 0.0 };
     std::atomic<double> audioRate { 44100.0 };
+
+    // Imported file, so layer separation can re-read it in stereo.
+    juce::File sourceFile;
+    juce::int64 sourceSkip = 0, sourceLength = 0;
+    juce::String sourceFileName;
+
+    // Layers (message thread)
+    struct Layer
+    {
+        int stem = -1;                                   // hs::Stem, or -1 for the original song
+        hs::Mode mode = hs::Mode::Instrument;
+        juce::File audioFile;
+        std::shared_ptr<const engine::AudioClip> clip;   // loaded when first shown
+        std::shared_ptr<const hs::Analysis> analysis;
+        NoteDocument::State notes;                       // held in the document while active
+        juce::ValueTree savedNotes;                      // notes as a tree, for the plugin state
+        bool silent = false;
+    };
+    std::vector<Layer> layers;
+    int activeLayer = -1;
+    juce::File layersFolder;
+    std::atomic<int> layerStage { -1 };                 // see engine::runLayerJob; -1 = not running
+    std::mutex layersCacheMutex;
+    juce::ValueTree layersCache;                         // for getStateInformation off the message thread
 
     // Capture
     juce::AbstractFifo captureFifo { kCaptureFifoSize };
@@ -491,7 +571,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     // State persistence
     std::mutex notesCacheMutex;
     juce::ValueTree notesCache;
-    struct PendingSession { juce::ValueTree notes; double tempo = 0.0; };
+    struct PendingSession { juce::ValueTree notes; juce::ValueTree layers; double tempo = 0.0; };
     std::mutex pendingMutex;
     std::optional<PendingSession> pendingSession;
 
@@ -531,6 +611,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
                 {
                     case ImportContent::Melody: return hs::Mode::Voice;
                     case ImportContent::Drums:  return hs::Mode::Drums;
+                    case ImportContent::Layers:
                     case ImportContent::Polyphonic: break;
                 }
                 return hs::Mode::Instrument;
@@ -632,8 +713,274 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     {
         notesHandoff.publish (engine::NoteList::fromNotes (owner.document.getNotes(), owner.document.getKind()));
         auto tree = owner.document.toValueTree();
-        std::lock_guard<std::mutex> lock (notesCacheMutex);
-        notesCache = tree;
+        {
+            std::lock_guard<std::mutex> lock (notesCacheMutex);
+            notesCache = tree;
+        }
+        updateLayersCache (tree);
+    }
+
+    //==========================================================================
+    // Layers
+    bool layersRequested() const
+    {
+        return (InputMode) juce::roundToInt (pMode->load()) == InputMode::Import
+            && (ImportContent) juce::roundToInt (pImportContent->load()) == ImportContent::Layers;
+    }
+
+    /** The layers as a tree for the plugin state (the shown layer's notes come from `activeTree`). */
+    void updateLayersCache (const juce::ValueTree& activeTree)
+    {
+        juce::ValueTree tree;
+        if (! layers.empty())
+        {
+            tree = juce::ValueTree (kLayersType);
+            tree.setProperty ("active", activeLayer, nullptr);
+            for (int i = 0; i < (int) layers.size(); ++i)
+            {
+                const auto& l = layers[(size_t) i];
+                juce::ValueTree child (kLayerType);
+                child.setProperty ("stem", l.stem, nullptr);
+                child.setProperty ("silent", l.silent, nullptr);
+                const auto notes = i == activeLayer ? activeTree : l.savedNotes;
+                if (notes.isValid())
+                    child.appendChild (notes.createCopy(), nullptr);
+                tree.appendChild (child, nullptr);
+            }
+        }
+        std::lock_guard<std::mutex> lock (layersCacheMutex);
+        layersCache = tree;
+    }
+
+    static juce::ValueTree notesTreeOf (const NoteDocument::State& state)
+    {
+        NoteDocument tmp;
+        auto copy = state;
+        tmp.restoreState (std::move (copy));
+        return tmp.toValueTree();
+    }
+
+    void deleteLayersFolder()
+    {
+        if (layersFolder != juce::File() && layersFolder.isAChildOf (layersTempRoot()))
+            layersFolder.deleteRecursively();
+        layersFolder = juce::File();
+    }
+
+    void clearLayers()
+    {
+        layers.clear();
+        activeLayer = -1;
+        deleteLayersFolder();
+        updateLayersCache ({});
+    }
+
+    /** The original song's clip (what a new separation or analysis of "the song" uses). */
+    std::shared_ptr<const engine::AudioClip> originalClip() const
+    {
+        for (const auto& l : layers)
+            if (l.stem < 0)
+                return l.clip;
+        return clip;
+    }
+
+    void installSharedClip (std::shared_ptr<const engine::AudioClip> shared, const juce::String& name)
+    {
+        clip = shared;
+        auto ref = std::make_unique<ClipRef>();
+        ref->clip = shared;
+        clipHandoff.publish (std::move (ref));
+        audioRate.store (shared != nullptr ? shared->sampleRate : 44100.0);
+        audioLength.store (shared != nullptr ? shared->lengthSeconds() : 0.0);
+        sourceName = name;
+    }
+
+    void updateDetectedScaleFromDocument()
+    {
+        if (owner.document.getKind() == hs::Mode::Drums)
+        {
+            detectedScale.store ((int) hs::Scale::Chromatic);
+            return;
+        }
+        const auto guess = hs::detectScale (owner.document.getNotes());
+        detectedRoot.store (guess.root);
+        detectedScale.store ((int) guess.scale);
+        detectedConfidence.store (guess.confidence);
+    }
+
+    void activateLayer (int index)
+    {
+        if (index < 0 || index >= (int) layers.size() || index == activeLayer)
+            return;
+
+        commitLiveRedetect();
+        redetectPending.store (false);
+
+        if (activeLayer >= 0)
+        {
+            auto& old = layers[(size_t) activeLayer];
+            old.savedNotes = owner.document.toValueTree();
+            old.notes = owner.document.takeState();
+            old.analysis = analysis;
+        }
+
+        auto& l = layers[(size_t) index];
+        if (l.clip == nullptr && l.audioFile.existsAsFile())
+            l.clip = engine::loadLayerClip (l.audioFile);
+
+        installSharedClip (l.clip, sourceFileName.isNotEmpty() ? sourceFileName + " - " + layerName (l.stem) : layerName (l.stem));
+        analysis = l.analysis;
+        owner.document.restoreState (std::move (l.notes));
+        l.notes = {};
+        activeLayer = index;
+
+        updateDetectedScaleFromDocument();
+        publishNotes();
+        broadcast();
+    }
+
+    std::shared_ptr<engine::LayerJobOutput> runLayerTask (const engine::LayerJobInput& input, const hs::RunContext& ctx)
+    {
+        return std::make_shared<engine::LayerJobOutput> (engine::runLayerJob (input, separator, engine, ctx, layerStage));
+    }
+
+    bool startLayerAnalysis()
+    {
+        auto mix = originalClip();
+        if (mix == nullptr || mix->samples.empty())
+            return false;
+
+        engine::LayerJobInput input;
+        input.sourceFile = sourceFile;
+        input.sourceSkip = sourceSkip;
+        input.sourceLength = sourceLength;
+        input.monoClip = mix;
+        input.runtimeLibrary = findAiRuntime();
+        input.modelFile = findSeparationModel();
+        input.outputFolder = layersTempRoot().getChildFile (juce::Uuid().toDashedString());
+
+        commitLiveRedetect();
+        ++currentJobId;
+        layerStage.store (0);
+        AnalysisWorker::Job job;
+        job.clip = mix;
+        job.mode = hs::Mode::Instrument;
+        job.id = currentJobId;
+        job.layerTask = [this, input] (const hs::RunContext& ctx) { return runLayerTask (input, ctx); };
+        worker.post (std::move (job));
+        setState (SessionState::Analyzing);
+        setStatus ({}, false);
+        broadcast();
+        return true;
+    }
+
+    void applyLayerResult (std::shared_ptr<engine::LayerJobOutput> out)
+    {
+        layerStage.store (-1);
+        const auto folder = out != nullptr && ! out->layers.empty() ? out->layers.front().audioFile.getParentDirectory() : juce::File();
+
+        if (out == nullptr || ! out->ok)
+        {
+            if (folder != juce::File() && folder.isAChildOf (layersTempRoot()))
+                folder.deleteRecursively();
+            setState (stateAfterAnalysisEnds());
+            const auto error = out != nullptr ? juce::String::fromUTF8 (out->error.c_str()) : juce::String();
+            if (error == "cancelled")
+                setStatus ("Analysis cancelled.", false);
+            else
+                setStatus (error.isNotEmpty() ? error : juce::String ("Layer separation failed. Try again."), true);
+            broadcast();
+            return;
+        }
+
+        commitLiveRedetect();
+        redetectPending.store (false);
+
+        // Keep the original song, drop the previous layers (and their files).
+        auto mix = originalClip();
+        const auto mixAnalysisLayer = std::find_if (layers.begin(), layers.end(), [] (const Layer& l) { return l.stem < 0; });
+        std::shared_ptr<const hs::Analysis> mixAnalysis = mixAnalysisLayer != layers.end() ? mixAnalysisLayer->analysis : nullptr;
+        if (activeLayer >= 0 && layers[(size_t) activeLayer].stem < 0)
+            mixAnalysis = analysis;
+        if (layers.empty())
+            mixAnalysis = analysis;
+        clearLayers();
+        layersFolder = folder;
+
+        // One tempo for every layer: the drums know it best.
+        double bpm = 0.0;
+        for (const auto& l : out->layers)
+            if (l.stem == hs::Stem::Drums && l.analysis != nullptr && std::isfinite (l.analysis->bpm) && l.analysis->bpm > 0.0)
+                bpm = l.analysis->bpm;
+        for (const auto& l : out->layers)
+            if (bpm <= 0.0 && l.analysis != nullptr && std::isfinite (l.analysis->bpm) && l.analysis->bpm > 0.0)
+                bpm = l.analysis->bpm;
+        if (bpm > 0.0)
+            detectedTempo.store (bpm);
+
+        std::vector<Layer> built;
+        juce::StringArray summary;
+        for (auto stem : kLayerOrder)
+        {
+            const auto& src = out->layers[(size_t) stem];
+            Layer l;
+            l.stem = (int) stem;
+            l.mode = hs::stemMode (stem);
+            l.audioFile = src.audioFile;
+            l.analysis = src.analysis;
+            l.silent = src.silent;
+
+            std::vector<hs::Note> notes;
+            if (l.analysis != nullptr)
+            {
+                notes = hs::Engine::decode (*l.analysis, makeSettings());
+                postProcess (notes, l.mode);
+            }
+            if (! notes.empty())
+                summary.add (layerName (l.stem) + " " + juce::String ((int) notes.size()));
+
+            owner.document.clear();
+            owner.document.setNotes (std::move (notes), l.mode, "Detect notes");
+            l.savedNotes = owner.document.toValueTree();
+            l.notes = owner.document.takeState();
+            built.push_back (std::move (l));
+        }
+
+        Layer original;
+        original.stem = -1;
+        original.mode = hs::Mode::Instrument;
+        original.clip = mix;
+        original.analysis = mixAnalysis;
+        owner.document.clear();
+        original.savedNotes = owner.document.toValueTree();
+        original.notes = owner.document.takeState();
+        built.push_back (std::move (original));
+
+        layers = std::move (built);
+        activeLayer = -1;
+        analysis.reset();
+
+        // Show the vocals when there is a melody to see, else the layer with the most notes.
+        int show = 0, most = -1;
+        for (int i = 0; i < (int) layers.size() - 1; ++i)
+        {
+            const int count = (int) layers[(size_t) i].notes.current.notes.size();
+            if (count > most)
+            {
+                most = count;
+                show = i;
+            }
+        }
+        if (layers.front().stem == (int) hs::Stem::Vocals && layers.front().notes.current.notes.size() >= 8)
+            show = 0;
+        activateLayer (show);
+        setState (SessionState::HasNotes);
+
+        if (summary.isEmpty())
+            setStatus ("The song was separated, but no notes were found in any layer.", false);
+        else
+            setStatus ("Separated into layers: " + summary.joinIntoString (", ") + " notes. Click a layer to see it.", false);
+        broadcast();
     }
 
     void commitLiveRedetect()
@@ -784,14 +1131,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
     void installClip (engine::AudioClip&& newClip, const juce::String& name)
     {
-        auto shared = std::make_shared<const engine::AudioClip> (std::move (newClip));
-        clip = shared;
-        auto ref = std::make_unique<ClipRef>();
-        ref->clip = shared;
-        clipHandoff.publish (std::move (ref));
-        audioRate.store (shared->sampleRate);
-        audioLength.store (shared->lengthSeconds());
-        sourceName = name;
+        installSharedClip (std::make_shared<const engine::AudioClip> (std::move (newClip)), name);
     }
 
     /** Stops the take (if any) without keeping it. */
@@ -821,6 +1161,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     {
         worker.cancel();
         ++currentJobId;   // any result still on its way is ignored
+        layerStage.store (-1);
     }
 
     /** Back to Empty: no audio, analysis or notes. */
@@ -839,6 +1180,11 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         sourceName = {};
         liveOpen = false;
         redetectPending.store (false);
+
+        clearLayers();
+        sourceFile = juce::File();
+        sourceSkip = sourceLength = 0;
+        sourceFileName = {};
 
         owner.document.clear();
         publishNotes();
@@ -1065,7 +1411,16 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             return fail ("There is not enough memory to load \"" + name + "\". Try a shorter file.");
         }
 
-        return finishLoad (std::move (loaded), name, truncated);
+        const auto decodedLength = (juce::int64) loaded.samples.size();
+        auto result = finishLoad (std::move (loaded), name, truncated);
+        if (result.wasOk())
+        {
+            sourceFile = file;
+            sourceSkip = skip;
+            sourceLength = decodedLength;
+            sourceFileName = name;
+        }
+        return result;
     }
 
     juce::Result finishLoad (engine::AudioClip loaded, const juce::String& name, bool truncated)
@@ -1137,6 +1492,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
     //==========================================================================
     // Analysis
+    bool separationMissing = false;
+
     bool startAnalysis()
     {
         const auto current = getState();
@@ -1147,21 +1504,32 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             return false;
         }
 
-        if (clip == nullptr || clip->samples.empty())
+        if ((clip == nullptr || clip->samples.empty()) && ! (layersRequested() && originalClip() != nullptr))
         {
             setStatus ("There is no audio yet. Record something or import a file, then press Analyze.", true);
             return false;
         }
 
-        if (clip->absolutePeak() < (float) kSilentPeak)
+        if (clip != nullptr && clip->absolutePeak() < (float) kSilentPeak && ! layersRequested())
         {
             setStatus ("The audio is silent, so there are no notes to find. Check your input and record again.", true);
             return false;
         }
 
+        if (layersRequested())
+        {
+            if (findSeparationModel().existsAsFile())
+                return startLayerAnalysis();
+            separationMissing = true;   // analysed as one layer; the result message says why
+        }
+        else
+        {
+            separationMissing = false;
+        }
+
         commitLiveRedetect();
         ++currentJobId;
-        worker.post ({ clip, engineMode(), currentJobId });
+        worker.post ({ clip, engineMode(), currentJobId, {} });
         setState (SessionState::Analyzing);
         setStatus ({}, false);
         broadcast();
@@ -1170,7 +1538,7 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
     SessionState stateAfterAnalysisEnds() const
     {
-        return analysis != nullptr ? SessionState::HasNotes
+        return analysis != nullptr || ! layers.empty() ? SessionState::HasNotes
                                    : (clip != nullptr ? SessionState::HasAudio : SessionState::Empty);
     }
 
@@ -1188,7 +1556,22 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     void applyAnalysisResult (AnalysisWorker::Result&& result)
     {
         if (result.id != currentJobId || getState() != SessionState::Analyzing)
-            return;   // stale: cancelled, or superseded by a newer job / recording / load
+        {
+            // Stale: cancelled, or superseded by a newer job / recording / load.
+            if (result.layers != nullptr && ! result.layers->layers.empty())
+            {
+                const auto folder = result.layers->layers.front().audioFile.getParentDirectory();
+                if (folder.isAChildOf (layersTempRoot()) && folder != layersFolder)
+                    folder.deleteRecursively();
+            }
+            return;
+        }
+
+        if (result.layers != nullptr)
+        {
+            applyLayerResult (std::move (result.layers));
+            return;
+        }
 
         auto& a = result.analysis;
 
@@ -1229,6 +1612,11 @@ struct HumScribeProcessor::Impl : private juce::Timer,
         detectedTempo.store ((std::isfinite (bpm) && bpm > 0.0) ? bpm : 0.0);
 
         analysis = shared;
+        if (activeLayer >= 0)
+        {
+            layers[(size_t) activeLayer].analysis = shared;
+            layers[(size_t) activeLayer].mode = shared->mode;
+        }
         postProcess (notes, shared->mode);
 
         const auto count = notes.size();
@@ -1238,8 +1626,13 @@ struct HumScribeProcessor::Impl : private juce::Timer,
 
         if (count == 0)
             setStatus (noNotesHint (shared->mode), false);
+        else if (separationMissing)
+            setStatus ("Found " + juce::String ((int) count) + (count == 1 ? " note" : " notes")
+                       + ". Layer separation is not installed, so the song was analysed as one layer "
+                         "(reinstall HumScribe with \"Layer separation\" ticked).", false);
         else
             setStatus ("Found " + juce::String ((int) count) + (count == 1 ? " note." : " notes."), false);
+        separationMissing = false;
 
         broadcast();
     }
@@ -1265,11 +1658,110 @@ struct HumScribeProcessor::Impl : private juce::Timer,
     void applySession (const PendingSession& session)
     {
         discardSession();
+        restoreLayers (session.layers);
         owner.document.fromValueTree (session.notes);
         detectedTempo.store (session.tempo);
         publishNotes();
         setState (owner.document.isEmpty() ? SessionState::Empty : SessionState::HasNotes);
         broadcast();
+    }
+
+    /** General MIDI program for a layer's track: the chosen note sound for vocals, other and the
+        original song; acoustic piano for the piano layer; finger bass for the bass layer. */
+    int layerProgram (int stem) const
+    {
+        if (stem == (int) hs::Stem::Piano) return 0;
+        if (stem == (int) hs::Stem::Bass)  return 33;
+        return instrumentGmProgram ((Instrument) juce::jlimit (0, kNumInstruments - 1, juce::roundToInt (pInstrument->load())));
+    }
+
+    /** Every layer with notes as its own track (format 1). Drums on channel 10, the others on
+        channels 1, 2, 3... */
+    juce::Result exportLayers (const juce::File& destination) const
+    {
+        auto fail = [this] (const juce::String& message)
+        {
+            const_cast<Impl*> (this)->setStatus (message, true);
+            return juce::Result::fail (message);
+        };
+
+        std::vector<hs::MidiTrack> tracks;
+        int nextChannel = 0;
+        bool anyNotes = false, anyUnmuted = false;
+        for (int i = 0; i < (int) layers.size(); ++i)
+        {
+            const auto& l = layers[(size_t) i];
+            const auto& notes = i == activeLayer ? owner.document.getNotes() : l.notes.current.notes;
+            const auto kind = i == activeLayer ? owner.document.getKind() : l.notes.current.kind;
+            if (notes.empty())
+                continue;
+            anyNotes = true;
+            if (std::none_of (notes.begin(), notes.end(), [] (const hs::Note& n) { return ! n.muted; }))
+                continue;
+            anyUnmuted = true;
+
+            hs::MidiTrack t;
+            t.name = layerName (l.stem).toStdString();
+            t.notes = notes;
+            if (kind == hs::Mode::Drums)
+            {
+                t.channel = 9;
+            }
+            else
+            {
+                t.channel = nextChannel++;
+                if (t.channel >= 9)
+                    t.channel = std::min (15, t.channel + 1);
+                t.program = layerProgram (l.stem);
+            }
+            tracks.push_back (std::move (t));
+        }
+
+        if (! anyNotes)
+            return fail ("There are no notes to export yet. Analyse some audio first.");
+        if (! anyUnmuted)
+            return fail ("Every note is muted, so there is nothing to export. Select some notes and press M to unmute them.");
+        if (destination == juce::File() || destination.isDirectory())
+            return fail ("Choose a file name to export the MIDI file to.");
+        const auto folder = destination.getParentDirectory();
+        if (! folder.isDirectory() && ! folder.createDirectory().wasOk())
+            return fail ("The folder \"" + folder.getFullPathName() + "\" could not be created. Choose another location.");
+
+        const auto bytes = hs::buildMultiTrackMidiFile (tracks, effectiveTempo());
+        if (! hs::writeBytesToFile (destination.getFullPathName().toStdString(), bytes))
+            return fail ("\"" + destination.getFileName() + "\" could not be written. The folder may be read-only "
+                         "or the file open in another program. Choose another location.");
+        return juce::Result::ok();
+    }
+
+    /** Rebuilds the layers saved with a project: notes only (their audio is not stored). The shown
+        layer's notes are the main notes tree, loaded by the caller. */
+    void restoreLayers (const juce::ValueTree& tree)
+    {
+        if (! tree.isValid() || ! tree.hasType (kLayersType) || tree.getNumChildren() == 0 || tree.getNumChildren() > 16)
+            return;
+        const int active = (int) tree.getProperty ("active", -1);
+        if (active < 0 || active >= tree.getNumChildren())
+            return;
+
+        std::vector<Layer> restored;
+        for (const auto& child : tree)
+        {
+            if (! child.hasType (kLayerType))
+                return;
+            Layer l;
+            l.stem = juce::jlimit (-1, hs::kNumStems - 1, (int) child.getProperty ("stem", -1));
+            l.mode = l.stem < 0 ? hs::Mode::Instrument : hs::stemMode ((hs::Stem) l.stem);
+            l.silent = (bool) child.getProperty ("silent", false);
+            NoteDocument tmp;
+            tmp.fromValueTree (child.getChildWithName (kNotesType));
+            l.savedNotes = tmp.toValueTree();
+            l.notes = tmp.takeState();
+            restored.push_back (std::move (l));
+        }
+        layers = std::move (restored);
+        activeLayer = active;
+        layers[(size_t) active].notes = {};
     }
 
     void applyPendingSession()
@@ -1969,6 +2461,92 @@ double HumScribeProcessor::getGridSeconds() const
 }
 
 //==============================================================================
+int HumScribeProcessor::getNumLayers() const { return (int) impl->layers.size(); }
+int HumScribeProcessor::getActiveLayer() const { return impl->activeLayer; }
+void HumScribeProcessor::setActiveLayer (int index)
+{
+    // Not while an analysis runs: its result belongs to the layer that was shown when it started.
+    if (impl->getState() == SessionState::Analyzing || impl->getState() == SessionState::Recording)
+        return;
+    impl->activateLayer (index);
+}
+bool HumScribeProcessor::isSeparationAvailable() const { return findSeparationModel().existsAsFile(); }
+bool HumScribeProcessor::isLayerSeparationSelected() const { return impl->layersRequested(); }
+
+HumScribeProcessor::LayerInfo HumScribeProcessor::getLayer (int index) const
+{
+    LayerInfo info;
+    if (index < 0 || index >= (int) impl->layers.size())
+        return info;
+    const auto& l = impl->layers[(size_t) index];
+    info.name = layerName (l.stem);
+    info.stem = l.stem;
+    info.silent = l.silent;
+    info.hasAudio = l.clip != nullptr || l.audioFile.existsAsFile();
+    const auto& notes = index == impl->activeLayer ? document.getNotes() : l.notes.current.notes;
+    info.mode = index == impl->activeLayer ? document.getKind() : l.notes.current.kind;
+    for (const auto& n : notes)
+        info.noteCount += n.muted ? 0 : 1;
+    return info;
+}
+
+juce::File HumScribeProcessor::getLayerAudioFile (int index) const
+{
+    if (index < 0 || index >= (int) impl->layers.size())
+        return {};
+    const auto& f = impl->layers[(size_t) index].audioFile;
+    return f.existsAsFile() ? f : juce::File();
+}
+
+juce::String HumScribeProcessor::getAnalysisStageText() const
+{
+    const int stage = impl->layerStage.load();
+    if (stage < 0 || ! isAnalyzing())
+        return {};
+    if (stage == 0)
+        return "Separating layers";
+    return "Finding notes: " + layerName (stage - 1);
+}
+
+juce::File HumScribeProcessor::createTempMidiFileForLayer (int index) const
+{
+    if (index < 0 || index >= (int) impl->layers.size())
+        return {};
+    const auto& l = impl->layers[(size_t) index];
+    const auto& notes = index == impl->activeLayer ? document.getNotes() : l.notes.current.notes;
+    const auto kind = index == impl->activeLayer ? document.getKind() : l.notes.current.kind;
+    if (std::none_of (notes.begin(), notes.end(), [] (const hs::Note& n) { return ! n.muted; }))
+    {
+        impl->setStatus ("The " + layerName (l.stem) + " layer has no notes to drag.", true);
+        return {};
+    }
+
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("HumScribe");
+    if (! folder.isDirectory() && ! folder.createDirectory().wasOk())
+    {
+        impl->setStatus ("The temporary folder for MIDI files could not be created.", true);
+        return {};
+    }
+    const auto name = juce::File::createLegalFileName (getSuggestedMidiName() + " - " + layerName (l.stem));
+    auto target = folder.getChildFile (name + ".mid");
+    if (target.exists() && ! target.deleteFile())
+        target = folder.getNonexistentChildFile (name, ".mid", false);
+
+    hs::MidiWriteOptions options;
+    options.bpm = getEffectiveTempo();
+    options.channel = kind == hs::Mode::Drums ? 9 : 0;
+    options.trackName = (getSuggestedMidiName() + " - " + layerName (l.stem)).toStdString();
+    if (kind != hs::Mode::Drums)
+        options.program = impl->layerProgram (l.stem);
+    if (! hs::writeMidiFile (target.getFullPathName().toStdString(), notes, options))
+    {
+        impl->setStatus ("The MIDI file for the " + layerName (l.stem) + " layer could not be written.", true);
+        return {};
+    }
+    return target;
+}
+
+//==============================================================================
 juce::Result HumScribeProcessor::exportMidi (const juce::File& destination) const
 {
     auto fail = [this] (const juce::String& message)
@@ -1976,6 +2554,9 @@ juce::Result HumScribeProcessor::exportMidi (const juce::File& destination) cons
         impl->setStatus (message, true);
         return juce::Result::fail (message);
     };
+
+    if (! impl->layers.empty())
+        return impl->exportLayers (destination);
 
     const auto& notes = document.getNotes();
     if (notes.empty())
@@ -2234,6 +2815,20 @@ void HumScribeProcessor::getStateInformation (juce::MemoryBlock& destData)
     if (notes.isValid())
         root.appendChild (notes, nullptr);
 
+    juce::ValueTree layerTree;
+    {
+        std::lock_guard<std::mutex> lock (impl->pendingMutex);
+        if (impl->pendingSession.has_value())
+            layerTree = impl->pendingSession->layers.createCopy();
+    }
+    if (! layerTree.isValid())
+    {
+        std::lock_guard<std::mutex> lock (impl->layersCacheMutex);
+        layerTree = impl->layersCache.createCopy();
+    }
+    if (layerTree.isValid())
+        root.appendChild (layerTree, nullptr);
+
     if (auto xml = root.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -2255,7 +2850,7 @@ void HumScribeProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Newer versions only add fields; unknown children and properties are ignored.
     for (const auto& child : root)
     {
-        if (child.hasType (kNotesType))
+        if (child.hasType (kNotesType) || child.hasType (kLayersType))
             continue;
 
         for (const auto& param : child)
@@ -2279,6 +2874,7 @@ void HumScribeProcessor::setStateInformation (const void* data, int sizeInBytes)
 
     Impl::PendingSession session;
     session.notes = root.getChildWithName (kNotesType).createCopy();
+    session.layers = root.getChildWithName (kLayersType).createCopy();
     const double tempo = (double) root.getProperty ("detectedTempo", 0.0);
     session.tempo = (std::isfinite (tempo) && tempo > 0.0 && tempo <= 1000.0) ? tempo : 0.0;
 

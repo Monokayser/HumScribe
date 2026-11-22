@@ -21,7 +21,7 @@ QuantizeChoice quantizeChoiceFromIndex (int index)
 }
 
 juce::StringArray inputModeNames()     { return { "Voice & Humming", "Drums", "Instrument", "Audio Import" }; }
-juce::StringArray importContentNames() { return { "Chords & melody (AI)", "Single melody", "Drums" }; }
+juce::StringArray importContentNames() { return { "Chords & melody (AI)", "Single melody", "Drums", "Full song: separate layers (AI)" }; }
 juce::StringArray quantizeNames()      { return { "Off", "1/4", "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32" }; }
 juce::StringArray keyNames()           { return { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }; }
 
@@ -61,7 +61,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     const NormalisableRange<float> unit (0.0f, 1.0f, 0.001f);
 
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::mode, 1 }, "Input mode", inputModeNames(), 0));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::importContent, 1 }, "Import content", importContentNames(), 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::importContent, 1 }, "Import content", importContentNames(), (int) ImportContent::Layers));
 
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::sensitivity, 1 }, "Sensitivity", unit, 0.5f, percent));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::minNoteMs, 1 }, "Shortest note",

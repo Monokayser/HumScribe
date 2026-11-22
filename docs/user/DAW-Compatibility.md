@@ -90,6 +90,13 @@ whatever the host supports.
   load only VST2 are now rare; use the standalone app with them.
 * **AAX:** see Pro Tools above.
 
+### Layer separation in a DAW
+Layer separation runs inside the plugin like any other analysis (in the background, with a progress
+bar and Cancel). Each layer's MIDI can be dragged out of its chip; **Export MIDI** gives a format-1
+file with one track per layer; FL Studio's MIDI import makes one channel per track (documented FL behaviour, not yet tried with HumScribe). The
+separated audio of a layer can be saved as a WAV file from the chip's right-click menu and then
+dragged into the DAW like any audio file.
+
 ### Audio channel layouts
 The VST3 plugin and the standalone app accept any mono/stereo input and output pairing: mono→mono,
 stereo→stereo, mono→stereo (monitored on both sides) and stereo→mono (monitored as the mix). The

@@ -8,6 +8,19 @@ two independent QA passes are fixed and covered by regression tests. QA pass 2 n
 conditions: QA-101 fixed (done), QA-010 fixed (done), and **a manual check in FL Studio, which is
 still open** because no DAW is installed on the build machine.
 
+## Layer separation and full screen (1.1.0, lead, 2026-11-22)
+
+New tests: `separation_stems_add_up_to_the_mix` and `separation_handles_mono_48k_short_and_cancel`
+(AI suite; the five stems add back up to the input at 51.8 dB, 48 kHz mono input, input shorter than
+one frame, cancellation, missing model), `qa_separation_real_mix_matches_reference_and_separates`
+(QA suite, real recordings; table in Performance-Report.md section 6b), `layers_full_song_end_to_end`
+(processor: six layers in order, notes per layer, switching, per-layer undo, multi-track export with
+drums on channel 10, per-layer drag file, project save and restore, clean-up),
+`layers_without_the_model_fall_back_to_one_layer`, `full_screen_button_in_plugin_mode_grows_and_restores`,
+and 11 UI snapshot checks (layer bar, chips inside the bar at 980 px and at the smallest size with
+Advanced open, progress text). Not tested: true full screen of the standalone app (it would take over
+the desktop during the test run), and layer separation inside FL Studio.
+
 ## Release-build verification after QA pass 3 (lead, 2026-11-22)
 
 Built by `scripts\package-windows.ps1` from commit `9dfa1f7`.

@@ -169,8 +169,38 @@ public:
     double getGridSeconds() const;
 
     //==========================================================================
+    // Layers: Audio Import with "Full song: separate layers" splits the song into vocals, drums,
+    // bass, piano and other (Spleeter), and finds the notes of each layer with the engine that
+    // suits it. One layer is shown at a time: its audio plays and its notes are in getDocument().
+    struct LayerInfo
+    {
+        juce::String name;              // "Vocals", "Drums", "Bass", "Piano", "Other" or "Original"
+        int stem = -1;                  // hs::Stem index, -1 for the original song
+        hs::Mode mode = hs::Mode::Instrument;
+        int noteCount = 0;              // notes that are not muted
+        bool silent = false;            // this layer is (almost) empty in the song
+        bool hasAudio = false;          // false after reopening a project (audio is not stored)
+    };
+
+    int getNumLayers() const;           // 0 when the session is not separated
+    LayerInfo getLayer (int index) const;
+    int getActiveLayer() const;         // -1 when the session is not separated
+    void setActiveLayer (int index);    // ignored while analysing or recording
+    /** True when the separation model is installed. */
+    bool isSeparationAvailable() const;
+    /** True when Audio Import is set to separate layers. */
+    bool isLayerSeparationSelected() const;
+    /** The layer's notes as a temp .mid (absolute times) for drag-and-drop. Invalid File on failure. */
+    juce::File createTempMidiFileForLayer (int index) const;
+    /** The layer's separated audio (stereo WAV, 44.1 kHz) while the session lasts, else an invalid File. */
+    juce::File getLayerAudioFile (int index) const;
+    /** "Separating layers" or "Finding notes: Vocals" while a layer analysis runs, else empty. */
+    juce::String getAnalysisStageText() const;
+
+    //==========================================================================
     // MIDI export
-    /** Writes the document to a .mid file. Drums go to channel 10. */
+    /** Writes the document to a .mid file. Drums go to channel 10. A separated session writes one
+        track per layer (format 1). */
     juce::Result exportMidi (const juce::File& destination) const;
     /** Writes a temp .mid for drag-and-drop into the DAW. Returns an invalid File on failure. */
     juce::File createTempMidiFile() const;

@@ -67,6 +67,24 @@ if ($hash -ne $ModelSha256) {
     Write-Warning "nmp.onnx SHA-256 is $hash, expected $ModelSha256"
 } else { Write-Host 'nmp.onnx checksum OK' }
 
+# --- Layer separation model (Spleeter 5 stems, MIT) ---------------------------
+# About 98 MB, so it is not in git. It is published as an asset of this repository's "models-1"
+# release (gh CLI with access to the repository), or can be rebuilt from Deezer's checkpoint with
+# tools/python/convert_spleeter.py. Without it, layer separation tests are skipped and packaging stops.
+$separation = Join-Path $models 'spleeter-5stems.onnx'
+$SeparationSha256 = '72dc59ebf6f5d706559f790f41c3578c933682724ffdc3062c2eaae35df56801'
+$haveSeparation = (Test-Path $separation) -and ((Get-FileHash $separation -Algorithm SHA256).Hash.ToLower() -eq $SeparationSha256)
+if (-not $haveSeparation) {
+    $gh = Get-Command gh -ErrorAction SilentlyContinue
+    if ($gh) {
+        Write-Host 'Downloading spleeter-5stems.onnx (release models-1)'
+        & $gh.Source release download models-1 --repo Monokayser/HumScribe --pattern 'spleeter-5stems.onnx' --dir $models --clobber
+    }
+    $haveSeparation = (Test-Path $separation) -and ((Get-FileHash $separation -Algorithm SHA256).Hash.ToLower() -eq $SeparationSha256)
+}
+if ($haveSeparation) { Write-Host 'spleeter-5stems.onnx checksum OK' }
+else { Write-Warning 'spleeter-5stems.onnx is missing or does not match. Install the gh CLI with access to the repository, or run tools/python/convert_spleeter.py (see docs/developer/Build-Instructions.md).' }
+
 # --- pluginval (validation tool, not shipped) -------------------------------
 if (-not $SkipPluginval) {
     $pv = Join-Path $tools 'pluginval'

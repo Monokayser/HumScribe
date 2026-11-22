@@ -105,7 +105,7 @@ if (-not $SkipTests) {
 # --- Stage ------------------------------------------------------------------
 $stage = Join-Path $dist 'stage'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-New-Item -ItemType Directory -Force "$stage\VST3", "$stage\LV2", "$stage\Standalone", "$stage\Runtime", "$stage\Docs" | Out-Null
+New-Item -ItemType Directory -Force "$stage\VST3", "$stage\LV2", "$stage\Standalone", "$stage\Runtime", "$stage\Models", "$stage\Docs" | Out-Null
 
 $redist = Find-VcRedistDir
 $runtimeDlls = 'msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'
@@ -127,6 +127,15 @@ foreach ($bin in @("$stage\VST3\HumScribe.vst3\Contents\x86_64-win", "$stage\LV2
 foreach ($d in @('onnxruntime.dll') + $runtimeDlls) {
     if (-not (Test-Path (Join-Path "$stage\Runtime" $d))) { throw "$d missing in the staged Runtime folder" }
 }
+
+# Layer separation model (installer component "layers"), checked against the pinned hash.
+$separationModel = Join-Path $Root 'models\spleeter-5stems.onnx'
+$separationSha256 = '72dc59ebf6f5d706559f790f41c3578c933682724ffdc3062c2eaae35df56801'
+if (-not (Test-Path $separationModel)) { throw 'models\spleeter-5stems.onnx is missing - run scripts\fetch-deps.ps1 first' }
+if ((Get-FileHash $separationModel -Algorithm SHA256).Hash.ToLower() -ne $separationSha256) {
+    throw 'models\spleeter-5stems.onnx does not match the pinned SHA-256 - run scripts\fetch-deps.ps1 again'
+}
+Copy-Item $separationModel "$stage\Models\"
 
 foreach ($f in 'user\User-Manual.html', 'user\Installation-Guide.md', 'Release-Notes.md') {
     $src = Join-Path $Root "docs\$f"

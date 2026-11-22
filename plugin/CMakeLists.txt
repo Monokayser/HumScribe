@@ -92,6 +92,7 @@ function(hs_add_plugin_tool name folder)
         $<TARGET_PROPERTY:HumScribe,COMPILE_DEFINITIONS>
         NOMINMAX _CRT_SECURE_NO_WARNINGS
         HS_TEST_ORT_LIBRARY="${HS_ORT_SHARED_LIB}"
+        HS_TEST_SEPARATION_MODEL="${HS_SEPARATION_MODEL_FILE}"
         HS_TEST_OUTPUT_DIR="${CMAKE_BINARY_DIR}/tests/output")
     add_custom_command(TARGET ${name} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

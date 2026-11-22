@@ -140,6 +140,8 @@ HumScribeEditor::HumScribeEditor (HumScribeProcessor& p, std::unique_ptr<Session
     pianoRoll.onHint = [this] (const juce::String& text) { showUiMessage (text, StatusKind::Info, 2.5); };
     addAndMakeVisible (pianoRoll);
 
+    addChildComponent (layersBar);
+
     advancedPanel.onClose = [this] { setAdvancedOpen (false); };
     addChildComponent (advancedPanel);
 
@@ -220,6 +222,18 @@ void HumScribeEditor::resized()
     statusArea = r.removeFromTop (statusH).reduced (gutter, 0);
     dismissButton.setBounds (statusArea.withLeft (statusArea.getRight() - 28).withSizeKeepingCentre (26, 26));
     r.removeFromTop (6);
+
+    layersBar.setVisible (layersBar.hasLayers());
+    if (layersBar.hasLayers())
+    {
+        layersArea = r.removeFromTop (34).reduced (gutter, 0);
+        layersBar.setBounds (layersArea);
+        r.removeFromTop (6);
+    }
+    else
+    {
+        layersArea = {};
+    }
 
     // Content: piano-roll card, plus the Advanced panel on the right when open.
     contentArea = r.withTrimmedBottom (gutter).reduced (gutter, 0);
@@ -505,6 +519,11 @@ void HumScribeEditor::refreshNow()
     pianoRoll.updateLive();   // first, so a fit below sees the current audio length
     updateToolbarToggles();
 
+    const bool hadLayers = layersBar.hasLayers();
+    layersBar.refresh();
+    if (layersBar.hasLayers() != hadLayers)
+        resized();
+
     if (state != lastState)
     {
         if ((lastState == SessionState::Analyzing && state == SessionState::HasNotes)
@@ -562,15 +581,19 @@ void HumScribeEditor::updateWorkflow()
     if (analyzing)
     {
         const float progress = source.getAnalysisProgress();
-        analyzeButton.setContent (Icon::Cancel, "Analyzing " + juce::String (juce::roundToInt (progress * 100.0f)) + " %",
-                                  "Click to cancel");
+        const auto stage = processor.getAnalysisStageText();
+        analyzeButton.setContent (Icon::Cancel, (stage.startsWith ("Separating") ? "Separating " : "Analyzing ")
+                                                    + juce::String (juce::roundToInt (progress * 100.0f)) + " %",
+                                  stage.isNotEmpty() ? stage + " - click to cancel" : juce::String ("Click to cancel"));
         analyzeButton.setProgress (progress);
         analyzeButton.setTooltip ("Cancel the analysis");
     }
     else
     {
+        const bool layered = processor.isLayerSeparationSelected() && processor.isSeparationAvailable();
         analyzeButton.setContent (Icon::Analyze, state == SessionState::HasNotes ? "Analyze again" : "Analyze",
-                                  hasAudio ? "Turn audio into notes" : "Record or open audio first");
+                                  ! hasAudio ? "Record or open audio first"
+                                             : (layered ? "Split into layers, find notes" : "Turn audio into notes"));
         analyzeButton.setProgress (-1.0f);
         analyzeButton.setTooltip ("Find the notes in the audio. You can cancel while it runs.");
     }
@@ -641,7 +664,15 @@ void HumScribeEditor::updateEmptyState()
         pianoRoll.setEmptyState (Icon::Record, "Recording...", "Your take appears in the waveform above. Press Stop when you're done.",
                                  Colours::record);
     else if (state == SessionState::Analyzing)
-        pianoRoll.setEmptyState (Icon::Analyze, "Finding notes...", "This usually takes a few seconds. You can keep this window open or cancel.");
+    {
+        const auto stage = processor.getAnalysisStageText();
+        if (stage.isNotEmpty())
+            pianoRoll.setEmptyState (Icon::Analyze, stage + "...",
+                                     "Splitting the song into vocals, drums, bass, piano and other, then finding the notes of each. "
+                                     "This takes about a minute for a 3-minute song. You can cancel.");
+        else
+            pianoRoll.setEmptyState (Icon::Analyze, "Finding notes...", "This usually takes a few seconds. You can keep this window open or cancel.");
+    }
     else if (state == SessionState::HasAudio)
         pianoRoll.setEmptyState (Icon::Analyze, "Ready to analyze",
                                  "Press Analyze to turn your " + formatClock (source.getAudioLengthSeconds(), false)
@@ -707,8 +738,12 @@ HumScribeEditor::Status HumScribeEditor::computeStatus() const
             s.hint = "Step 2: press Analyze to turn the audio into notes.";
             break;
         case SessionState::Analyzing:
-            s.hint = "Finding notes (" + juce::String (juce::roundToInt (source.getAnalysisProgress() * 100.0f))
+        {
+            const auto stage = processor.getAnalysisStageText();
+            s.hint = (stage.isNotEmpty() ? stage : juce::String ("Finding notes")) + " ("
+                     + juce::String (juce::roundToInt (source.getAnalysisProgress() * 100.0f))
                      + " %). Click the button again to cancel.";
+        }
             break;
         case SessionState::HasNotes:
             s.hint = doc.isEmpty() ? "No notes were found. Raise Sensitivity under Advanced, or record again."
@@ -928,7 +963,7 @@ void HumScribeEditor::setFullScreen (bool shouldBeFullScreen)
         {
             sizeBeforeFullScreen = getLocalBounds();
             const auto* display = desktop.getDisplays().getDisplayForRect (getScreenBounds());
-            const auto area = display != nullptr ? display->userArea : juce::Rectangle<int> (0, 0, 1920, 1040);
+            const auto area = display != nullptr ? display->userBounds.toNearestInt() : juce::Rectangle<int> (0, 0, 1920, 1040);
             setSize (juce::jlimit (kMinW, kMaxW, area.getWidth() - 16), juce::jlimit (kMinH, kMaxH, area.getHeight() - 64));
         }
         else if (! sizeBeforeFullScreen.isEmpty())

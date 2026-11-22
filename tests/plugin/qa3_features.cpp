@@ -1067,3 +1067,39 @@ HS_TEST (qa3_export_with_every_note_muted_explains)
                  dragFile.existsAsFile() ? parseFile (dragFile).notes.size() : (size_t) 0);
     HS_CHECK_MSG (! res.wasOk(), "QA-211: exporting only muted notes silently writes an empty MIDI file");
 }
+
+HS_TEST (full_screen_button_in_plugin_mode_grows_and_restores)
+{
+    // Inside a DAW the editor grows to fill its screen and goes back afterwards; the full-screen size
+    // is never saved as the normal window size. (Standalone kiosk mode is not run in tests: it would
+    // take over the desktop.)
+    EditorRig r;
+    r.ed->setSize (1000, 650);
+    r.settle();
+    const auto before = r.ed->getBounds();
+    HS_CHECK (! r.ed->isFullScreen());
+
+    r.ed->setFullScreen (true);
+    r.settle();
+    std::printf ("    full screen: %dx%d (was %dx%d)\n", r.ed->getWidth(), r.ed->getHeight(), before.getWidth(), before.getHeight());
+    HS_CHECK (r.ed->isFullScreen());
+    HS_CHECK (r.ed->getWidth() >= before.getWidth() && r.ed->getHeight() >= before.getHeight());
+    for (int i = 0; i < 40; ++i)   // longer than the 20-tick size-save countdown
+    {
+        pt::pump (35);
+        r.settle();
+    }
+
+    r.ed->setFullScreen (false);
+    r.settle();
+    HS_CHECK (! r.ed->isFullScreen());
+    HS_CHECK (r.ed->getWidth() == before.getWidth() && r.ed->getHeight() == before.getHeight());
+    const int savedW = (int) r.p.getUiPreference ("windowWidth", 0);
+    HS_CHECK (savedW == 0 || savedW <= before.getWidth());
+
+    // F11 toggles too.
+    HS_CHECK (r.ed->keyPressed (juce::KeyPress (juce::KeyPress::F11Key)));
+    HS_CHECK (r.ed->isFullScreen());
+    HS_CHECK (r.ed->keyPressed (juce::KeyPress (juce::KeyPress::F11Key)));
+    HS_CHECK (! r.ed->isFullScreen());
+}

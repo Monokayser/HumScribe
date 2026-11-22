@@ -17,7 +17,7 @@ PLEASE READ BEFORE INSTALLING
 
 4. Third-party components. HumScribe includes software from other authors under their
    own licences: the JUCE framework, the Steinberg VST3 SDK, ONNX Runtime (MIT), the
-   Basic Pitch model by Spotify (Apache-2.0), FreePats piano samples (CC0) and the Microsoft Visual C++ runtime. The
+   Basic Pitch model by Spotify (Apache-2.0), the Spleeter separation model by Deezer (MIT), FreePats piano samples (CC0) and the Microsoft Visual C++ runtime. The
    full notices are in THIRD-PARTY-NOTICES.txt in the installed Docs folder.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. FL Studio is a

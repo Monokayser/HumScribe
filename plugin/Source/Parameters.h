@@ -11,7 +11,7 @@ namespace humscribe
 enum class InputMode : int { Voice = 0, Drums, Instrument, Import };
 
 /** How an imported file should be analysed (Import mode only). */
-enum class ImportContent : int { Polyphonic = 0, Melody, Drums };
+enum class ImportContent : int { Polyphonic = 0, Melody, Drums, Layers };   // Layers: separate the song first
 
 enum class TempoMode : int { Auto = 0, Manual };
 

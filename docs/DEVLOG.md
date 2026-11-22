@@ -116,6 +116,26 @@ and the lead's fixes for QA-202/203/204/206/207 were verified. Fixed the rest:
   release) on the preview synth. QA-211: an all-muted export is refused with a message.
   QA-212: `/nodeReuse:false` in the packaging build. `decode_speed_30s` checks the best of 15 runs.
 
+**1.1.0: layer separation and full screen (2026-11-22).** Request: separate imported songs into
+vocals, background music and individual layers automatically, then find the notes of each; add a
+full-screen button. Model choice: Demucs separates best, but its author states that the licence of
+its weights is unclear (research-only training data; the 6-stem model likely non-commercial), so it
+was not shipped. Spleeter (Deezer, MIT, trained on Deezer's own data) 5 stems was used instead. No
+trustworthy 5-stem ONNX export existed, so `tools/python/convert_spleeter.py` rebuilds the five
+U-Nets in PyTorch from Deezer's checkpoint, checks them against the original TensorFlow graph
+(relative difference below 1.2e-5) and exports one ONNX graph that outputs the final ratio masks
+(98 MB with 16-bit weights). `hs::StemSeparator` does the STFT, masking and inverse STFT in C++ and
+streams the output; it matches Spleeter's TensorFlow pipeline to 107-117 dB. On a real mix (CSD
+singer + IDMT drums + MAESTRO piano) the SDR gains are +13.1 dB vocals, +12.5 dB drums, +6.7 dB
+piano, and the sung melody's F1 rises from 0.109 (Voice mode on the mix) to 0.600 (vocal layer).
+The processor keeps one note document per layer (with its own undo history), swaps the shown layer's
+audio and notes, exports one MIDI track per layer (drums on channel 10), and saves every layer's notes
+in the project. Layer audio lives in a per-session temp folder, deleted with the session. The model
+is an installer component, downloaded by `fetch-deps.ps1` from the `models-1` release because it is
+too large for git. Also: the GitHub CI build was broken because ONNX Runtime's GitHub release
+downloads disappeared; dependencies now come from Microsoft's NuGet package (byte-identical DLL).
+Version bumped to 1.1.0.
+
 ## Task checklist
 
 - [x] Reference video analysis

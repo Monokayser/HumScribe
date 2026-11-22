@@ -26,10 +26,12 @@
 | **Drums** | Beatbox or record drums; hits become General MIDI kick, snare, hats, toms and cymbals. |
 | **Instrument** | Polyphonic transcription of piano, guitar and more with Spotify's Basic Pitch model, fully offline. |
 | **Audio Import** | WAV, AIFF, FLAC, OGG and MP3. |
+| **Layer separation** | A full song is split into vocals, drums, bass, piano and other, and each layer gets its own notes (and its own MIDI track). |
 | **Piano roll** | Edit, undo/redo, quantize, octave shift, key and scale correction, mute single notes (**M**). |
 | **Auto scale correction** | Detects the key and fixes short off-key slips in sung melodies. |
 | **Note sounds** | Preview with Acoustic Piano (real samples), Piano, Guitar, Violin, Flute or Harmonium. |
-| **Into your DAW** | Drag the whole take or just the selected notes into a piano roll, or copy them with **Ctrl+C**. |
+| **Into your DAW** | Drag the whole take, one layer, or just the selected notes into a piano roll, or copy them with **Ctrl+C**. |
+| **Full screen** | One click (or **F11**) for a full-screen editor. |
 | **Private** | Everything runs on your computer; no account, no internet, no data sent anywhere. |
 
 <p>
@@ -39,7 +41,7 @@
 
 ## Install
 
-1. Download `HumScribe-1.0.0-Windows-x64-Setup.exe` from the [latest release](../../releases/latest).
+1. Download `HumScribe-1.1.0-Windows-x64-Setup.exe` from the [latest release](../../releases/latest).
 2. Run it and choose **Install for all users** (or **only for me** if you are not an administrator).
 3. **FL Studio:** *Options → Manage plugins → Find installed plugins*. On a **Mixer** track,
    open an empty effect slot and choose **HumScribe**; set that track's *Input* to your microphone.
@@ -54,7 +56,7 @@ same way; only SoundCraft has been tested so far. See [DAW Compatibility](docs/u
 
 ## Project status
 
-Version 1.0.0. 178 automated tests, 66 UI checks and pluginval (strictness 10, VST3 and LV2) pass,
+Version 1.1.0. 178 automated tests, 66 UI checks and pluginval (strictness 10, VST3 and LV2) pass,
 and every defect found by three independent QA passes is fixed. Tested inside SoundCraft; **not yet tested
 inside FL Studio** (no DAW on the build machine). Details: [Final QA summary](docs/qa/Final-QA-Summary.md).
 

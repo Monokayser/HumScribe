@@ -43,76 +43,95 @@ namespace
     };
 }
 
+namespace
+{
+    void putMeta (std::vector<uint8_t>& track, uint8_t type, const std::string& text)
+    {
+        track.push_back (0x00); track.push_back (0xff); track.push_back (type);
+        putVarLen (track, (uint32_t) text.size());
+        track.insert (track.end(), text.begin(), text.end());
+    }
+
+    void putTempoAndMeter (std::vector<uint8_t>& track, double bpm)
+    {
+        const auto usPerQuarter = (uint32_t) std::llround (60000000.0 / bpm);
+        track.push_back (0x00); track.push_back (0xff); track.push_back (0x51); track.push_back (0x03);
+        track.push_back ((uint8_t) (usPerQuarter >> 16)); track.push_back ((uint8_t) (usPerQuarter >> 8)); track.push_back ((uint8_t) usPerQuarter);
+        // Time signature 4/4
+        track.push_back (0x00); track.push_back (0xff); track.push_back (0x58); track.push_back (0x04);
+        track.push_back (4); track.push_back (2); track.push_back (24); track.push_back (8);
+    }
+
+    /** Appends the program change, the notes and the end-of-track marker. */
+    void putNotes (std::vector<uint8_t>& track, const std::vector<Note>& notes, int channel, int program, double ticksPerSecond)
+    {
+        std::vector<Event> events;
+        events.reserve (notes.size() * 2);
+
+        for (const auto& n : notes)
+        {
+            if (n.muted || ! (n.end > n.start) || n.end <= 0.0)
+                continue;
+
+            // Skip anything whose tick would not fit in 32 bits rather than writing a wrapped time.
+            const double onTicks = std::max (0.0, n.start) * ticksPerSecond;
+            const double offTicks = std::max (0.0, n.end) * ticksPerSecond;
+            if (! std::isfinite (offTicks) || offTicks >= 4.0e9)
+                continue;
+            const auto on = (uint32_t) std::llround (onTicks);
+            auto off = (uint32_t) std::llround (offTicks);
+            if (off <= on)
+                off = on + 1;
+
+            const auto pitch = (uint8_t) std::clamp (n.pitch, 0, 127);
+            const auto velocity = (uint8_t) std::clamp ((int) std::lround (n.velocity * 127.0f), 1, 127);
+            events.push_back ({ on, 1, (uint8_t) (0x90 | channel), pitch, velocity });
+            events.push_back ({ off, 0, (uint8_t) (0x80 | channel), pitch, 0 });
+        }
+
+        std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b)
+        {
+            return a.tick != b.tick ? a.tick < b.tick : a.order < b.order;
+        });
+
+        // General MIDI program change, so players that honour it pick a similar sound.
+        if (program >= 0 && program <= 127)
+        {
+            track.push_back (0x00);
+            track.push_back ((uint8_t) (0xc0 | channel));
+            track.push_back ((uint8_t) program);
+        }
+
+        uint32_t lastTick = 0;
+        for (const auto& e : events)
+        {
+            putVarLen (track, e.tick - lastTick);
+            lastTick = e.tick;
+            track.push_back (e.status); track.push_back (e.data1); track.push_back (e.data2);
+        }
+
+        // End of track
+        track.push_back (0x00); track.push_back (0xff); track.push_back (0x2f); track.push_back (0x00);
+    }
+
+    void putTrackChunk (std::vector<uint8_t>& file, const std::vector<uint8_t>& track)
+    {
+        file.insert (file.end(), { 'M', 'T', 'r', 'k' });
+        put32 (file, (uint32_t) track.size());
+        file.insert (file.end(), track.begin(), track.end());
+    }
+}
+
 std::vector<uint8_t> buildMidiFile (const std::vector<Note>& notes, const MidiWriteOptions& options)
 {
     const double bpm = std::clamp (options.bpm > 0.0 ? options.bpm : 120.0, 10.0, 400.0);
     const int ppq = std::clamp (options.ppq, 24, 32767);
     const int channel = std::clamp (options.channel, 0, 15);
-    const double ticksPerSecond = bpm / 60.0 * ppq;
-
-    std::vector<Event> events;
-    events.reserve (notes.size() * 2);
-
-    for (const auto& n : notes)
-    {
-        if (n.muted || ! (n.end > n.start) || n.end <= 0.0)
-            continue;
-
-        // Skip anything whose tick would not fit in 32 bits rather than writing a wrapped time.
-        const double onTicks = std::max (0.0, n.start) * ticksPerSecond;
-        const double offTicks = std::max (0.0, n.end) * ticksPerSecond;
-        if (! std::isfinite (offTicks) || offTicks >= 4.0e9)
-            continue;
-        const auto on = (uint32_t) std::llround (onTicks);
-        auto off = (uint32_t) std::llround (offTicks);
-        if (off <= on)
-            off = on + 1;
-
-        const auto pitch = (uint8_t) std::clamp (n.pitch, 0, 127);
-        const auto velocity = (uint8_t) std::clamp ((int) std::lround (n.velocity * 127.0f), 1, 127);
-        events.push_back ({ on, 1, (uint8_t) (0x90 | channel), pitch, velocity });
-        events.push_back ({ off, 0, (uint8_t) (0x80 | channel), pitch, 0 });
-    }
-
-    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b)
-    {
-        return a.tick != b.tick ? a.tick < b.tick : a.order < b.order;
-    });
 
     std::vector<uint8_t> track;
-
-    // Track name
-    track.push_back (0x00); track.push_back (0xff); track.push_back (0x03);
-    putVarLen (track, (uint32_t) options.trackName.size());
-    track.insert (track.end(), options.trackName.begin(), options.trackName.end());
-
-    // Tempo
-    const auto usPerQuarter = (uint32_t) std::llround (60000000.0 / bpm);
-    track.push_back (0x00); track.push_back (0xff); track.push_back (0x51); track.push_back (0x03);
-    track.push_back ((uint8_t) (usPerQuarter >> 16)); track.push_back ((uint8_t) (usPerQuarter >> 8)); track.push_back ((uint8_t) usPerQuarter);
-
-    // Time signature 4/4
-    track.push_back (0x00); track.push_back (0xff); track.push_back (0x58); track.push_back (0x04);
-    track.push_back (4); track.push_back (2); track.push_back (24); track.push_back (8);
-
-    // General MIDI program change, so players that honour it pick a similar sound.
-    if (options.program >= 0 && options.program <= 127)
-    {
-        track.push_back (0x00);
-        track.push_back ((uint8_t) (0xc0 | channel));
-        track.push_back ((uint8_t) options.program);
-    }
-
-    uint32_t lastTick = 0;
-    for (const auto& e : events)
-    {
-        putVarLen (track, e.tick - lastTick);
-        lastTick = e.tick;
-        track.push_back (e.status); track.push_back (e.data1); track.push_back (e.data2);
-    }
-
-    // End of track
-    track.push_back (0x00); track.push_back (0xff); track.push_back (0x2f); track.push_back (0x00);
+    putMeta (track, 0x03, options.trackName);
+    putTempoAndMeter (track, bpm);
+    putNotes (track, notes, channel, options.program, bpm / 60.0 * ppq);
 
     std::vector<uint8_t> file;
     file.reserve (track.size() + 22);
@@ -121,16 +140,43 @@ std::vector<uint8_t> buildMidiFile (const std::vector<Note>& notes, const MidiWr
     put16 (file, 0);               // format 0
     put16 (file, 1);               // one track
     put16 (file, (uint16_t) ppq);
-    file.insert (file.end(), { 'M', 'T', 'r', 'k' });
-    put32 (file, (uint32_t) track.size());
-    file.insert (file.end(), track.begin(), track.end());
+    putTrackChunk (file, track);
     return file;
 }
 
-bool writeMidiFile (const std::string& pathUtf8, const std::vector<Note>& notes, const MidiWriteOptions& options)
+std::vector<uint8_t> buildMultiTrackMidiFile (const std::vector<MidiTrack>& tracks, double bpmIn, int ppqIn)
 {
-    const auto bytes = buildMidiFile (notes, options);
+    const double bpm = std::clamp (bpmIn > 0.0 ? bpmIn : 120.0, 10.0, 400.0);
+    const int ppq = std::clamp (ppqIn, 24, 32767);
+    const double ticksPerSecond = bpm / 60.0 * ppq;
+    const auto count = (uint16_t) std::min<size_t> (tracks.size(), 255);
 
+    std::vector<uint8_t> file;
+    file.insert (file.end(), { 'M', 'T', 'h', 'd' });
+    put32 (file, 6);
+    put16 (file, 1);                         // format 1
+    put16 (file, (uint16_t) (count + 1));    // conductor + one per track
+    put16 (file, (uint16_t) ppq);
+
+    std::vector<uint8_t> conductor;
+    putMeta (conductor, 0x03, "HumScribe");
+    putTempoAndMeter (conductor, bpm);
+    conductor.push_back (0x00); conductor.push_back (0xff); conductor.push_back (0x2f); conductor.push_back (0x00);
+    putTrackChunk (file, conductor);
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        const auto& t = tracks[i];
+        std::vector<uint8_t> track;
+        putMeta (track, 0x03, t.name);
+        putNotes (track, t.notes, std::clamp (t.channel, 0, 15), t.program, ticksPerSecond);
+        putTrackChunk (file, track);
+    }
+    return file;
+}
+
+bool writeBytesToFile (const std::string& pathUtf8, const std::vector<uint8_t>& bytes)
+{
     std::FILE* f = nullptr;
    #ifdef _WIN32
     const int wideLength = MultiByteToWideChar (CP_UTF8, 0, pathUtf8.c_str(), -1, nullptr, 0);
@@ -149,6 +195,11 @@ bool writeMidiFile (const std::string& pathUtf8, const std::vector<Note>& notes,
 
     const bool ok = std::fwrite (bytes.data(), 1, bytes.size(), f) == bytes.size();
     return std::fclose (f) == 0 && ok;
+}
+
+bool writeMidiFile (const std::string& pathUtf8, const std::vector<Note>& notes, const MidiWriteOptions& options)
+{
+    return writeBytesToFile (pathUtf8, buildMidiFile (notes, options));
 }
 
 //==============================================================================
@@ -222,6 +273,7 @@ bool parseMidiFile (const uint8_t* data, size_t size, ParsedMidi& out)
         r.p += length;
         if (! isTrack)
             continue;
+        out.trackNames.emplace_back();
 
         uint32_t tick = 0;
         uint8_t running = 0;
@@ -244,6 +296,8 @@ bool parseMidiFile (const uint8_t* data, size_t size, ParsedMidi& out)
                 const uint32_t len = tr.varLen();
                 if (! tr.has (len))
                     return false;
+                if (type == 0x03 && out.trackNames.back().empty())
+                    out.trackNames.back().assign ((const char*) tr.p, len);
                 if (type == 0x51 && len == 3 && ! tempoSeen)
                 {
                     usPerQuarter = ((uint32_t) tr.p[0] << 16) | ((uint32_t) tr.p[1] << 8) | tr.p[2];
@@ -302,6 +356,7 @@ bool parseMidiFile (const uint8_t* data, size_t size, ParsedMidi& out)
         note.pitch = n.pitch;
         note.velocity = (float) n.velocity / 127.0f;
         out.notes.push_back (note);
+        out.noteChannels.push_back (n.channel);
     }
     if (! tickNotes.empty())
         out.channel = tickNotes.front().channel;

@@ -53,6 +53,12 @@ public:
     /** Removes all notes and forgets the history (new recording / new file). */
     void clear();
 
+    /** Everything the document holds (notes, kind and undo/redo history), so several documents
+        can share one NoteDocument: layers swap their state in and out when the user switches. */
+    struct State;
+    State takeState();                 // leaves this document empty (with notification)
+    void restoreState (State&& state); // replaces everything (with notification)
+
     /** Persistence for the plugin state. History is not saved. */
     juce::ValueTree toValueTree() const;
     void fromValueTree (const juce::ValueTree& tree);
@@ -85,6 +91,13 @@ private:
     std::vector<HistoryEntry> undoStack, redoStack;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NoteDocument)
+
+public:
+    struct State
+    {
+        Snapshot current;
+        std::vector<HistoryEntry> undoStack, redoStack;
+    };
 };
 
 } // namespace humscribe
