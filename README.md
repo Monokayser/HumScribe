@@ -16,7 +16,7 @@
   <a href="docs/Release-Notes.md">Release Notes</a>
 </p>
 
-![HumScribe: a hummed melody turned into notes](docs/images/screenshot-voice.png)
+![HumScribe: a song separated into layers, the vocal melody shown as notes](docs/images/screenshot-layers.png)
 
 ## Features
 
@@ -35,8 +35,8 @@
 | **Private** | Everything runs on your computer; no account, no internet, no data sent anywhere. |
 
 <p>
-  <img src="docs/images/screenshot-drums.png" width="49%" alt="Drums mode">
-  <img src="docs/images/screenshot-advanced.png" width="49%" alt="Advanced settings">
+  <img src="docs/images/screenshot-drums.png" width="49%" alt="The drums layer of a separated song">
+  <img src="docs/images/screenshot-voice.png" width="49%" alt="A hummed melody turned into notes">
 </p>
 
 ## Install
