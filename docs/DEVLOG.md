@@ -136,6 +136,21 @@ too large for git. Also: the GitHub CI build was broken because ONNX Runtime's G
 downloads disappeared; dependencies now come from Microsoft's NuGet package (byte-identical DLL).
 Version bumped to 1.1.0.
 
+**1.2.0: smart correction, All tracks, faster and fuller separation (2026-11-22).** The user asked for
+a better automatic pitch and scale correction, better and faster separation, and the original song
+visible next to the separated tracks. Correction: an out-of-tune singing benchmark was added (the 8
+real CSD melodies as the intended notes, hummed by the test synthesizer with per-note errors of sd
+30 cents, one note in five missed by 50-95 cents, the take 20 cents flat). The old Gentle rule never
+fired on it: a 30 s melody with accidentals gives key confidence 0.30-0.50, below its 0.5 gate.
+Smart uses the pitch track: for an off-key note it takes the median sung deviation (tuning removed)
+and moves the note to the in-key neighbour it leaned toward by at least 0.3 semitone; gate 0.2.
+Sweeps over gate 0.2/0.3 and lean 0.25-0.4: best balance at 0.2 / 0.3 (out-of-tune 0.738 → 0.775,
+real CSD 0.688 → 0.691). Smart is now on by default in Voice mode. Separation: the user chose to
+offer both an improved Spleeter and Demucs v4. The Demucs conversion (downloading Meta's weights and
+loading them with PyTorch) was blocked by the session's safety check, so Demucs is waiting for the
+user's decision; Spleeter got the speed and quality work. All tracks: NoteList items now carry their
+own channel and drum flag so several layers play together; a TracksView draws one lane per track.
+
 ## Task checklist
 
 - [x] Reference video analysis

@@ -89,7 +89,7 @@ The version comes from `project(HumScribe VERSION x.y.z)` in the top-level `CMak
 Releases are built and verified locally (the installer is tested by installing it), then
 uploaded with the GitHub CLI:
 ```powershell
-gh release create v1.1.0 dist\HumScribe-1.1.0-Windows-x64-Setup.exe dist\HumScribe-1.1.0-Windows-x64.zip dist\SHA256SUMS.txt --title "HumScribe 1.1.0" --notes-file docs\Release-Notes.md
+gh release create v1.2.0 dist\HumScribe-1.2.0-Windows-x64-Setup.exe dist\HumScribe-1.2.0-Windows-x64.zip dist\SHA256SUMS.txt --title "HumScribe 1.2.0" --notes-file docs\Release-Notes.md
 ```
 The CI workflow builds and tests every push to `main` on Windows and keeps the installer as a
 workflow artifact; it does not publish releases.

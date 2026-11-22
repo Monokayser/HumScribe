@@ -1,6 +1,6 @@
-# HumScribe 1.1.0 — release notes
+# HumScribe 1.2.0 — release notes
 
-Windows 10/11 x64: VST3 and LV2 plugins and a standalone app. 1.1.0 adds layer separation and full screen; everything from 1.0.0 is included.
+Windows 10/11 x64: VST3 and LV2 plugins and a standalone app. Everything from 1.1.0 and 1.0.0 is included.
 
 ## What it does
 Records or imports audio and turns it into editable MIDI in three steps:
@@ -23,6 +23,26 @@ Also included:
 - settings and notes saved with the DAW project
 - a first-run setup guide
 - an installer with per-user (no administrator) and all-users modes
+
+## New in 1.2.0
+- **Smart pitch and scale correction (Voice mode), on by default.** After Analyze, HumScribe finds
+  the key and fixes notes you sang out of tune. It looks at where each note was really sung
+  (the pitch track, with the take's overall tuning removed): a note that leaned toward a note of
+  the key is moved there, while a note sung squarely on an accidental is kept. Choose **Correction**
+  under Advanced: Gentle (quick slips only), Smart (default), Strong (every note into the key).
+  Measured on real melodies hummed out of tune: note F1 0.738 → 0.775 with Smart; on accurate
+  real singers it does no harm (0.688 → 0.691). Strong lowers both (0.724 and 0.626) because real
+  melodies have intended accidentals; use it only when you want everything in the key.
+- **All tracks view.** The first layer chip, *All tracks*, shows the original song and every
+  separated layer side by side, each with its waveform and its notes. A speaker and a note button
+  per track choose what you hear (for example the original song with only the vocal and bass
+  notes). Click a track's name to edit it in the piano roll.
+- **Faster layer separation.** Separation uses all but one CPU core and the layers' notes are found
+  in parallel: a 3-minute song takes 36.7 s instead of 42.9 s.
+- **Fuller-sounding layers.** Separated audio now keeps the full bandwidth (above 11 kHz the layers
+  share the frame's average mask, Spleeter's "average" setting), so they no longer sound dull and
+  add back up to the original exactly. Drums separate slightly better (9.5 → 9.8 dB SDR).
+- Only the layer you are looking at keeps its audio in memory.
 
 ## New in 1.1.0
 - **Layer separation (Audio Import):** a full song is split automatically into **vocals, drums,

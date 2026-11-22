@@ -8,6 +8,19 @@ two independent QA passes are fixed and covered by regression tests. QA pass 2 n
 conditions: QA-101 fixed (done), QA-010 fixed (done), and **a manual check in FL Studio, which is
 still open** because no DAW is installed on the build machine.
 
+## 1.2.0 changes (lead, 2026-11-22)
+
+New and extended tests: `smart_correction_uses_where_the_note_was_sung` (core: leaned note fixed,
+accidental on pitch kept, no pitch track = no change, Strong, Gentle, octave shift),
+`qa_scale_correction_recovers_out_of_tune_singing` (QA: Off/Gentle/Smart/Strong against the intended
+melody; Smart must gain at least 0.02 F1), `qa3_autoscale_real_singing_csd` now also checks that
+Smart does not lower F1 on accurate singing, `auto_scale_detects_the_key_and_corrects_notes`
+(processor: Gentle, Smart and Strong switching live), `layers_all_tracks_plays_every_layer_together`
+(note-ons on channels 1, 3, 4 and 10 at once; muting the drums removes channel 10; choosing a layer
+leaves the view), 7 more UI checks (All tracks lanes and buttons at 980 px and 820 px, speaker click).
+The fallback test now ignores an installed model (`HUMSCRIBE_SEPARATION_MODEL=none`), since the
+machine now has HumScribe 1.1.0 installed with the model.
+
 ## Release-build verification 1.1.0 (lead, 2026-11-22)
 
 Built by `scripts\package-windows.ps1` from commit `39bf4aa`.

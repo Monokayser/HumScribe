@@ -102,15 +102,20 @@ Measured on this machine with `layers_*` and `qa_separation_*` tests (Release bu
 
 | Measurement | Result |
 |---|---|
-| Separation alone, 17 s real mix | 2.9 s (0.17x real time) |
+| Separation alone, 17 s real mix | 2.6 s with 7 threads (0.15x real time); 3.0 s with 4 threads |
 | Separation + notes of every layer, 17 s | 5.4 s |
-| Separation + notes of every layer, 3-minute song | 42.9 s (separation 23.7 s; 0.24x real time) |
+| Separation + notes of every layer, 3-minute song | 36.7 s in 1.2.0 (separation 22.8 s, notes 13.9 s; 0.20x real time); 42.9 s in 1.1.0 |
 | Peak working set during a 3-minute song | about 650 MB |
 | Memory kept after it finished | 150 MB private (the model is unloaded after separating; before this change: 341 MB) |
 | Separated audio in the temporary folder, 3-minute song | 151 MB (16-bit stereo; was 227 MB at 24-bit); deleted with the session |
 | Match with Spleeter's TensorFlow pipeline | 107-117 dB per stem (same output) |
 | Quality on a real mix (SDR gain over the unseparated mix) | vocals +13.1 dB, drums +12.5 dB, piano +6.7 dB |
 | Sung melody F1 on that mix | 0.600 from the vocal layer, 0.109 from Voice mode on the whole mix |
+
+**1.2.0 optimisation:** separation uses every logical core but one (measured 0.18x real time with
+4 threads, 0.16x with 6, 0.15x with 8 on a 4-core / 8-thread CPU), and the notes of the vocal and
+drum layers are found on a second thread while the instrument layers use the AI model (notes phase
+19.2 s → 13.9 s for 3 minutes).
 
 **Optimisation:** the model is unloaded as soon as the separation is done (it is about 200 MB once
 ONNX Runtime has expanded the 16-bit weights), which cut the memory a DAW session keeps by 191 MB.
