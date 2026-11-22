@@ -56,7 +56,7 @@ same way; only SoundCraft has been tested so far. See [DAW Compatibility](docs/u
 
 ## Project status
 
-Version 1.2.0. 195 automated tests, 66 UI checks and pluginval (strictness 10, VST3 and LV2) pass,
+Version 1.2.0. 189 automated tests, 84 UI checks and pluginval (strictness 10, VST3 and LV2) pass,
 and every defect found by three independent QA passes is fixed. Tested inside SoundCraft; **not yet tested
 inside FL Studio** (no DAW on the build machine). Details: [Final QA summary](docs/qa/Final-QA-Summary.md).
 

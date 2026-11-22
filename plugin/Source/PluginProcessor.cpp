@@ -693,7 +693,8 @@ struct HumScribeProcessor::Impl : private juce::Timer,
             if (octave != 0)
                 hs::transpose (notes, octave * 12);
 
-            if (mode == hs::Mode::Voice && pAutoScale->load() > 0.5f)
+            const auto manualScale = (hs::Scale) juce::jlimit (0, (int) hs::Scale::Count - 1, juce::roundToInt (pScaleType->load()));
+            if (mode == hs::Mode::Voice && pAutoScale->load() > 0.5f && manualScale == hs::Scale::Chromatic)
             {
                 // Gentle: short slips only. Smart (default): also notes the singer audibly leaned toward
                 // a key note, judged from the pitch track. Strong: every note into the key. Voice mode
@@ -703,11 +704,10 @@ struct HumScribeProcessor::Impl : private juce::Timer,
                 options.strength = (hs::CorrectionStrength) juce::jlimit (0, 2, juce::roundToInt (pAutoStrength->load()));
                 hs::correctToKey (notes, guess, options, &source.voice);
             }
-            else
+            else if (manualScale != hs::Scale::Chromatic)
             {
-                const auto scale = (hs::Scale) juce::jlimit (0, (int) hs::Scale::Count - 1, juce::roundToInt (pScaleType->load()));
-                if (scale != hs::Scale::Chromatic)
-                    hs::snapToScale (notes, juce::jlimit (0, 11, juce::roundToInt (pScaleKey->load())), scale);
+                // A key chosen by hand always wins over automatic correction.
+                hs::snapToScale (notes, juce::jlimit (0, 11, juce::roundToInt (pScaleKey->load())), manualScale);
             }
         }
         else

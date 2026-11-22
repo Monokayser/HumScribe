@@ -47,7 +47,8 @@ public:
                      "Plays the detected notes with the chosen sound when you press Play.");
         setupToggle (autoScale, ParamID::autoScale, "Auto scale correction",
                      "Finds the key of your melody after Analyze and fixes notes that are off the key, as chosen under "
-                     "Correction. Turn it off to keep every note as sung, or to choose Key and Scale yourself.");
+                     "Correction. A Key and Scale you choose yourself always take priority (set Scale to Off to go back "
+                     "to automatic). Turn it off to keep every note as sung.");
 
         useDetected.setTooltip ("Copies the detected key into Key and Scale, so you can adjust it by hand.");
         useDetected.onClick = [this] { processor.applyDetectedScale(); };
@@ -155,10 +156,9 @@ public:
 
         // Auto scale correction (Voice mode): show what was detected; manual Key/Scale apply when it
         // is off, and always in Instrument mode.
-        const bool autoOn = shownEngine == hs::Mode::Voice
+        const bool manualScale = juce::roundToInt (processor.apvts.getRawParameterValue (ParamID::scaleType)->load()) != 0;
+        const bool autoOn = shownEngine == hs::Mode::Voice && ! manualScale
                             && processor.apvts.getRawParameterValue (ParamID::autoScale)->load() > 0.5f;
-        key.setEnabled (! autoOn);
-        scale.setEnabled (! autoOn);
         const auto detected = processor.getDetectedScale();
         juce::String scaleText;
         if (detected.valid)
@@ -182,8 +182,9 @@ public:
             scaleText = processor.hasAnalysis() ? "Not enough different notes to detect a key yet."
                                                 : "The key is detected after Analyze.";
         }
-        useDetected.setEnabled (detected.valid && ! autoOn);
-        correction.setEnabled (autoOn);
+        useDetected.setEnabled (detected.valid);   // copies the key into Key/Scale (which then take priority)
+        correction.setEnabled (shownEngine == hs::Mode::Voice && ! manualScale
+                               && processor.apvts.getRawParameterValue (ParamID::autoScale)->load() > 0.5f);
         if (scaleText != scaleInfo)
         {
             scaleInfo = scaleText;

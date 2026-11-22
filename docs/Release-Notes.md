@@ -79,8 +79,8 @@ Also included:
 - **Clearer icon** at taskbar and title-bar sizes.
 
 ## Verification summary
-- 178 automated tests pass on the release build: 14 core, 23 DSP, 30 AI, 18 QA and 93 processor.
-- The headless UI snapshot tool passes 66 checks.
+- 189 automated tests pass: 15 core, 23 DSP, 32 AI, 20 QA (with real recordings) and 99 processor.
+- The headless UI snapshot tool passes 84 checks.
 - pluginval at strictness 10: SUCCESS for VST3 and LV2, both as built and as installed.
 - Per-user install, launch and uninstall verified; the uninstall leaves nothing behind.
 - Three independent QA passes; all their defects are fixed. See `docs/qa/Final-QA-Summary.md`.
